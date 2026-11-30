@@ -20,6 +20,7 @@ import {
   Check,
   CheckCircle2,
   CreditCard,
+  Eye,
   FileText,
   Minus,
   Package,
@@ -640,6 +641,7 @@ export default function OrdersManagement({
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [editingBillId, setEditingBillId] = useState<number | string | null>(null);
   const [viewingBill, setViewingBill] = useState<Bill | null>(null);
+  const [selectedProductsModal, setSelectedProductsModal] = useState<Section | null>(null);
   const [paymentDraft, setPaymentDraft] = useState<BillPaymentDraft | null>(null);
 
   const loadBills = useCallback(async () => {
@@ -2147,30 +2149,50 @@ export default function OrdersManagement({
         style={{ paddingBottom: Math.max(insets.bottom, 12) }}
         className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
         {billFormStep === 'products' && !billDraft.tackOrder ? (
-          <Pressable
-            testID="billing-next-button"
-            accessibilityRole="button"
-            disabled={billDraft.items.length === 0}
-            onPress={() => setBillFormStep('details')}
-            style={billDraft.items.length === 0
-              ? screenStyles.stepButtonDisabled
-              : screenStyles.stepButtonEnabled}
-            className="min-h-12 flex-row items-center justify-center rounded-xl">
-            <Text
+          <>
+            {billDraft.items.length > 0 ? (
+              <Pressable
+                testID="billing-view-selected-products"
+                accessibilityRole="button"
+                accessibilityLabel={`View ${billDraft.items.length} selected bill products`}
+                onPress={() => setSelectedProductsModal('billing')}
+                className="mb-2 min-h-11 flex-row items-center justify-center rounded-xl border border-[#B8D7C8] bg-[#EAF3EF] px-3">
+                <Eye size={16} color="#07564B" />
+                <Text className="ml-2 text-xs font-extrabold text-[#07564B]">
+                  View selected products
+                </Text>
+                <View className="ml-2 rounded-full bg-white px-2 py-1">
+                  <Text className="text-[10px] font-bold text-[#07564B]">
+                    {billDraft.items.length}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+            <Pressable
+              testID="billing-next-button"
+              accessibilityRole="button"
+              disabled={billDraft.items.length === 0}
+              onPress={() => setBillFormStep('details')}
               style={billDraft.items.length === 0
-                ? screenStyles.stepButtonLabelDisabled
-                : screenStyles.stepButtonLabelEnabled}
-              className="text-sm font-extrabold">
-              Next Details
-            </Text>
-            <Text
-              style={billDraft.items.length === 0
-                ? screenStyles.stepButtonLabelDisabled
-                : screenStyles.stepButtonLabelEnabled}
-              className="ml-2 text-lg font-bold">
-              ›
-            </Text>
-          </Pressable>
+                ? screenStyles.stepButtonDisabled
+                : screenStyles.stepButtonEnabled}
+              className="min-h-12 flex-row items-center justify-center rounded-xl">
+              <Text
+                style={billDraft.items.length === 0
+                  ? screenStyles.stepButtonLabelDisabled
+                  : screenStyles.stepButtonLabelEnabled}
+                className="text-sm font-extrabold">
+                Next Details
+              </Text>
+              <Text
+                style={billDraft.items.length === 0
+                  ? screenStyles.stepButtonLabelDisabled
+                  : screenStyles.stepButtonLabelEnabled}
+                className="ml-2 text-lg font-bold">
+                ›
+              </Text>
+            </Pressable>
+          </>
         ) : (
           <View className="flex-row gap-3">
             {!billDraft.tackOrder ? (
@@ -2716,30 +2738,50 @@ export default function OrdersManagement({
         style={{ paddingBottom: Math.max(insets.bottom, 12) }}
         className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
         {orderFormStep === 'products' ? (
-          <Pressable
-            testID="take-order-next-button"
-            accessibilityRole="button"
-            disabled={orderDraft.items.length === 0}
-            onPress={() => setOrderFormStep('details')}
-            style={orderDraft.items.length === 0
-              ? screenStyles.stepButtonDisabled
-              : screenStyles.stepButtonEnabled}
-            className="min-h-12 flex-row items-center justify-center rounded-xl">
-            <Text
+          <>
+            {orderDraft.items.length > 0 ? (
+              <Pressable
+                testID="take-order-view-selected-products"
+                accessibilityRole="button"
+                accessibilityLabel={`View ${orderDraft.items.length} selected take order products`}
+                onPress={() => setSelectedProductsModal('orders')}
+                className="mb-2 min-h-11 flex-row items-center justify-center rounded-xl border border-[#B8D7C8] bg-[#EAF3EF] px-3">
+                <Eye size={16} color="#07564B" />
+                <Text className="ml-2 text-xs font-extrabold text-[#07564B]">
+                  View selected products
+                </Text>
+                <View className="ml-2 rounded-full bg-white px-2 py-1">
+                  <Text className="text-[10px] font-bold text-[#07564B]">
+                    {orderDraft.items.length}
+                  </Text>
+                </View>
+              </Pressable>
+            ) : null}
+            <Pressable
+              testID="take-order-next-button"
+              accessibilityRole="button"
+              disabled={orderDraft.items.length === 0}
+              onPress={() => setOrderFormStep('details')}
               style={orderDraft.items.length === 0
-                ? screenStyles.stepButtonLabelDisabled
-                : screenStyles.stepButtonLabelEnabled}
-              className="text-sm font-extrabold">
-              Next Details
-            </Text>
-            <Text
-              style={orderDraft.items.length === 0
-                ? screenStyles.stepButtonLabelDisabled
-                : screenStyles.stepButtonLabelEnabled}
-              className="ml-2 text-lg font-bold">
-              ›
-            </Text>
-          </Pressable>
+                ? screenStyles.stepButtonDisabled
+                : screenStyles.stepButtonEnabled}
+              className="min-h-12 flex-row items-center justify-center rounded-xl">
+              <Text
+                style={orderDraft.items.length === 0
+                  ? screenStyles.stepButtonLabelDisabled
+                  : screenStyles.stepButtonLabelEnabled}
+                className="text-sm font-extrabold">
+                Next Details
+              </Text>
+              <Text
+                style={orderDraft.items.length === 0
+                  ? screenStyles.stepButtonLabelDisabled
+                  : screenStyles.stepButtonLabelEnabled}
+                className="ml-2 text-lg font-bold">
+                ›
+              </Text>
+            </Pressable>
+          </>
         ) : (
           <View className="flex-row gap-3">
             <Pressable
@@ -2846,6 +2888,128 @@ export default function OrdersManagement({
               </ScrollView>
             </View>
           ) : null}
+        </View>
+      </Modal>
+
+      <Modal
+        visible={selectedProductsModal !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedProductsModal(null)}>
+        <View className="flex-1 justify-end bg-black/40">
+          <Pressable
+            accessibilityLabel="Close selected products"
+            onPress={() => setSelectedProductsModal(null)}
+            className="flex-1"
+          />
+          <View
+            testID="selected-products-modal"
+            className="max-h-[78%] rounded-t-3xl bg-[#F8F7F2] p-4">
+            <View className="mb-3 flex-row items-center justify-between">
+              <View>
+                <Text className="text-[10px] font-bold uppercase tracking-wider text-[#6B7E76]">
+                  {selectedProductsModal === 'billing'
+                    ? 'Billing'
+                    : 'Take order'}
+                </Text>
+                <Text className="mt-1 text-lg font-black text-[#173F35]">
+                  Selected products
+                </Text>
+              </View>
+              <Pressable
+                testID="selected-products-modal-close"
+                accessibilityRole="button"
+                accessibilityLabel="Close selected products"
+                onPress={() => setSelectedProductsModal(null)}
+                className="h-10 w-10 items-center justify-center rounded-xl bg-white">
+                <X size={19} color="#52645F" />
+              </Pressable>
+            </View>
+            <ScrollView>
+              {selectedProductsModal === 'billing' ? (
+                billDraft.items.length > 0 ? (
+                  billDraft.items.map((item, index) => (
+                    <View
+                      key={`${item.product_id}-${index}`}
+                      className="mb-2 flex-row items-center rounded-xl bg-white p-3">
+                      <View className="mr-3 h-10 w-10 items-center justify-center rounded-lg bg-[#EAF3EF]">
+                        <Package size={18} color="#07564B" />
+                      </View>
+                      <View className="mr-2 flex-1">
+                        <Text
+                          numberOfLines={1}
+                          className="text-sm font-bold text-[#173F35]">
+                          {item.product_name}
+                        </Text>
+                        <Text className="mt-0.5 text-[10px] text-[#6B7E76]">
+                          Qty {item.quantity} · {item.category || 'Product'} ·{' '}
+                          {item.purity || '—'}
+                        </Text>
+                      </View>
+                      <Text className="text-xs font-extrabold text-[#07564B]">
+                        {currency(Number(item.price) * item.quantity)}
+                      </Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text className="py-8 text-center text-sm text-[#6B7E76]">
+                    No products selected.
+                  </Text>
+                )
+              ) : selectedProductsModal === 'orders' ? (
+                orderDraft.items.length > 0 ? (
+                  orderDraft.items.map(item => (
+                    <View
+                      key={item.key}
+                      className="mb-2 flex-row items-center rounded-xl bg-white p-3">
+                      {item.image ? (
+                        <Image
+                          source={{ uri: item.image }}
+                          className="mr-3 h-10 w-10 rounded-lg bg-[#EAF3EF]"
+                        />
+                      ) : (
+                        <View className="mr-3 h-10 w-10 items-center justify-center rounded-lg bg-[#EAF3EF]">
+                          <Package size={18} color="#07564B" />
+                        </View>
+                      )}
+                      <View className="mr-2 flex-1">
+                        <Text
+                          numberOfLines={1}
+                          className="text-sm font-bold text-[#173F35]">
+                          {item.product_name}
+                        </Text>
+                        <Text className="mt-0.5 text-[10px] text-[#6B7E76]">
+                          Qty {item.quantity} · {item.variant_color || 'Default'}{' '}
+                          / {item.variant_size || 'Free size'}
+                        </Text>
+                      </View>
+                      <Text className="text-xs font-extrabold text-[#07564B]">
+                        {currency(item.price * item.quantity)}
+                      </Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text className="py-8 text-center text-sm text-[#6B7E76]">
+                    No products selected.
+                  </Text>
+                )
+              ) : null}
+            </ScrollView>
+            <View className="mt-3 flex-row items-center justify-between border-t border-[#E6E9E3] pt-3">
+              <Text className="text-sm font-bold text-[#52645F]">
+                {selectedProductsModal === 'billing'
+                  ? 'Bill total'
+                  : 'Order total'}
+              </Text>
+              <Text className="text-base font-black text-[#07564B]">
+                {currency(
+                  selectedProductsModal === 'billing'
+                    ? billTotals.total
+                    : orderTotals.total,
+                )}
+              </Text>
+            </View>
+          </View>
         </View>
       </Modal>
 

@@ -563,6 +563,17 @@ test('routes shop admins to the admin dashboard and its API', async () => {
     renderer.root.findByProps({ testID: 'billing-next-button' }).props.disabled,
   ).toBe(false);
   await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'billing-view-selected-products' })
+      .props.onPress();
+  });
+  expect(renderer.root.findByProps({ testID: 'selected-products-modal' })).toBeDefined();
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'selected-products-modal-close' })
+      .props.onPress();
+  });
+  await act(async () => {
     renderer.root.findByProps({ testID: 'billing-next-button' }).props.onPress();
   });
   expect(renderer.root.findByProps({ testID: 'billing-customer-details' })).toBeDefined();
@@ -678,6 +689,17 @@ test('routes shop admins to the admin dashboard and its API', async () => {
   expect(
     renderer.root.findByProps({ testID: 'take-order-next-button' }).props.disabled,
   ).toBe(false);
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'take-order-view-selected-products' })
+      .props.onPress();
+  });
+  expect(renderer.root.findByProps({ testID: 'selected-products-modal' })).toBeDefined();
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'selected-products-modal-close' })
+      .props.onPress();
+  });
   const weightInput = renderer.root.findByProps({
     accessibilityLabel: 'Net weight for Necklace',
   });
