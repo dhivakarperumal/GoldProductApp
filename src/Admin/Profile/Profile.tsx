@@ -494,7 +494,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
           contentContainerClassName="px-4 py-5"
           contentContainerStyle={
             isKeyboardVisible
-              ? { paddingBottom: Math.max(insets.bottom + 176, 192) }
+              ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
               : undefined
           }
           automaticallyAdjustKeyboardInsets

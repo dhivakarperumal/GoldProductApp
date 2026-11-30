@@ -87,7 +87,7 @@ test('adds bottom scroll space only while the profile keyboard is open', async (
 
     expect(
       StyleSheet.flatten(profileScrollView().props.contentContainerStyle),
-    ).toMatchObject({ paddingBottom: 192 });
+    ).toMatchObject({ paddingBottom: 320 });
   } finally {
     if (renderer) {
       act(() => renderer.unmount());
