@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -22,6 +21,7 @@ import {
 } from 'lucide-react-native';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import InnerHeader from '../../Components/InnerHeader';
 import { CustomDropdown } from '../Loans/FormControls';
 import MetalForm from './MetalForm';
@@ -103,7 +103,9 @@ export default function Metals({ onBack }: Props) {
     <View className="flex-1 bg-[#F8F7F2]">
       <InnerHeader title="Metals" sectionLabel="Shop Inventory" onBack={onBack} />
       {loading ? (
-        <View className="flex-1 items-center justify-center"><ActivityIndicator color="#07564B" /></View>
+        <ScrollView contentContainerClassName="p-4">
+          <AdminLoadingSkeleton variant="list" />
+        </ScrollView>
       ) : (
         <ScrollView
           contentContainerClassName="p-4 pb-24"
@@ -202,7 +204,7 @@ export default function Metals({ onBack }: Props) {
                   setSelected(metal);
                   setFormVisible(true);
                 }}
-                className="p-2">
+                className="ml-2 h-9 w-9 items-center justify-center rounded-xl border border-[#E8D596] bg-white">
                 <Pencil size={18} color="#07564B" />
               </Pressable>
               <Pressable
@@ -212,7 +214,7 @@ export default function Metals({ onBack }: Props) {
                   event.stopPropagation();
                   confirmDelete(metal);
                 }}
-                className="p-2">
+                className="ml-2 h-9 w-9 items-center justify-center rounded-xl border border-[#E8D596] bg-white">
                 <Trash2 size={18} color="#B42332" />
               </Pressable>
             </Pressable>

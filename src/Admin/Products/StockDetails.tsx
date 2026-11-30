@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -14,14 +14,17 @@ import {
   Activity,
   CheckCircle2,
   Package,
+  Pencil,
   Search,
   X,
   XCircle,
 } from 'lucide-react-native';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import InnerHeader from '../../Components/InnerHeader';
-import { SubmitButton } from '../Loans/FormControls';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CustomDropdown, SubmitButton } from '../Loans/FormControls';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import {
   inventoryError,
@@ -38,6 +41,26 @@ type ProductListResponse = {
   stats?: { total?: number; lowStock?: number; outOfStock?: number };
   pagination?: { total?: number };
 };
+
+const STOCK_FILTERS = [
+  { value: 'all', label: 'All stock' },
+  { value: 'in-stock', label: 'In Stock' },
+  { value: 'low-stock', label: 'Low Stock' },
+  { value: 'out-of-stock', label: 'Out of Stock' },
+];
+
+function stockStatusClasses(status?: string) {
+  switch (status?.trim().toLowerCase()) {
+    case 'in stock':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    case 'low stock':
+      return 'border-amber-200 bg-amber-50 text-amber-800';
+    case 'out of stock':
+      return 'border-rose-200 bg-rose-50 text-rose-800';
+    default:
+      return 'border-[#E6E9E3] bg-[#F3F4F1] text-[#52645F]';
+  }
+}
 
 function toVariants(value: unknown): Variant[] {
   if (Array.isArray(value)) return value as Variant[];
@@ -59,7 +82,9 @@ function firstProductImage(product: Product): string | undefined {
 
 export default function StockDetails({ onBack }: Props) {
   const { showAlert } = useCustomAlert();
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
+  const [stockFilter, setStockFilter] = useState('all');
   const [products, setProducts] = useState<Product[]>([]);
   const [stats, setStats] = useState({
     totalProducts: 0,
@@ -78,8 +103,14 @@ export default function StockDetails({ onBack }: Props) {
   const loadProducts = useCallback(async () => {
     setError('');
     try {
+      const params: Record<string, string | number> = {
+        page: 1,
+        limit: 30,
+      };
+      if (query.trim()) params.search = query.trim();
+      if (stockFilter !== 'all') params.stockStatus = stockFilter;
       const response = await api.get<ProductListResponse>('/products/mine', {
-        params: { page: 1, limit: 30, search: query.trim() || undefined },
+        params,
       });
       if (!Array.isArray(response.data.products)) {
         throw new Error('The server returned an invalid product list.');
@@ -105,7 +136,7 @@ export default function StockDetails({ onBack }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [query]);
+  }, [query, stockFilter]);
 
   useEffect(() => {
     const timer = setTimeout(loadProducts, 250);
@@ -116,6 +147,13 @@ export default function StockDetails({ onBack }: Props) {
     () => Boolean(selected?.variants.some(variant => variant.sizesStock && Object.keys(variant.sizesStock).length)),
     [selected],
   );
+
+  const closeStockEditor = () => {
+    if (saving || loadingProduct) return;
+    setSelected(null);
+    setAdditions({});
+    setManualAddition('');
+  };
 
   const selectProduct = async (product: Product) => {
     setSelected(null);
@@ -189,6 +227,7 @@ export default function StockDetails({ onBack }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <InnerHeader title="Stock Details" sectionLabel="Shop Inventory" onBack={onBack} />
       <ScrollView
+        className="flex-1"
         contentContainerClassName="p-4 pb-9"
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets>
@@ -256,8 +295,17 @@ export default function StockDetails({ onBack }: Props) {
             </Pressable>
           ) : null}
         </View>
-        {loading || loadingProduct ? (
-          <View className="py-5"><ActivityIndicator color="#07564B" /></View>
+        <CustomDropdown
+          label="Stock"
+          value={stockFilter}
+          options={STOCK_FILTERS}
+          onSelect={value => {
+            setStockFilter(value);
+            setSelected(null);
+          }}
+        />
+        {loading ? (
+          <AdminLoadingSkeleton variant="grid" count={4} />
         ) : null}
         {error ? (
           <View className="mb-3 rounded-xl bg-[#FFF1F0] p-3">
@@ -267,102 +315,171 @@ export default function StockDetails({ onBack }: Props) {
             </Pressable>
           </View>
         ) : null}
-        {!selected && !loading && !loadingProduct ? (
-          <View className="mb-4 rounded-2xl bg-white p-2">
-            {products.map(product => {
+        {!loading
+          ? products.map(product => {
               const image = mediaUrl(firstProductImage(product));
               return (
                 <Pressable
                   key={String(product.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit stock for ${product.name || 'product'}`}
                   onPress={() => selectProduct(product)}
-                  className="flex-row items-center border-b border-[#F1F2EE] p-2">
+                  className="mb-3 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-white p-3 shadow-sm">
                   {image ? (
-                    <Image source={{ uri: image }} className="h-12 w-12 rounded-lg bg-[#F3F4F1]" />
+                    <Image source={{ uri: image }} className="h-16 w-16 rounded-xl bg-[#F3F4F1]" />
                   ) : (
-                    <View className="h-12 w-12 items-center justify-center rounded-lg bg-[#EAF3EF]">
-                      <Text className="text-[10px] font-bold text-[#07564B]">Image</Text>
+                    <View className="h-16 w-16 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                      <Text className="text-xs font-bold text-[#07564B]">Product</Text>
                     </View>
                   )}
                   <View className="ml-3 flex-1">
-                    <Text numberOfLines={1} className="font-bold text-[#173F35]">{product.name || 'Unnamed product'}</Text>
-                    <Text className="mt-1 text-xs text-[#6B7E76]">{product.product_code || 'No SKU'} · Stock {Number(product.total_stock) || 0}</Text>
+                    <Text numberOfLines={1} className="font-extrabold text-[#173F35]">
+                      {product.name || 'Unnamed product'}
+                    </Text>
+                    <Text className="mt-1 text-xs text-[#6B7E76]">
+                      {product.product_code || 'No SKU'}
+                    </Text>
+                    <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
+                      <View
+                        className={`rounded-full border px-2.5 py-1 ${stockStatusClasses(product.stock_status)}`}>
+                        <Text className="text-[10px] font-extrabold">
+                          {product.stock_status?.trim() || 'Status unavailable'}
+                        </Text>
+                      </View>
+                      <Text className="text-xs font-semibold text-[#6B7E76]">
+                        Qty {Number(product.total_stock) || 0}
+                      </Text>
+                    </View>
+                  </View>
+                  <View className="ml-2 h-10 w-10 items-center justify-center rounded-xl border border-[#E8D596] bg-[#FFF8E7]">
+                    <Pencil size={17} color="#8A5A00" strokeWidth={2.5} />
                   </View>
                 </Pressable>
               );
-            })}
-            {products.length === 0 && !error ? (
-              <Text className="p-5 text-center text-sm text-[#6B7E76]">No matching products.</Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        {selected ? (
-          <View className="rounded-2xl bg-white p-4 shadow-sm">
-            <View className="mb-4 flex-row items-center">
-              {mediaUrl(firstProductImage(selected)) ? (
-                <Image source={{ uri: mediaUrl(firstProductImage(selected)) }} className="h-16 w-16 rounded-xl bg-[#F3F4F1]" />
-              ) : (
-                <View className="h-16 w-16 items-center justify-center rounded-xl bg-[#EAF3EF]">
-                  <Text className="text-xs font-bold text-[#07564B]">Product</Text>
-                </View>
-              )}
-              <View className="ml-3 flex-1">
-                <Text className="font-extrabold text-[#173F35]">{selected.name}</Text>
-                <Text className="mt-1 text-xs text-[#6B7E76]">{selected.product_code || 'No SKU'}</Text>
-                <Text className="mt-1 text-xs font-bold text-[#07564B]">Current stock: {Number(selected.total_stock) || 0}</Text>
-              </View>
-              <Pressable onPress={() => setSelected(null)} className="px-2 py-1">
-                <Text className="font-bold text-[#07564B]">Change</Text>
-              </Pressable>
-            </View>
-
-            {hasSizes ? selected.variants.map((variant, variantIndex) => (
-              <View key={`variant-${variantIndex}`} className="mb-3 rounded-xl bg-[#F8F7F2] p-3">
-                <Text className="mb-2 text-sm font-bold text-[#173F35]">
-                  {String(variant.color || variant.name || `Variant ${variantIndex + 1}`)}
-                </Text>
-                {Object.entries(variant.sizesStock || {}).map(([size, current]) => {
-                  const key = `${variantIndex}-${size}`;
-                  return (
-                    <View key={key} className="mb-2 flex-row items-center justify-between gap-2">
-                      <View className="flex-1">
-                        <Text className="text-sm font-semibold text-[#173F35]">{size}</Text>
-                        <Text className="text-xs text-[#6B7E76]">Current: {Number(current) || 0}</Text>
-                      </View>
-                      <TextInput
-                        accessibilityLabel={`Add stock for ${size}`}
-                        value={additions[key] || ''}
-                        onChangeText={value => setAdditions(currentAdditions => ({
-                          ...currentAdditions,
-                          [key]: value.replace(/\D/g, ''),
-                        }))}
-                        keyboardType="number-pad"
-                        placeholder="Add qty"
-                        placeholderTextColor="#9AA6A1"
-                        className="min-h-11 w-28 rounded-xl border border-[#E6E9E3] bg-white px-3 text-sm text-[#173F35]"
-                      />
-                    </View>
-                  );
-                })}
-              </View>
-            )) : (
-              <View className="mb-4">
-                <Text className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#52645F]">Stock quantity to add</Text>
-                <TextInput
-                  accessibilityLabel="Stock quantity to add"
-                  value={manualAddition}
-                  onChangeText={value => setManualAddition(value.replace(/\D/g, ''))}
-                  keyboardType="number-pad"
-                  placeholder="Enter quantity"
-                  placeholderTextColor="#9AA6A1"
-                  className="min-h-12 rounded-xl border border-[#E6E9E3] bg-white px-3.5 text-sm text-[#173F35]"
-                />
-              </View>
-            )}
-            <SubmitButton label="Save Stock" loading={saving} onPress={save} />
+            })
+          : null}
+        {!loading && products.length === 0 && !error ? (
+          <View className="items-center rounded-2xl border border-[#ECE7D8] bg-white p-8">
+            <Text className="text-sm font-bold text-[#173F35]">No matching products.</Text>
           </View>
         ) : null}
       </ScrollView>
+
+      <Modal
+        visible={loadingProduct || Boolean(selected)}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={closeStockEditor}>
+        <View className="flex-1 justify-end bg-black/50">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close stock adjustment"
+            disabled={saving || loadingProduct}
+            onPress={closeStockEditor}
+            className="flex-1"
+          />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+            className="max-h-[88%] shrink rounded-t-3xl bg-[#F8F7F2]">
+            <View className="flex-row items-center justify-between rounded-t-3xl bg-[#173F35] px-5 py-4">
+              <View className="flex-1 pr-3">
+                <Text className="text-[10px] font-bold uppercase tracking-widest text-[#EAD78A]">
+                  Stock Adjustment
+                </Text>
+                <Text numberOfLines={1} className="mt-1 text-base font-extrabold text-white">
+                  {selected?.name || 'Loading product...'}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close stock adjustment"
+                disabled={saving || loadingProduct}
+                onPress={closeStockEditor}
+                className="h-10 w-10 items-center justify-center rounded-full bg-white/10">
+                <X size={20} color="#EAD78A" />
+              </Pressable>
+            </View>
+            {loadingProduct ? (
+              <AdminLoadingSkeleton variant="detail" className="p-4" />
+            ) : selected ? (
+              <ScrollView
+                className="shrink"
+                contentContainerClassName="p-4 pb-6"
+                keyboardShouldPersistTaps="handled"
+                automaticallyAdjustKeyboardInsets>
+                <View className="mb-4 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-white p-4">
+                  {mediaUrl(firstProductImage(selected)) ? (
+                    <Image source={{ uri: mediaUrl(firstProductImage(selected)) }} className="h-16 w-16 rounded-xl bg-[#F3F4F1]" />
+                  ) : (
+                    <View className="h-16 w-16 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                      <Text className="text-xs font-bold text-[#07564B]">Product</Text>
+                    </View>
+                  )}
+                  <View className="ml-3 flex-1">
+                    <Text className="font-extrabold text-[#173F35]">{selected.name}</Text>
+                    <Text className="mt-1 text-xs text-[#6B7E76]">{selected.product_code || 'No SKU'}</Text>
+                    <Text className="mt-1 text-xs font-bold text-[#07564B]">
+                      Current stock: {Number(selected.total_stock) || 0}
+                    </Text>
+                  </View>
+                </View>
+                {hasSizes ? selected.variants.map((variant, variantIndex) => (
+                  <View key={`variant-${variantIndex}`} className="mb-3 rounded-xl bg-white p-3">
+                    <Text className="mb-2 text-sm font-bold text-[#173F35]">
+                      {String(variant.color || variant.name || `Variant ${variantIndex + 1}`)}
+                    </Text>
+                    {Object.entries(variant.sizesStock || {}).map(([size, current]) => {
+                      const key = `${variantIndex}-${size}`;
+                      return (
+                        <View key={key} className="mb-2 flex-row items-center justify-between gap-2">
+                          <View className="flex-1">
+                            <Text className="text-sm font-semibold text-[#173F35]">{size}</Text>
+                            <Text className="text-xs text-[#6B7E76]">Current: {Number(current) || 0}</Text>
+                          </View>
+                          <TextInput
+                            accessibilityLabel={`Add stock for ${size}`}
+                            value={additions[key] || ''}
+                            onChangeText={value => setAdditions(currentAdditions => ({
+                              ...currentAdditions,
+                              [key]: value.replace(/\D/g, ''),
+                            }))}
+                            keyboardType="number-pad"
+                            placeholder="Add qty"
+                            placeholderTextColor="#9AA6A1"
+                            className="min-h-11 w-28 rounded-xl border border-[#E6E9E3] bg-white px-3 text-sm text-[#173F35]"
+                          />
+                        </View>
+                      );
+                    })}
+                  </View>
+                )) : (
+                  <View className="mb-4 rounded-2xl bg-white p-4">
+                    <Text className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#52645F]">
+                      Stock quantity to add
+                    </Text>
+                    <TextInput
+                      accessibilityLabel="Stock quantity to add"
+                      value={manualAddition}
+                      onChangeText={value => setManualAddition(value.replace(/\D/g, ''))}
+                      keyboardType="number-pad"
+                      placeholder="Enter quantity"
+                      placeholderTextColor="#9AA6A1"
+                      className="min-h-12 rounded-xl border border-[#E6E9E3] bg-white px-3.5 text-sm text-[#173F35]"
+                    />
+                  </View>
+                )}
+              </ScrollView>
+            ) : null}
+            {selected ? (
+              <View className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
+                <SubmitButton label="Save Stock" loading={saving} onPress={save} compact />
+              </View>
+            ) : null}
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }

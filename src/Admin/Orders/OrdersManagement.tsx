@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
   type TextInputProps,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CalendarDays,
   Check,
@@ -19,6 +24,7 @@ import {
   Minus,
   Package,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   ShoppingBag,
@@ -26,11 +32,20 @@ import {
   UserRound,
   X,
 } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
-import { CustomDropdown } from '../Loans/FormControls';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
+import { mediaUrl, parseArray as parseImageArray } from '../Products/inventory';
+import DashboardMetricCard, {
+  dashboardMetricPalettes,
+} from '../Components/DashboardMetricCard';
+import { CustomDropdown, DatePicker } from '../Loans/FormControls';
+import { INDIAN_STATES_AND_UTS } from '../Loans/loanOptions';
+import type { Category, Metal } from '../Products/inventory';
 import CreateBillScreen from './CreateBillScreen';
 import CreateTackOrderScreen from './CreateTackOrderScreen';
+import { printBillReceipt } from './billActions';
 
 type Section = 'billing' | 'orders';
 type PaymentType = 'FULL_PAYMENT' | 'EXCHANGE_GOLD';
@@ -50,6 +65,8 @@ type Customer = {
 type CatalogProduct = {
   id: number | string;
   name: string;
+  product_code?: string;
+  images?: unknown;
   category?: string;
   purity?: string;
   metal_type?: string;
@@ -134,8 +151,11 @@ type OrderCartItem = {
   key: string;
   product_id: number | string;
   product_name: string;
+  product_code: string;
+  image?: string;
   category: string;
   purity: string;
+  metal_type: string;
   variant_color: string;
   variant_size: string;
   quantity: number;
@@ -186,6 +206,13 @@ const PAYMENT_METHODS: PaymentMethod[] = [
   'Cheque',
   'Other',
 ];
+const screenStyles = StyleSheet.create({
+  stepButtonEnabled: { backgroundColor: '#07564B' },
+  stepButtonDisabled: { backgroundColor: '#B7C7C0' },
+  stepButtonLabelEnabled: { color: '#FFFFFF' },
+  stepButtonLabelDisabled: { color: '#52645F' },
+  weightInput: { paddingVertical: 0 },
+});
 const ORDER_STATUS_OPTIONS: Option[] = [
   { value: 'Order Placed', label: 'Order Placed' },
   { value: 'Confirmed', label: 'Confirmed' },
@@ -247,8 +274,8 @@ const emptyBillDraft = (): BillDraft => ({
 const emptyExchange = (): ExchangeItem => ({
   product_name: 'Gold exchange item',
   category: '',
-  metal_type: 'Gold',
-  purity: '22K',
+  metal_type: '',
+  purity: '',
   weight: '',
   wastage_weight: '0',
   rate_per_unit: '',
@@ -292,12 +319,12 @@ function parseCustomer(value: unknown, label: string): Customer {
 
 function parseTackOrder(value: unknown): TackOrder {
   if (!isRecord(value) || value.id == null) {
-    throw new TypeError('The server returned an invalid tack order.');
+    throw new TypeError('The server returned an invalid take order.');
   }
-  const rawItems = parseArray(value.items, 'tack order items');
+  const rawItems = parseArray(value.items, 'take order items');
   const items = rawItems.map((rawItem, index) => {
     if (!isRecord(rawItem) || rawItem.product_id == null) {
-      throw new TypeError(`Tack order item ${index + 1} is invalid.`);
+      throw new TypeError(`Take order item ${index + 1} is invalid.`);
     }
     return {
       product_id: rawItem.product_id as number | string,
@@ -318,7 +345,7 @@ function parseTackOrder(value: unknown): TackOrder {
     order_no: typeof value.order_no === 'string' ? value.order_no : `ORDER-${value.id}`,
     order_status: typeof value.order_status === 'string' ? value.order_status : 'Order Placed',
     payment_status: typeof value.payment_status === 'string' ? value.payment_status : 'Pending',
-    customer: parseCustomer(value.customer, 'tack order customer'),
+    customer: parseCustomer(value.customer, 'take order customer'),
     items,
     sub_total: Number(value.sub_total) || 0,
     gst_included: value.gst_included === true,
@@ -394,16 +421,27 @@ function parseProduct(value: unknown): CatalogProduct {
   return {
     id: value.id as number | string,
     name: value.name,
+    product_code: typeof value.product_code === 'string' ? value.product_code : '',
+    images: value.images,
     category: typeof value.category === 'string' ? value.category : '',
     purity: typeof value.purity === 'string' ? value.purity : '',
     metal_type: typeof value.metal_type === 'string' ? value.metal_type : '',
     status: typeof value.status === 'string' ? value.status : '',
-    final_selling_price: value.final_selling_price as number | string | undefined,
+    final_selling_price: (value.final_selling_price ?? value.final_price) as number | string | undefined,
     offer_price: value.offer_price as number | string | undefined,
     mrp: value.mrp as number | string | undefined,
-    net_gold_weight: value.net_gold_weight as number | string | null | undefined,
+    net_gold_weight: (value.net_gold_weight ?? value.net_weight) as number | string | null | undefined,
     variants: value.variants,
   };
+}
+
+function firstCatalogImage(product: CatalogProduct): string | undefined {
+  const image = parseImageArray(product.images)[0];
+  if (image) return image;
+  const firstVariant = Array.isArray(product.variants) && isRecord(product.variants[0])
+    ? product.variants[0]
+    : null;
+  return firstVariant ? parseImageArray(firstVariant.images)[0] : undefined;
 }
 
 function currency(value: number | string | null | undefined): string {
@@ -412,6 +450,21 @@ function currency(value: number | string | null | undefined): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+function purityCode(purity: string): string {
+  const normalized = purity.trim().toLowerCase();
+  const grade = normalized.match(/\b(999|916|833|750|585)\b/);
+  if (grade) return grade[1];
+  const karat = normalized.match(/\b(24|22|20|18|14)\s*k\b/);
+  const codes: Record<string, string> = {
+    '24': '999',
+    '22': '916',
+    '20': '833',
+    '18': '750',
+    '14': '585',
+  };
+  return karat ? codes[karat[1]] : '';
 }
 
 function productPrice(product: CatalogProduct): number {
@@ -461,6 +514,7 @@ function billStatus(bill: Bill): string {
 
 function InputField({
   label,
+  labelClassName = 'text-[#52645F]',
   value,
   onChangeText,
   placeholder,
@@ -469,6 +523,7 @@ function InputField({
   editable = true,
 }: {
   label: string;
+  labelClassName?: string;
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
@@ -478,7 +533,7 @@ function InputField({
 }) {
   return (
     <View className="mb-3">
-      <Text className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[#52645F]">
+      <Text className={`mb-1.5 text-xs font-bold uppercase tracking-wide ${labelClassName}`}>
         {label}
       </Text>
       <TextInput
@@ -498,47 +553,49 @@ function InputField({
 }
 
 function SummaryCard({
+  id,
   label,
   value,
   icon,
-  tint,
+  palette,
 }: {
+  id: string;
   label: string;
   value: string;
-  icon: React.ComponentType<{ size?: number; color?: string }>;
-  tint: string;
+  icon: LucideIcon;
+  palette: keyof typeof dashboardMetricPalettes;
 }) {
-  const Icon = icon;
   return (
-    <View className="min-w-[48%] flex-1 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-white p-3">
-      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: tint }}>
-        <Icon size={18} color="#07564B" />
-      </View>
-      <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-[10px] font-bold uppercase tracking-wide text-[#7B8A83]">
-          {label}
-        </Text>
-        <Text numberOfLines={1} className="mt-1 text-base font-extrabold text-[#173F35]">
-          {value}
-        </Text>
-      </View>
-    </View>
+    <DashboardMetricCard
+      id={id}
+      label={label}
+      value={value}
+      icon={icon}
+      palette={dashboardMetricPalettes[palette]}
+      testID={`dashboard-metric-${id}`}
+      className="min-w-[45%] flex-1 basis-[45%]"
+    />
   );
 }
 
 type OrdersManagementProps = {
   requestedSection?: Section;
   sectionRequestKey?: number;
+  onFormVisibilityChange?: (visible: boolean) => void;
 };
 
 export default function OrdersManagement({
   requestedSection,
   sectionRequestKey = 0,
+  onFormVisibilityChange,
 }: OrdersManagementProps) {
   const { showAlert } = useCustomAlert();
+  const insets = useSafeAreaInsets();
   const [section, setSection] = useState<Section>(requestedSection ?? 'billing');
   const [ordersPage, setOrdersPage] = useState<'list' | 'create'>('list');
+  const [orderFormStep, setOrderFormStep] = useState<'products' | 'details'>('products');
   const [billPage, setBillPage] = useState<'list' | 'form'>('list');
+  const [billFormStep, setBillFormStep] = useState<'products' | 'details'>('products');
 
   useEffect(() => {
     if (sectionRequestKey > 0 && requestedSection) {
@@ -551,14 +608,21 @@ export default function OrdersManagement({
   const [bills, setBills] = useState<Bill[]>([]);
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
   const [goldRates, setGoldRates] = useState<GoldRate[]>([]);
+  const [exchangeCategories, setExchangeCategories] = useState<Category[]>([]);
+  const [exchangeMetals, setExchangeMetals] = useState<Metal[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [billsLoading, setBillsLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [exchangeOptionsLoaded, setExchangeOptionsLoaded] = useState(false);
+  const [exchangeOptionsLoading, setExchangeOptionsLoading] = useState(false);
+  const [ratesLoaded, setRatesLoaded] = useState(false);
+  const [ratesLoading, setRatesLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
   const [billsError, setBillsError] = useState('');
   const [catalogError, setCatalogError] = useState('');
   const [ratesError, setRatesError] = useState('');
+  const [exchangeOptionsError, setExchangeOptionsError] = useState('');
   const [billStartDate, setBillStartDate] = useState('');
   const [billEndDate, setBillEndDate] = useState('');
   const [billSearch, setBillSearch] = useState('');
@@ -572,6 +636,7 @@ export default function OrdersManagement({
   const [billSearchCatalog, setBillSearchCatalog] = useState('');
   const [orderSaving, setOrderSaving] = useState(false);
   const [billSaving, setBillSaving] = useState(false);
+  const [printingBillId, setPrintingBillId] = useState<string | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [editingBillId, setEditingBillId] = useState<number | string | null>(null);
   const [viewingBill, setViewingBill] = useState<Bill | null>(null);
@@ -604,14 +669,14 @@ export default function OrdersManagement({
     try {
       const response = await api.get('/tack-orders');
       if (!Array.isArray(response.data)) {
-        throw new TypeError('The server returned an invalid tack-orders list.');
+        throw new TypeError('The server returned an invalid take-orders list.');
       }
       setOrders(response.data.map(parseTackOrder));
     } catch (error) {
-      const message = errorText(error, 'Could not load tack orders.');
+      const message = errorText(error, 'Could not load take orders.');
       setOrdersError(message);
       setOrders([]);
-      console.error('[Orders] Could not load tack orders:', error);
+      console.error('[Orders] Could not load take orders:', error);
     } finally {
       setOrdersLoading(false);
     }
@@ -651,6 +716,7 @@ export default function OrdersManagement({
   }, []);
 
   const loadGoldRates = useCallback(async () => {
+    setRatesLoading(true);
     setRatesError('');
     try {
       const response = await api.get('/gold-rates/current');
@@ -658,10 +724,38 @@ export default function OrdersManagement({
         throw new TypeError('The server returned an invalid daily gold-rate list.');
       }
       setGoldRates(response.data.rates.filter(isRecord) as GoldRate[]);
+      setRatesLoaded(true);
     } catch (error) {
       setRatesError(errorText(error, 'Could not load current gold rates.'));
       setGoldRates([]);
+      setRatesLoaded(false);
       console.error('[Orders] Could not load current gold rates:', error);
+    } finally {
+      setRatesLoading(false);
+    }
+  }, []);
+
+  const loadExchangeOptions = useCallback(async () => {
+    setExchangeOptionsLoading(true);
+    setExchangeOptionsError('');
+    try {
+      const [categoryResponse, metalResponse] = await Promise.all([
+        api.get<Category[]>('/categories/manage'),
+        api.get<Metal[]>('/metals/manage'),
+      ]);
+      if (!Array.isArray(categoryResponse.data) || !Array.isArray(metalResponse.data)) {
+        throw new TypeError('The server returned invalid exchange category or metal options.');
+      }
+      setExchangeCategories(categoryResponse.data);
+      setExchangeMetals(metalResponse.data);
+      setExchangeOptionsLoaded(true);
+    } catch (error) {
+      setExchangeCategories([]);
+      setExchangeMetals([]);
+      setExchangeOptionsError(errorText(error, 'Could not load exchange categories and metals.'));
+      console.error('[Billing] Could not load exchange options:', error);
+    } finally {
+      setExchangeOptionsLoading(false);
     }
   }, []);
 
@@ -691,27 +785,63 @@ export default function OrdersManagement({
   ]);
 
   useEffect(() => {
-    if (section === 'billing' && billPage === 'form' && billDraft.paymentType === 'EXCHANGE_GOLD' && goldRates.length === 0 && !ratesError) {
-      void loadGoldRates();
+    if (
+      section === 'billing' &&
+      billPage === 'form' &&
+      billDraft.paymentType === 'EXCHANGE_GOLD' &&
+      !ratesLoaded &&
+      !ratesLoading &&
+      !ratesError
+    ) {
+      loadGoldRates();
     }
-  }, [billDraft.paymentType, billPage, goldRates.length, loadGoldRates, ratesError, section]);
+  }, [
+    billDraft.paymentType,
+    billPage,
+    loadGoldRates,
+    ratesError,
+    ratesLoaded,
+    ratesLoading,
+    section,
+  ]);
+
+  useEffect(() => {
+    if (
+      section === 'billing' &&
+      billPage === 'form' &&
+      billDraft.paymentType === 'EXCHANGE_GOLD' &&
+      !exchangeOptionsLoaded &&
+      !exchangeOptionsLoading &&
+      !exchangeOptionsError
+    ) {
+      loadExchangeOptions();
+    }
+  }, [
+    billDraft.paymentType,
+    billPage,
+    exchangeOptionsError,
+    exchangeOptionsLoaded,
+    exchangeOptionsLoading,
+    loadExchangeOptions,
+    section,
+  ]);
 
   const orderTotals = useMemo(() => {
     const subtotal = orderDraft.items.reduce(
       (total, item) => total + item.price * item.quantity,
       0,
     );
-    const gstRate = Number(orderDraft.gstRate);
-    const gstAmount =
-      orderDraft.gstIncluded && Number.isFinite(gstRate) && gstRate >= 0
-        ? (subtotal * Math.min(gstRate, 100)) / 100
-        : 0;
     const requestedDiscount = Math.max(0, Number(orderDraft.discountValue) || 0);
     const discount =
       orderDraft.discountType === 'Percent'
         ? (subtotal * Math.min(requestedDiscount, 100)) / 100
         : requestedDiscount;
     const appliedDiscount = Math.min(subtotal, discount);
+    const gstRate = Number(orderDraft.gstRate);
+    const gstAmount =
+      orderDraft.gstIncluded && Number.isFinite(gstRate) && gstRate >= 0
+        ? (subtotal * Math.min(gstRate, 100)) / 100
+        : 0;
     return {
       subtotal,
       gstAmount,
@@ -725,10 +855,53 @@ export default function OrdersManagement({
       goldRates.find(
         rate =>
           rate.metal_type.toLowerCase() === metalType.trim().toLowerCase() &&
-          rate.purity.toLowerCase() === purity.trim().toLowerCase(),
+          (rate.purity.toLowerCase() === purity.trim().toLowerCase() ||
+            (purityCode(rate.purity) !== '' && purityCode(rate.purity) === purityCode(purity))),
       ),
     [goldRates],
   );
+
+  const exchangeCategoryOptions = useMemo(
+    () => exchangeCategories
+      .filter(category => (category.status || 'Active').toLowerCase() === 'active')
+      .map(category => ({ value: category.name, label: category.name })),
+    [exchangeCategories],
+  );
+  const exchangeMetalOptions = useMemo(
+    () => exchangeMetals
+      .filter(metal => (metal.status || 'Active').toLowerCase() === 'active')
+      .map(metal => ({ value: metal.name, label: metal.name }))
+      .filter((option, index, options) =>
+        options.findIndex(item => item.value.toLowerCase() === option.value.toLowerCase()) === index,
+      ),
+    [exchangeMetals],
+  );
+  const exchangePurityOptions = useCallback((metalType: string): Option[] => {
+    const values = [
+      ...exchangeMetals
+        .filter(metal => metal.name.toLowerCase() === metalType.trim().toLowerCase())
+        .map(metal => metal.purity || ''),
+      ...goldRates
+        .filter(rate => rate.metal_type.toLowerCase() === metalType.trim().toLowerCase())
+        .map(rate => rate.purity),
+    ].map(value => value.trim()).filter(Boolean);
+    const uniqueValues = values.filter((value, index) =>
+      values.findIndex(item =>
+        purityCode(item) ? purityCode(item) === purityCode(value) : item.toLowerCase() === value.toLowerCase(),
+      ) === index,
+    );
+    const labels: Record<string, string> = {
+      '999': '24K / 999',
+      '916': '22K / 916',
+      '833': '20K / 833',
+      '750': '18K / 750',
+      '585': '14K / 585',
+    };
+    return uniqueValues.map(value => ({
+      value,
+      label: labels[purityCode(value)] || value,
+    }));
+  }, [exchangeMetals, goldRates]);
 
   const billTotals = useMemo(() => {
     const subtotal = billDraft.items.reduce(
@@ -807,9 +980,12 @@ export default function OrdersManagement({
 
   const orderProductResults = useMemo(() => {
     const query = orderSearchCatalog.trim().toLowerCase();
-    return catalog
-      .filter(product => !query || `${product.name} ${product.category} ${product.purity} ${product.id}`.toLowerCase().includes(query))
-      .slice(0, 30);
+    return catalog.filter(product =>
+      !query ||
+      `${product.name} ${product.category} ${product.purity} ${product.product_code} ${product.id}`
+        .toLowerCase()
+        .includes(query),
+    );
   }, [catalog, orderSearchCatalog]);
 
   const billedTotal = bills.reduce((total, bill) => total + Number(bill.total_amount || 0), 0);
@@ -854,17 +1030,32 @@ export default function OrdersManagement({
             key,
             product_id: product.id,
             product_name: product.name,
+            product_code: product.product_code || '',
+            image: mediaUrl(firstCatalogImage(product)),
             category: product.category || '',
             purity: product.purity || '',
+            metal_type: product.metal_type || '',
             variant_color: variantColor,
             variant_size: variantSize,
             quantity: 1,
             price: productPrice(product),
-            net_gold_weight: product.net_gold_weight ?? undefined,
+            net_gold_weight:
+              product.net_gold_weight == null
+                ? undefined
+                : String(product.net_gold_weight),
           },
         ],
       };
     });
+  };
+
+  const updateOrderWeight = (key: string, netGoldWeight: string) => {
+    setOrderDraft(current => ({
+      ...current,
+      items: current.items.map(item =>
+        item.key === key ? { ...item, net_gold_weight: netGoldWeight } : item,
+      ),
+    }));
   };
 
   const updateOrderQuantity = (key: string, quantity: number) => {
@@ -888,7 +1079,18 @@ export default function OrdersManagement({
       return;
     }
     if (orderDraft.items.length === 0) {
-      showAlert('Products required', 'Add at least one catalog product to this tack order.', { variant: 'warning' });
+      showAlert('Products required', 'Add at least one catalog product to this take order.', { variant: 'warning' });
+      return;
+    }
+    const invalidWeight = orderDraft.items.some(item => {
+      if (item.net_gold_weight == null || String(item.net_gold_weight).trim() === '') {
+        return false;
+      }
+      const weight = Number(item.net_gold_weight);
+      return !Number.isFinite(weight) || weight < 0;
+    });
+    if (invalidWeight) {
+      showAlert('Invalid product weight', 'Enter a valid non-negative net weight for each product.', { variant: 'warning' });
       return;
     }
     const gstRate = Number(orderDraft.gstRate);
@@ -927,7 +1129,9 @@ export default function OrdersManagement({
           quantity: item.quantity,
           variant_color: item.variant_color,
           variant_size: item.variant_size,
-          ...(item.net_gold_weight != null ? { net_gold_weight: Number(item.net_gold_weight) } : {}),
+          ...(item.net_gold_weight != null && String(item.net_gold_weight).trim() !== ''
+            ? { net_gold_weight: Number(item.net_gold_weight) }
+            : {}),
         })),
         gst_included: orderDraft.gstIncluded,
         gst_rate: gstRate,
@@ -938,17 +1142,19 @@ export default function OrdersManagement({
       const created = parseTackOrder(response.data);
       setOrderDraft(emptyOrderDraft());
       setOrderSearchCatalog('');
+      setOrderFormStep('products');
+      onFormVisibilityChange?.(false);
       setOrdersPage('list');
       showAlert(
-        'Tack order created',
+        'Take order created',
         `${created.order_no} was created with status ${created.order_status}.`,
         { variant: 'success' },
       );
     } catch (error) {
-      const message = errorText(error, 'Could not create tack order.');
+      const message = errorText(error, 'Could not create take order.');
       setOrdersError(message);
-      showAlert('Could not create tack order', message, { variant: 'error' });
-      console.error('[Orders] Could not create tack order:', error);
+      showAlert('Could not create take order', message, { variant: 'error' });
+      console.error('[Orders] Could not create take order:', error);
     } finally {
       setOrderSaving(false);
     }
@@ -971,20 +1177,23 @@ export default function OrdersManagement({
     } catch (error) {
       const message = errorText(error, 'Could not update order status.');
       showAlert('Could not update order', message, { variant: 'error' });
-      console.error('[Orders] Could not update tack order status:', error);
+      console.error('[Orders] Could not update take order status:', error);
     } finally {
       setUpdatingOrderId(null);
     }
   };
 
   const openNewBill = () => {
+    onFormVisibilityChange?.(true);
     setEditingBillId(null);
+    setBillFormStep('products');
     setBillDraft(emptyBillDraft());
     setBillSearchCatalog('');
     setBillPage('form');
   };
 
   const openBillFromOrder = (order: TackOrder) => {
+    onFormVisibilityChange?.(true);
     setEditingBillId(null);
     setBillDraft({
       ...emptyBillDraft(),
@@ -992,7 +1201,7 @@ export default function OrdersManagement({
       items: order.items.map(item => ({
         product_id: item.product_id,
         product_name: item.product_name,
-        category: item.category || 'Tack Order',
+        category: item.category || 'Take Order',
         purity: item.purity || '',
         quantity: item.quantity,
         price: item.price,
@@ -1003,6 +1212,7 @@ export default function OrdersManagement({
       tackOrder: order,
     });
     setBillSearchCatalog('');
+    setBillFormStep('details');
     setBillPage('form');
     setSection('billing');
   };
@@ -1012,6 +1222,7 @@ export default function OrdersManagement({
       showAlert('Bill cannot be edited', 'Bills with payment history cannot be changed.', { variant: 'warning' });
       return;
     }
+    onFormVisibilityChange?.(true);
     setEditingBillId(bill.id);
     setBillDraft({
       customer: { ...(bill.customers[0] || emptyCustomer()) },
@@ -1025,6 +1236,7 @@ export default function OrdersManagement({
       advancePaymentMethod: 'Other',
     });
     setBillSearchCatalog('');
+    setBillFormStep('products');
     setBillPage('form');
   };
 
@@ -1084,6 +1296,21 @@ export default function OrdersManagement({
     }));
   };
 
+  const updateExchangeMetal = (index: number, metalType: string) => {
+    updateExchange(index, { metal_type: metalType, purity: '', rate_per_unit: '' });
+  };
+
+  const updateExchangePurity = (index: number, purity: string) => {
+    const item = billDraft.exchanges[index];
+    const rate = item ? findRate(item.metal_type, purity) : undefined;
+    updateExchange(index, {
+      purity,
+      rate_per_unit: rate
+        ? String(rate.rate_per_unit ?? rate.rate_per_gram ?? '')
+        : '',
+    });
+  };
+
   const saveBill = async () => {
     if (!billDraft.customer.name.trim() || !billDraft.customer.phone.trim()) {
       showAlert('Customer required', 'Enter a customer name and phone number.', { variant: 'warning' });
@@ -1119,7 +1346,7 @@ export default function OrdersManagement({
     }
     const advanceAmount = Number(billDraft.tackOrder?.advance_amount) || 0;
     if (advanceAmount > billTotals.total) {
-      showAlert('Invalid advance', 'The tack order advance cannot exceed the bill total.', { variant: 'warning' });
+      showAlert('Invalid advance', 'The take order advance cannot exceed the bill total.', { variant: 'warning' });
       return;
     }
 
@@ -1168,11 +1395,13 @@ export default function OrdersManagement({
       });
       setBillDraft(emptyBillDraft());
       setEditingBillId(null);
+      setBillFormStep('products');
+      onFormVisibilityChange?.(false);
       setBillPage('list');
       showAlert(
         'Bill saved',
         response.data.already_exists
-          ? 'This tack order already has a bill.'
+          ? 'This take order already has a bill.'
           : `${savedBill.invoice_no} was saved successfully.`,
         { variant: 'success' },
       );
@@ -1194,6 +1423,20 @@ export default function OrdersManagement({
       paymentDate: new Date().toISOString().slice(0, 16),
       referenceNumber: '',
     });
+  };
+
+  const printBill = async (bill: Bill) => {
+    if (printingBillId) return;
+    setPrintingBillId(String(bill.id));
+    try {
+      await printBillReceipt(bill);
+    } catch (error) {
+      const message = errorText(error, 'Could not prepare the bill PDF.');
+      showAlert('Could not print bill', message, { variant: 'error' });
+      console.error('[Billing] Could not print bill:', error);
+    } finally {
+      setPrintingBillId(null);
+    }
   };
 
   const saveBillPayment = async () => {
@@ -1272,43 +1515,27 @@ export default function OrdersManagement({
   };
 
   const openOrderForm = () => {
+    onFormVisibilityChange?.(true);
     setOrderDraft(emptyOrderDraft());
     setOrderSearchCatalog('');
+    setOrderFormStep('products');
     setOrdersPage('create');
   };
 
   const renderBillList = () => (
+    <>
     <ScrollView
-      className="flex-1"
-      keyboardShouldPersistTaps="handled"
-      refreshControl={
-        <RefreshControl refreshing={billsLoading} onRefresh={() => void loadBills()} />
-      }>
-      <View className="p-4 pb-5">
-        <View className="mb-4 flex-row items-center justify-between rounded-2xl bg-[#075348] p-4">
-          <View className="mr-3 flex-1">
-            <Text className="text-[10px] font-extrabold uppercase tracking-[2px] text-emerald-200">
-              Payments & invoices
-            </Text>
-            <Text className="mt-1 text-xl font-black text-white">Billing overview</Text>
-            <Text className="mt-1 text-xs leading-5 text-white/70">
-              Review invoices, collections and customer payments.
-            </Text>
-          </View>
-          <Pressable
-            testID="billing-new-button"
-            accessibilityRole="button"
-            onPress={openNewBill}
-            className="min-h-11 flex-row items-center rounded-xl bg-white px-3">
-            <Plus size={16} color="#075348" />
-            <Text className="ml-1 text-xs font-extrabold text-[#075348]">New bill</Text>
-          </Pressable>
-        </View>
-
-        <View className="mb-4 flex-row flex-wrap gap-2">
-          <SummaryCard label="Total billed" value={currency(billedTotal)} icon={CreditCard} tint="#E4F4ED" />
-          <SummaryCard label="Collected" value={currency(paidTotal)} icon={CheckCircle2} tint="#E7F1FB" />
-          <SummaryCard label="Balance due" value={currency(outstandingTotal)} icon={CalendarDays} tint="#FFF0D9" />
+        className="flex-1"
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={billsLoading} onRefresh={() => void loadBills()} />
+        }>
+      <View className="p-4 pb-24">
+        <View className="mb-2 flex-row flex-wrap gap-3">
+          <SummaryCard id="billing-total-billed" label="Total billed" value={currency(billedTotal)} icon={CreditCard} palette="total_products" />
+          <SummaryCard id="billing-collected" label="Collected" value={currency(paidTotal)} icon={CheckCircle2} palette="completed_loans" />
+          <SummaryCard id="billing-balance-due" label="Balance due" value={currency(outstandingTotal)} icon={CalendarDays} palette="low_stock_products" />
+          <SummaryCard id="billing-invoice-count" label="Total invoices" value={String(bills.length)} icon={FileText} palette="total_customers" />
         </View>
 
         <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-3">
@@ -1330,19 +1557,19 @@ export default function OrdersManagement({
           </View>
           <View className="flex-row gap-2">
             <View className="flex-1">
-              <InputField
+              <DatePicker
                 label="From"
                 value={billStartDate}
-                onChangeText={setBillStartDate}
-                placeholder="YYYY-MM-DD"
+                onChange={setBillStartDate}
+                maximumDate={billEndDate ? new Date(`${billEndDate}T00:00:00`) : undefined}
               />
             </View>
             <View className="flex-1">
-              <InputField
+              <DatePicker
                 label="To"
                 value={billEndDate}
-                onChangeText={setBillEndDate}
-                placeholder="YYYY-MM-DD"
+                onChange={setBillEndDate}
+                minimumDate={billStartDate ? new Date(`${billStartDate}T00:00:00`) : undefined}
               />
             </View>
           </View>
@@ -1374,10 +1601,7 @@ export default function OrdersManagement({
             </Pressable>
           </View>
         ) : billsLoading && bills.length === 0 ? (
-          <View className="items-center rounded-2xl bg-white py-10">
-            <ActivityIndicator color="#07564B" />
-            <Text className="mt-3 text-sm text-[#6B7E76]">Loading invoices…</Text>
-          </View>
+          <AdminLoadingSkeleton variant="list" />
         ) : filteredBills.length === 0 ? (
           <View className="items-center rounded-2xl border border-dashed border-[#D7E2DC] bg-white px-5 py-10">
             <FileText size={28} color="#7B8A83" />
@@ -1395,7 +1619,7 @@ export default function OrdersManagement({
                 <Text className="text-[10px] font-bold uppercase tracking-wider text-[#7B8A83]">Invoice</Text>
                 <Text className="mt-1 text-base font-extrabold text-[#07564B]">{bill.invoice_no}</Text>
                 {bill.source_tack_order_id != null ? (
-                  <Text className="mt-1 text-[10px] font-bold text-emerald-700">Linked tack order</Text>
+                  <Text className="mt-1 text-[10px] font-bold text-emerald-700">Linked take order</Text>
                 ) : null}
               </View>
               <View className={`rounded-full px-2.5 py-1 ${billStatus(bill) === 'Paid' ? 'bg-emerald-50' : billStatus(bill) === 'Partial' ? 'bg-amber-50' : 'bg-rose-50'}`}>
@@ -1424,7 +1648,27 @@ export default function OrdersManagement({
               <Text className="text-xs font-semibold text-emerald-700">Paid {currency(bill.paid_amount)}</Text>
               <Text className="text-xs font-semibold text-rose-700">Due {currency(bill.balance_due)}</Text>
             </View>
-            <View className="flex-row flex-wrap gap-2">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              testID={`bill-actions-scroll-${String(bill.id)}`}>
+              <View className="flex-row flex-nowrap gap-2">
+              <Pressable
+                testID={`print-bill-${String(bill.id)}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Print bill ${bill.invoice_no}`}
+                disabled={printingBillId !== null}
+                onPress={() => printBill(bill)}
+                className="min-h-10 flex-row items-center rounded-lg bg-[#EAF3EF] px-3 disabled:opacity-50">
+                {printingBillId === String(bill.id) ? (
+                  <ActivityIndicator size="small" color="#07564B" />
+                ) : (
+                  <Printer size={15} color="#07564B" />
+                )}
+                <Text className="ml-1.5 text-xs font-bold text-[#07564B]">
+                  {printingBillId === String(bill.id) ? 'Preparing…' : 'Print'}
+                </Text>
+              </Pressable>
               {Number(bill.balance_due) > 0 ? (
                 <Pressable accessibilityRole="button" onPress={() => startBillPayment(bill)} className="min-h-10 flex-row items-center rounded-lg bg-emerald-700 px-3">
                   <CreditCard size={14} color="white" />
@@ -1451,293 +1695,530 @@ export default function OrdersManagement({
                   </Pressable>
                 </>
               ) : null}
-            </View>
+              </View>
+            </ScrollView>
           </View>
         ))}
       </View>
     </ScrollView>
+    <Pressable
+        testID="billing-new-button"
+        accessibilityRole="button"
+        accessibilityLabel="Create new bill"
+        onPress={openNewBill}
+        className="absolute bottom-6 right-5 h-14 w-14 items-center justify-center rounded-full bg-[#07564B] shadow-lg">
+        <Plus size={26} color="white" />
+    </Pressable>
+    </>
   );
 
   const renderBillForm = () => (
-    <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
-      <View className="p-4 pb-6">
-        {billDraft.tackOrder ? (
-          <View className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-            <Text className="text-sm font-extrabold text-emerald-900">
-              Tack order {billDraft.tackOrder.order_no}
-            </Text>
-            <Text className="mt-1 text-xs leading-5 text-emerald-800">
-              Product quantities and saved order totals will be used. Advance {currency(billDraft.tackOrder.advance_amount)} will be added to the bill as a payment.
-            </Text>
-          </View>
-        ) : null}
-
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-          <Text className="mb-3 text-base font-extrabold text-[#173F35]">Customer details</Text>
-          <InputField label="Customer name *" value={billDraft.customer.name} onChangeText={value => updateBillCustomer('name', value)} placeholder="Enter customer name" />
-          <InputField label="Phone number *" value={billDraft.customer.phone} onChangeText={value => updateBillCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
-          <InputField label="Email address" value={billDraft.customer.email} onChangeText={value => updateBillCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
-          <InputField label="Address" value={billDraft.customer.address} onChangeText={value => updateBillCustomer('address', value)} multiline placeholder="Customer address" />
-        </View>
-
-        {!billDraft.tackOrder ? (
-          <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-            <Text className="mb-2 text-base font-extrabold text-[#173F35]">Add catalog products</Text>
-            <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
-              <Search size={16} color="#7B8A83" />
-              <TextInput
-                accessibilityLabel="Search catalog products for bill"
-                value={billSearchCatalog}
-                onChangeText={setBillSearchCatalog}
-                placeholder="Search products"
-                placeholderTextColor="#9AA6A1"
-                className="min-h-11 flex-1 px-2 text-sm text-[#173F35]"
-              />
+    <View className="flex-1">
+      <ScrollView
+        testID="billing-form-scroll"
+        className="flex-1"
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+        <View className="p-4">
+          <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
+            <View>
+              <Text className="text-xs font-extrabold text-[#07564B]">
+                {billFormStep === 'products' && !billDraft.tackOrder
+                  ? 'Step 1 of 2 · Products'
+                  : 'Step 2 of 2 · Bill details'}
+              </Text>
+              <Text className="mt-0.5 text-[10px] text-[#52645F]">
+                {billFormStep === 'products' && !billDraft.tackOrder
+                  ? 'Choose products and review quantities.'
+                  : 'Enter customer, payment and tax details.'}
+              </Text>
             </View>
-            {catalogLoading ? (
-              <ActivityIndicator color="#07564B" />
-            ) : catalogError ? (
-              <View>
-                <Text className="text-sm text-rose-700">{catalogError}</Text>
-                <Pressable onPress={() => void loadCatalog()} className="mt-2 self-start rounded-lg bg-rose-700 px-3 py-2">
-                  <Text className="text-xs font-bold text-white">Retry</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View className="max-h-64">
-                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                  {billProductResults.map(product => (
-                    <View key={String(product.id)} className="mb-2 flex-row items-center justify-between rounded-xl bg-[#F8FAF8] p-3">
-                      <View className="mr-2 flex-1">
-                        <Text numberOfLines={1} className="text-sm font-bold text-[#173F35]">{product.name}</Text>
-                        <Text numberOfLines={1} className="mt-0.5 text-xs text-[#6B7E76]">
-                          {product.category || 'Uncategorized'} · {product.purity || 'Purity not set'}
-                        </Text>
-                        <Text className="mt-1 text-xs font-bold text-[#07564B]">{currency(productPrice(product))}</Text>
-                      </View>
-                      <Pressable accessibilityRole="button" accessibilityLabel={`Add ${product.name} to bill`} onPress={() => addBillProduct(product)} className="h-9 w-9 items-center justify-center rounded-full bg-[#07564B]">
-                        <Plus size={17} color="white" />
-                      </Pressable>
-                    </View>
-                  ))}
-                  {billProductResults.length === 0 && !catalogLoading ? (
-                    <Text className="py-4 text-center text-xs text-[#6B7E76]">No matching products.</Text>
-                  ) : null}
-                </ScrollView>
-              </View>
-            )}
+            <Text className="text-xs font-extrabold text-[#07564B]">
+              {billDraft.items.length} product{billDraft.items.length === 1 ? '' : 's'}
+            </Text>
           </View>
-        ) : null}
 
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-          <Text className="mb-3 text-base font-extrabold text-[#173F35]">Products in bill · {billDraft.items.length}</Text>
-          {billDraft.items.length === 0 ? (
-            <Text className="rounded-xl bg-[#F8FAF8] p-4 text-center text-xs text-[#6B7E76]">Add a catalog product to continue.</Text>
-          ) : billDraft.items.map((item, index) => (
-            <View key={`${item.product_id}-${index}`} className="mb-2 flex-row items-center rounded-xl bg-[#F8FAF8] p-3">
-              <View className="mr-2 flex-1">
-                <Text numberOfLines={1} className="text-sm font-bold text-[#173F35]">{item.product_name}</Text>
-                <Text className="mt-0.5 text-xs text-[#6B7E76]">
-                  {item.category || 'Product'} · {item.purity || '—'} · {currency(item.price)}
-                </Text>
-              </View>
-              {!billDraft.tackOrder ? (
-                <TextInput
-                  accessibilityLabel={`Quantity for ${item.product_name}`}
-                  value={String(item.quantity)}
-                  onChangeText={value => updateBillItem(index, { quantity: Math.max(1, Number(value) || 1) })}
-                  keyboardType="number-pad"
-                  className="mr-2 h-10 w-12 rounded-lg border border-[#DDE6E0] bg-white text-center text-sm font-bold text-[#173F35]"
-                />
-              ) : (
-                <Text className="mr-2 text-xs font-bold text-[#52645F]">Qty {item.quantity}</Text>
-              )}
-              {!billDraft.tackOrder ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.product_name}`} onPress={() => setBillDraft(current => ({ ...current, items: current.items.filter((_, itemIndex) => itemIndex !== index) }))} className="h-9 w-9 items-center justify-center rounded-lg bg-rose-50">
-                  <Trash2 size={15} color="#B42332" />
-                </Pressable>
-              ) : null}
-            </View>
-          ))}
-        </View>
-
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-          <Text className="mb-3 text-base font-extrabold text-[#173F35]">Payment method</Text>
-          <View className="mb-3 flex-row gap-2">
-            {([
-              ['FULL_PAYMENT', 'Full payment'],
-              ['EXCHANGE_GOLD', 'Exchange gold'],
-            ] as Array<[PaymentType, string]>).map(([value, label]) => (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityState={{ selected: billDraft.paymentType === value }}
-                onPress={() => setBillDraft(current => ({
-                  ...current,
-                  paymentType: value,
-                  exchanges: value === 'EXCHANGE_GOLD' && current.exchanges.length === 0
-                    ? [emptyExchange()]
-                    : current.exchanges,
-                }))}
-                className={`flex-1 rounded-xl border p-3 ${billDraft.paymentType === value ? 'border-emerald-700 bg-emerald-50' : 'border-[#E6E9E3] bg-white'}`}>
-                <Text className={`text-center text-xs font-extrabold ${billDraft.paymentType === value ? 'text-emerald-800' : 'text-[#52645F]'}`}>{label}</Text>
-              </Pressable>
-            ))}
-          </View>
-          {billDraft.tackOrder && Number(billDraft.tackOrder.advance_amount) > 0 ? (
-            <CustomDropdown
-              label="Tack order advance method"
-              value={billDraft.advancePaymentMethod}
-              options={PAYMENT_METHODS.map(method => ({ value: method, label: method }))}
-              onSelect={value => setBillDraft(current => ({ ...current, advancePaymentMethod: value as PaymentMethod }))}
-            />
-          ) : null}
-          {billDraft.paymentType === 'EXCHANGE_GOLD' ? (
-            <View className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
-              <View className="mb-2 flex-row items-center justify-between">
-                <Text className="text-sm font-extrabold text-amber-900">Exchange items</Text>
-                <Pressable accessibilityRole="button" onPress={() => setBillDraft(current => ({ ...current, exchanges: [...current.exchanges, emptyExchange()] }))} className="flex-row items-center rounded-lg bg-amber-100 px-3 py-2">
-                  <Plus size={14} color="#92400E" />
-                  <Text className="ml-1 text-xs font-bold text-amber-900">Add item</Text>
-                </Pressable>
-              </View>
-              {ratesError ? (
-                <Text className="mb-2 text-xs text-rose-700">{ratesError} Enter the exchange rate manually.</Text>
-              ) : null}
-              {billDraft.exchanges.map((item, index) => (
-                <View key={`exchange-${index}`} className="mb-3 rounded-xl bg-white p-3">
-                  <View className="mb-2 flex-row items-center justify-between">
-                    <Text className="text-xs font-extrabold text-[#173F35]">Exchange item {index + 1}</Text>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Remove exchange item ${index + 1}`} onPress={() => setBillDraft(current => ({ ...current, exchanges: current.exchanges.filter((_, itemIndex) => itemIndex !== index) }))}>
-                      <X size={17} color="#B42332" />
+          {billFormStep === 'products' && !billDraft.tackOrder ? (
+            <>
+              <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-3">
+                <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
+                  <Search size={16} color="#7B8A83" />
+                  <TextInput
+                    accessibilityLabel="Search catalog products for bill"
+                    value={billSearchCatalog}
+                    onChangeText={setBillSearchCatalog}
+                    placeholder="Search products by name or ID"
+                    placeholderTextColor="#9AA6A1"
+                    className="min-h-11 flex-1 px-2 text-sm text-[#173F35]"
+                  />
+                </View>
+                {catalogLoading ? (
+                  <AdminLoadingSkeleton variant="grid" count={4} />
+                ) : catalogError ? (
+                  <View className="py-2">
+                    <Text className="text-sm text-rose-700">{catalogError}</Text>
+                    <Pressable onPress={() => void loadCatalog()} className="mt-2 self-start rounded-lg bg-rose-700 px-3 py-2">
+                      <Text className="text-xs font-bold text-white">Retry</Text>
                     </Pressable>
                   </View>
-                  <InputField label="Category *" value={item.category} onChangeText={value => updateExchange(index, { category: value })} placeholder="e.g. Gold jewellery" />
-                  <View className="flex-row gap-2">
-                    <View className="flex-1"><InputField label="Metal *" value={item.metal_type} onChangeText={value => updateExchange(index, { metal_type: value })} placeholder="Gold" /></View>
-                    <View className="flex-1"><InputField label="Purity *" value={item.purity} onChangeText={value => updateExchange(index, { purity: value })} placeholder="22K" /></View>
+                ) : billProductResults.length === 0 ? (
+                  <Text className="py-8 text-center text-xs text-[#6B7E76]">
+                    {catalog.length ? 'No matching products.' : 'No active products available.'}
+                  </Text>
+                ) : (
+                  <View className="flex-row flex-wrap justify-between">
+                    {billProductResults.map(product => {
+                      const image = mediaUrl(firstCatalogImage(product));
+                      const addedQuantity = billDraft.items
+                        .filter(
+                          item =>
+                            String(item.product_id) === String(product.id),
+                        )
+                        .reduce((total, item) => total + item.quantity, 0);
+                      const isAdded = addedQuantity > 0;
+                      return (
+                        <View
+                          key={String(product.id)}
+                          testID={`billing-product-${String(product.id)}`}
+                          className={`mb-3 w-[48%] overflow-hidden rounded-xl border bg-white ${
+                            isAdded ? 'border-[#07564B]' : 'border-[#E6E9E3]'
+                          }`}>
+                          {image ? (
+                            <Image
+                              source={{ uri: image }}
+                              resizeMode="cover"
+                              className="h-24 w-full bg-[#F3F4F1]"
+                            />
+                          ) : (
+                            <View className="h-24 items-center justify-center bg-[#EAF3EF]">
+                              <Package size={24} color="#07564B" />
+                            </View>
+                          )}
+                          {isAdded ? (
+                            <View
+                              testID={`billing-product-added-${String(product.id)}`}
+                              accessibilityLabel={`Added to bill, quantity ${addedQuantity}`}
+                              pointerEvents="none"
+                              className="absolute right-2 top-2 z-10 flex-row items-center rounded-full border border-[#DDE6E0] bg-white px-2 py-1">
+                              <CheckCircle2 size={13} color="#07564B" />
+                              <Text className="ml-1 text-[10px] font-bold text-[#07564B]">
+                                Added · Qty {addedQuantity}
+                              </Text>
+                            </View>
+                          ) : null}
+                          <View className="p-2.5">
+                            <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">
+                              {product.name}
+                            </Text>
+                            <Text numberOfLines={1} className="mt-0.5 text-[10px] text-[#6B7E76]">
+                              {product.product_code || `Product ID: ${product.id}`}
+                            </Text>
+                            <Text numberOfLines={1} className="mt-1 text-[10px] text-[#6B7E76]">
+                              {product.category || 'Uncategorized'} · {product.metal_type || 'Metal'} · {product.purity || 'Purity'}
+                            </Text>
+                            <View className="mt-2 flex-row items-center justify-between">
+                              <Text numberOfLines={1} className="mr-1 flex-1 text-xs font-extrabold text-[#07564B]">
+                                {currency(productPrice(product))}
+                              </Text>
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`${isAdded ? 'Add another' : 'Add'} ${product.name} to bill`}
+                                accessibilityState={{ selected: isAdded }}
+                                onPress={() => addBillProduct(product)}
+                                className={`h-9 w-9 items-center justify-center rounded-lg ${
+                                  isAdded ? 'bg-[#0A7A69]' : 'bg-[#07564B]'
+                                }`}>
+                                {isAdded ? (
+                                  <Check size={18} color="white" />
+                                ) : (
+                                  <Plus size={18} color="white" />
+                                )}
+                              </Pressable>
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    })}
                   </View>
-                  <View className="flex-row gap-2">
-                    <View className="flex-1"><InputField label="Weight (g) *" value={item.weight} onChangeText={value => updateExchange(index, { weight: value })} keyboardType="decimal-pad" placeholder="0.000" /></View>
-                    <View className="flex-1"><InputField label="Wastage (g)" value={item.wastage_weight} onChangeText={value => updateExchange(index, { wastage_weight: value })} keyboardType="decimal-pad" placeholder="0.000" /></View>
+                )}
+              </View>
+
+              <View className="mb-2 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+                <View className="mb-3 flex-row items-center justify-between border-b border-[#E6E9E3] pb-3">
+                  <View>
+                    <Text className="text-base font-extrabold text-[#173F35]">Products in bill</Text>
+                    <Text className="mt-0.5 text-xs text-[#6B7E76]">
+                      {billDraft.items.reduce((count, item) => count + item.quantity, 0)} items selected
+                    </Text>
                   </View>
-                  <InputField label="Rate per unit (₹)" value={item.rate_per_unit} onChangeText={value => updateExchange(index, { rate_per_unit: value })} keyboardType="decimal-pad" placeholder={findRate(item.metal_type, item.purity) ? String(findRate(item.metal_type, item.purity)?.rate_per_unit ?? findRate(item.metal_type, item.purity)?.rate_per_gram ?? '') : 'Enter rate'} />
-                  <Text className="text-right text-xs font-extrabold text-amber-800">
-                    Credit: {currency(Math.max(0, (Number(item.weight) - Number(item.wastage_weight || 0)) * (Number(item.rate_per_unit) || Number(findRate(item.metal_type, item.purity)?.rate_per_unit ?? findRate(item.metal_type, item.purity)?.rate_per_gram) || 0)))}
+                  <View className="rounded-full border border-[#DDE6E0] bg-[#EAF3EF] px-3 py-1">
+                    <Text className="text-xs font-bold text-[#07564B]">{billDraft.items.length} products</Text>
+                  </View>
+                </View>
+                {billDraft.items.length === 0 ? (
+                  <Text className="py-5 text-center text-xs text-[#6B7E76]">
+                    Add products above to start this bill.
+                  </Text>
+                ) : billDraft.items.map((item, index) => {
+                  const product = catalog.find(
+                    catalogItem => String(catalogItem.id) === String(item.product_id),
+                  );
+                  const image = product ? mediaUrl(firstCatalogImage(product)) : undefined;
+                  return (
+                    <View key={`${item.product_id}-${index}`} className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] p-3">
+                      {image ? (
+                        <Image source={{ uri: image }} className="mr-3 h-12 w-12 rounded-xl bg-white" />
+                      ) : (
+                        <View className="mr-3 h-12 w-12 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                          <Package size={18} color="#07564B" />
+                        </View>
+                      )}
+                      <View className="mr-2 min-w-0 flex-1">
+                        <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">
+                          {item.product_name}
+                        </Text>
+                        <Text numberOfLines={1} className="mt-0.5 text-[10px] text-[#6B7E76]">
+                          {item.category || 'Product'} · {item.purity || '—'} · {currency(item.price)} each
+                        </Text>
+                      </View>
+                      <TextInput
+                        accessibilityLabel={`Quantity for ${item.product_name}`}
+                        value={String(item.quantity)}
+                        onChangeText={value => updateBillItem(index, { quantity: Math.max(1, Number(value) || 1) })}
+                        keyboardType="number-pad"
+                        className="mr-2 h-10 w-12 rounded-lg border border-[#DDE6E0] bg-white text-center text-sm font-bold text-[#173F35]"
+                      />
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove ${item.product_name}`}
+                        onPress={() => setBillDraft(current => ({
+                          ...current,
+                          items: current.items.filter((_product, itemIndex) => itemIndex !== index),
+                        }))}
+                        className="h-9 w-9 items-center justify-center rounded-lg bg-rose-50">
+                        <Trash2 size={15} color="#B42332" />
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            </>
+          ) : (
+            <>
+              {billDraft.tackOrder ? (
+                <View className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                  <Text className="text-sm font-extrabold text-emerald-900">
+                    Take order {billDraft.tackOrder.order_no}
+                  </Text>
+                  <Text className="mt-1 text-xs leading-5 text-emerald-800">
+                    Product quantities and saved order totals will be used. Advance {currency(billDraft.tackOrder.advance_amount)} will be added to the bill as a payment.
                   </Text>
                 </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
+              ) : null}
 
-        <View className="mb-4 rounded-2xl bg-[#173F35] p-4">
-          <Text className="mb-3 text-base font-extrabold text-white">Bill summary</Text>
-          <View className="flex-row justify-between py-1.5">
-            <Text className="text-xs text-white/70">Subtotal</Text>
-            <Text className="text-xs font-bold text-white">{currency(billTotals.subtotal)}</Text>
-          </View>
-          <View className="flex-row items-center justify-between py-1.5">
-            <Text className="mr-2 text-xs text-white/70">Discount (₹)</Text>
-            <TextInput
-              accessibilityLabel="Bill discount"
-              value={billDraft.discountAmount}
-              onChangeText={value => setBillDraft(current => ({ ...current, discountAmount: value }))}
-              keyboardType="decimal-pad"
-              className="h-10 w-28 rounded-lg border border-white/20 bg-white/10 px-2 text-right text-sm font-bold text-white"
-            />
-          </View>
-          {billDraft.paymentType === 'EXCHANGE_GOLD' ? (
-            <View className="flex-row justify-between py-1.5">
-              <Text className="text-xs text-white/70">Exchange credit</Text>
-              <Text className="text-xs font-bold text-amber-200">−{currency(billTotals.exchangeCredit)}</Text>
-            </View>
-          ) : null}
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <InputField label="GST %" value={billDraft.gstRate} onChangeText={value => setBillDraft(current => ({ ...current, gstRate: value }))} keyboardType="decimal-pad" placeholder="0" />
-            </View>
-            <View className="flex-1">
-              <CustomDropdown
-                label="Tax mode"
-                value={billDraft.taxMode}
-                options={[
-                  { value: 'Tax Exclusive', label: 'Tax Exclusive' },
-                  { value: 'Tax Inclusive', label: 'Tax Inclusive' },
-                ]}
-                onSelect={value => setBillDraft(current => ({ ...current, taxMode: value as BillDraft['taxMode'] }))}
-              />
-            </View>
-          </View>
-          <View className="flex-row justify-between border-t border-white/15 py-2">
-            <Text className="text-xs text-white/70">GST amount</Text>
-            <Text className="text-xs font-bold text-white">{currency(billTotals.gstAmount)}</Text>
-          </View>
-          <View className="flex-row justify-between border-t border-white/15 pt-3">
-            <Text className="text-sm font-extrabold text-white">Total bill</Text>
-            <Text className="text-lg font-black text-amber-200">{currency(billTotals.total)}</Text>
-          </View>
-          {billDraft.tackOrder && Number(billDraft.tackOrder.advance_amount) > 0 ? (
-            <View className="mt-2 flex-row justify-between">
-              <Text className="text-xs text-white/70">Advance paid</Text>
-              <Text className="text-xs font-bold text-emerald-200">−{currency(billDraft.tackOrder.advance_amount)}</Text>
-            </View>
-          ) : null}
-        </View>
+              <View testID="billing-customer-details" className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+                <Text className="mb-3 text-base font-extrabold text-[#173F35]">Customer details</Text>
+                <InputField label="Customer name *" value={billDraft.customer.name} onChangeText={value => updateBillCustomer('name', value)} placeholder="Enter customer name" />
+                <InputField label="Phone number *" value={billDraft.customer.phone} onChangeText={value => updateBillCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
+                <InputField label="Email address" value={billDraft.customer.email} onChangeText={value => updateBillCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
+                <InputField label="Address" value={billDraft.customer.address} onChangeText={value => updateBillCustomer('address', value)} multiline placeholder="Customer address" />
+              </View>
 
-        <Pressable
-          testID="billing-save-button"
-          accessibilityRole="button"
-          disabled={billSaving}
-          onPress={() => void saveBill()}
-          className={`min-h-12 flex-row items-center justify-center rounded-xl px-5 ${billSaving ? 'bg-[#8DA69B]' : 'bg-[#07564B]'}`}>
-          {billSaving ? <ActivityIndicator color="white" /> : <Check size={18} color="white" />}
-          <Text className="ml-2 text-sm font-extrabold text-white">{billSaving ? 'Saving bill…' : editingBillId ? 'Update bill' : 'Save bill'}</Text>
-        </Pressable>
+              <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+                <Text className="mb-3 text-base font-extrabold text-[#173F35]">Payment method</Text>
+                <View className="mb-3 flex-row gap-2">
+                  {([
+                    ['FULL_PAYMENT', 'Full payment'],
+                    ['EXCHANGE_GOLD', 'Exchange gold'],
+                  ] as Array<[PaymentType, string]>).map(([value, label]) => (
+                    <Pressable
+                      key={value}
+                      testID={value === 'EXCHANGE_GOLD' ? 'billing-payment-exchange' : 'billing-payment-full'}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: billDraft.paymentType === value }}
+                      onPress={() => setBillDraft(current => ({
+                        ...current,
+                        paymentType: value,
+                        exchanges: value === 'EXCHANGE_GOLD' && current.exchanges.length === 0
+                          ? [emptyExchange()]
+                          : current.exchanges,
+                      }))}
+                      className={`flex-1 rounded-xl border p-3 ${billDraft.paymentType === value ? 'border-emerald-700 bg-emerald-50' : 'border-[#E6E9E3] bg-white'}`}>
+                      <Text className={`text-center text-xs font-extrabold ${billDraft.paymentType === value ? 'text-emerald-800' : 'text-[#52645F]'}`}>
+                        {label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {billDraft.tackOrder && Number(billDraft.tackOrder.advance_amount) > 0 ? (
+                  <CustomDropdown
+                    label="Take order advance method"
+                    value={billDraft.advancePaymentMethod}
+                    options={PAYMENT_METHODS.map(method => ({ value: method, label: method }))}
+                    onSelect={value => setBillDraft(current => ({ ...current, advancePaymentMethod: value as PaymentMethod }))}
+                  />
+                ) : null}
+                {billDraft.paymentType === 'EXCHANGE_GOLD' ? (
+                  <View className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <View className="mb-2 flex-row items-center justify-between">
+                      <Text className="text-sm font-extrabold text-amber-900">Exchange items</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Add exchange item"
+                        onPress={() => setBillDraft(current => ({
+                          ...current,
+                          exchanges: [...current.exchanges, emptyExchange()],
+                        }))}
+                        className="flex-row items-center rounded-lg bg-amber-100 px-3 py-2">
+                        <Plus size={14} color="#92400E" />
+                        <Text className="ml-1 text-xs font-bold text-amber-900">Add item</Text>
+                      </Pressable>
+                    </View>
+                    {exchangeOptionsLoading ? (
+                      <View className="flex-row items-center py-2">
+                        <ActivityIndicator size="small" color="#92400E" />
+                        <Text className="ml-2 text-xs text-amber-900">Loading categories and metals…</Text>
+                      </View>
+                    ) : exchangeOptionsError ? (
+                      <View className="mb-2">
+                        <Text className="text-xs text-rose-700">{exchangeOptionsError}</Text>
+                        <Pressable onPress={() => loadExchangeOptions()} className="mt-2 self-start rounded-lg bg-rose-700 px-3 py-2">
+                          <Text className="text-xs font-bold text-white">Retry options</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                    {ratesLoading ? (
+                      <View className="mb-2 flex-row items-center py-1">
+                        <ActivityIndicator size="small" color="#92400E" />
+                        <Text className="ml-2 text-xs text-amber-900">Loading current rates…</Text>
+                      </View>
+                    ) : null}
+                    {ratesError ? (
+                      <View className="mb-2">
+                        <Text className="text-xs text-rose-700">{ratesError} Enter the exchange rate manually.</Text>
+                        <Pressable onPress={() => loadGoldRates()} className="mt-2 self-start rounded-lg bg-amber-100 px-3 py-2">
+                          <Text className="text-xs font-bold text-amber-900">Retry rate</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                    {billDraft.exchanges.map((item, index) => {
+                      const rate = findRate(item.metal_type, item.purity);
+                      const rateValue = Number(item.rate_per_unit) ||
+                        Number(rate?.rate_per_unit ?? rate?.rate_per_gram) || 0;
+                      const exchangeCredit = Math.max(
+                        0,
+                        Number(item.weight) - Number(item.wastage_weight || 0),
+                      ) * rateValue;
+                      return (
+                        <View
+                          key={`exchange-${index}`}
+                          testID={`billing-exchange-item-${index}`}
+                          className="mb-3 rounded-xl border border-amber-100 bg-white p-3">
+                          <View className="mb-2 flex-row items-center justify-between">
+                            <Text className="text-xs font-extrabold text-[#173F35]">
+                              Exchange item {index + 1}
+                            </Text>
+                            {billDraft.exchanges.length > 1 ? (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`Remove exchange item ${index + 1}`}
+                                onPress={() => setBillDraft(current => ({
+                                  ...current,
+                                  exchanges: current.exchanges.filter((_exchange, itemIndex) => itemIndex !== index),
+                                }))}>
+                                <X size={17} color="#B42332" />
+                              </Pressable>
+                            ) : null}
+                          </View>
+                          <CustomDropdown
+                            label="Category *"
+                            value={item.category}
+                            options={exchangeCategoryOptions}
+                            onSelect={value => updateExchange(index, { category: value })}
+                            placeholder={exchangeOptionsLoading ? 'Loading categories…' : 'Choose category'}
+                            searchable
+                            required
+                          />
+                          <CustomDropdown
+                            label="Metal *"
+                            value={item.metal_type}
+                            options={exchangeMetalOptions}
+                            onSelect={value => updateExchangeMetal(index, value)}
+                            placeholder={exchangeOptionsLoading ? 'Loading metals…' : 'Choose metal'}
+                            searchable
+                            required
+                          />
+                          <CustomDropdown
+                            label="Purity *"
+                            value={item.purity}
+                            options={exchangePurityOptions(item.metal_type)}
+                            onSelect={value => updateExchangePurity(index, value)}
+                            placeholder={item.metal_type ? 'Choose purity' : 'Choose a metal first'}
+                            searchable
+                            required
+                          />
+                          <View className="flex-row gap-2">
+                            <View className="flex-1">
+                              <InputField label="Weight (g) *" value={item.weight} onChangeText={value => updateExchange(index, { weight: value })} keyboardType="decimal-pad" placeholder="0.000" />
+                            </View>
+                            <View className="flex-1">
+                              <InputField label="Wastage (g)" value={item.wastage_weight} onChangeText={value => updateExchange(index, { wastage_weight: value })} keyboardType="decimal-pad" placeholder="0.000" />
+                            </View>
+                          </View>
+                          <InputField
+                            label="Rate per gram (₹)"
+                            value={item.rate_per_unit}
+                            onChangeText={value => updateExchange(index, { rate_per_unit: value })}
+                            keyboardType="decimal-pad"
+                            placeholder={rate ? String(rate.rate_per_unit ?? rate.rate_per_gram ?? '') : 'Select purity or enter rate'}
+                          />
+                          <Text className="text-right text-xs font-extrabold text-amber-800">
+                            Credit: {currency(exchangeCredit)}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </View>
+
+              <View className="mb-2 rounded-2xl bg-[#173F35] p-4">
+                <Text className="mb-3 text-base font-extrabold text-white">Bill summary</Text>
+                <View className="flex-row justify-between py-1.5">
+                  <Text className="text-xs text-white/70">Subtotal</Text>
+                  <Text className="text-xs font-bold text-white">{currency(billTotals.subtotal)}</Text>
+                </View>
+                <View className="flex-row items-center justify-between py-1.5">
+                  <Text className="mr-2 text-xs text-white/70">Discount (₹)</Text>
+                  <TextInput
+                    accessibilityLabel="Bill discount"
+                    value={billDraft.discountAmount}
+                    onChangeText={value => setBillDraft(current => ({ ...current, discountAmount: value }))}
+                    keyboardType="decimal-pad"
+                    className="h-10 w-28 rounded-lg border border-white/20 bg-white/10 px-2 text-right text-sm font-bold text-white"
+                  />
+                </View>
+                {billDraft.paymentType === 'EXCHANGE_GOLD' ? (
+                  <View className="flex-row justify-between py-1.5">
+                    <Text className="text-xs text-white/70">Exchange credit</Text>
+                    <Text testID="billing-exchange-credit" className="text-xs font-bold text-amber-200">
+                      −{currency(billTotals.exchangeCredit)}
+                    </Text>
+                  </View>
+                ) : null}
+                <View className="flex-row gap-2">
+                  <View className="flex-1">
+                    <InputField label="GST %" value={billDraft.gstRate} onChangeText={value => setBillDraft(current => ({ ...current, gstRate: value }))} keyboardType="decimal-pad" placeholder="0" />
+                  </View>
+                  <View className="flex-1">
+                    <CustomDropdown
+                      label="Tax mode"
+                      value={billDraft.taxMode}
+                      options={[
+                        { value: 'Tax Exclusive', label: 'Tax Exclusive' },
+                        { value: 'Tax Inclusive', label: 'Tax Inclusive' },
+                      ]}
+                      onSelect={value => setBillDraft(current => ({ ...current, taxMode: value as BillDraft['taxMode'] }))}
+                    />
+                  </View>
+                </View>
+                <View className="flex-row justify-between border-t border-white/15 py-2">
+                  <Text className="text-xs text-white/70">GST amount</Text>
+                  <Text className="text-xs font-bold text-white">{currency(billTotals.gstAmount)}</Text>
+                </View>
+                <View className="flex-row justify-between border-t border-white/15 pt-3">
+                  <Text className="text-sm font-extrabold text-white">Total bill</Text>
+                  <Text className="text-lg font-black text-amber-200">{currency(billTotals.total)}</Text>
+                </View>
+                {billDraft.tackOrder && Number(billDraft.tackOrder.advance_amount) > 0 ? (
+                  <View className="mt-2 flex-row justify-between">
+                    <Text className="text-xs text-white/70">Advance paid</Text>
+                    <Text className="text-xs font-bold text-emerald-200">−{currency(billDraft.tackOrder.advance_amount)}</Text>
+                  </View>
+                ) : null}
+              </View>
+            </>
+          )}
+        </View>
+      </ScrollView>
+
+      <View
+        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+        className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
+        {billFormStep === 'products' && !billDraft.tackOrder ? (
+          <Pressable
+            testID="billing-next-button"
+            accessibilityRole="button"
+            disabled={billDraft.items.length === 0}
+            onPress={() => setBillFormStep('details')}
+            style={billDraft.items.length === 0
+              ? screenStyles.stepButtonDisabled
+              : screenStyles.stepButtonEnabled}
+            className="min-h-12 flex-row items-center justify-center rounded-xl">
+            <Text
+              style={billDraft.items.length === 0
+                ? screenStyles.stepButtonLabelDisabled
+                : screenStyles.stepButtonLabelEnabled}
+              className="text-sm font-extrabold">
+              Next Details
+            </Text>
+            <Text
+              style={billDraft.items.length === 0
+                ? screenStyles.stepButtonLabelDisabled
+                : screenStyles.stepButtonLabelEnabled}
+              className="ml-2 text-lg font-bold">
+              ›
+            </Text>
+          </Pressable>
+        ) : (
+          <View className="flex-row gap-3">
+            {!billDraft.tackOrder ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setBillFormStep('products')}
+                className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white">
+                <Text className="text-sm font-extrabold text-[#07564B]">Back to products</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              testID="billing-save-button"
+              accessibilityRole="button"
+              disabled={billSaving}
+              onPress={() => void saveBill()}
+              className={`min-h-12 flex-1 flex-row items-center justify-center rounded-xl px-5 ${billSaving ? 'bg-[#8DA69B]' : 'bg-[#07564B]'}`}>
+              {billSaving ? <ActivityIndicator color="white" /> : <Check size={18} color="white" />}
+              <Text className="ml-2 text-sm font-extrabold text-white">
+                {billSaving ? 'Saving bill…' : editingBillId ? 'Update bill' : 'Save bill'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
       </View>
-    </ScrollView>
+    </View>
   );
 
   const renderOrderList = () => (
+    <>
     <ScrollView
-      className="flex-1"
-      keyboardShouldPersistTaps="handled"
-      refreshControl={
-        <RefreshControl refreshing={ordersLoading} onRefresh={() => void loadOrders()} />
-      }>
-      <View className="p-4 pb-5">
-        <View className="mb-4 flex-row items-center justify-between rounded-2xl bg-[#075348] p-4">
-          <View className="mr-3 flex-1">
-            <Text className="text-[10px] font-extrabold uppercase tracking-[2px] text-emerald-200">
-              Order management
-            </Text>
-            <Text className="mt-1 text-xl font-black text-white">Tack order overview</Text>
-            <Text className="mt-1 text-xs leading-5 text-white/70">
-              Manage pre-orders, order status and billing progress.
-            </Text>
-          </View>
-          <Pressable
-            testID="tack-new-button"
-            accessibilityRole="button"
-            onPress={openOrderForm}
-            className="min-h-11 items-center justify-center rounded-xl bg-white px-3">
-            <Plus size={18} color="#075348" />
-            <Text className="mt-0.5 text-[10px] font-extrabold text-[#075348]">New order</Text>
-          </Pressable>
-        </View>
-
-        <View className="mb-4 flex-row flex-wrap gap-2">
-          <SummaryCard label="Total orders" value={String(orders.length)} icon={ShoppingBag} tint="#E4F4ED" />
-          <SummaryCard label="Awaiting confirmation" value={String(pendingOrderCount)} icon={CalendarDays} tint="#FFF0D9" />
-          <SummaryCard label="Ready for billing" value={String(readyOrderCount)} icon={CheckCircle2} tint="#E7F1FB" />
-          <SummaryCard label="Outstanding" value={currency(orderOutstanding)} icon={CreditCard} tint="#FCE9E9" />
+        className="flex-1"
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={ordersLoading} onRefresh={() => void loadOrders()} />
+        }>
+      <View className="p-4 pb-24">
+        <View className="mb-4 flex-row flex-wrap gap-3">
+          <SummaryCard id="orders-total" label="Total orders" value={String(orders.length)} icon={ShoppingBag} palette="total_categories" />
+          <SummaryCard id="orders-awaiting-confirmation" label="Awaiting confirmation" value={String(pendingOrderCount)} icon={CalendarDays} palette="active_gold_loans" />
+          <SummaryCard id="orders-ready-for-billing" label="Ready for billing" value={String(readyOrderCount)} icon={CheckCircle2} palette="total_customers" />
+          <SummaryCard id="orders-outstanding" label="Outstanding" value={currency(orderOutstanding)} icon={CreditCard} palette="low_stock_products" />
         </View>
 
         <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-3">
           <View className="mb-2 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
             <Search size={17} color="#7B8A83" />
             <TextInput
-              accessibilityLabel="Search tack orders"
+              accessibilityLabel="Search take orders"
               value={orderSearch}
               onChangeText={setOrderSearch}
               placeholder="Search order, customer or phone"
@@ -1766,12 +2247,12 @@ export default function OrdersManagement({
 
         <View className="mb-2 flex-row items-center justify-between">
           <View>
-            <Text className="text-base font-extrabold text-[#173F35]">Recent tack orders</Text>
+            <Text className="text-base font-extrabold text-[#173F35]">Recent take orders</Text>
             <Text className="mt-0.5 text-xs text-[#6B7E76]">
               {ordersLoading ? 'Loading orders…' : `${filteredOrders.length} order${filteredOrders.length === 1 ? '' : 's'}`}
             </Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Refresh tack orders" onPress={() => void loadOrders()} className="h-10 w-10 items-center justify-center rounded-xl bg-white">
+          <Pressable accessibilityRole="button" accessibilityLabel="Refresh take orders" onPress={() => void loadOrders()} className="h-10 w-10 items-center justify-center rounded-xl bg-white">
             <RefreshCw size={17} color="#07564B" />
           </Pressable>
         </View>
@@ -1784,15 +2265,12 @@ export default function OrdersManagement({
             </Pressable>
           </View>
         ) : ordersLoading && orders.length === 0 ? (
-          <View className="items-center rounded-2xl bg-white py-10">
-            <ActivityIndicator color="#07564B" />
-            <Text className="mt-3 text-sm text-[#6B7E76]">Loading tack orders…</Text>
-          </View>
+          <AdminLoadingSkeleton variant="list" />
         ) : filteredOrders.length === 0 ? (
           <View className="items-center rounded-2xl border border-dashed border-[#D7E2DC] bg-white px-5 py-10">
             <Package size={28} color="#7B8A83" />
             <Text className="mt-3 text-base font-bold text-[#173F35]">
-              {orders.length === 0 ? 'No tack orders yet' : 'No matching orders'}
+              {orders.length === 0 ? 'No take orders yet' : 'No matching orders'}
             </Text>
             <Text className="mt-1 text-center text-xs text-[#6B7E76]">
               {orders.length === 0 ? 'Orders you create will appear here.' : 'Adjust your filters to see more orders.'}
@@ -1803,46 +2281,84 @@ export default function OrdersManagement({
           const payment = orderPaymentStatus(order);
           const itemCount = order.items.reduce((total, item) => total + item.quantity, 0);
           return (
-            <View key={String(order.id)} className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-              <View className="mb-3 flex-row items-start justify-between">
-                <View className="mr-2 flex-1">
-                  <Text className="text-[10px] font-bold uppercase tracking-wider text-orange-700">Tack order</Text>
-                  <Text className="mt-1 text-base font-black text-[#173F35]">{order.order_no}</Text>
-                </View>
-                <View className={`rounded-full px-2.5 py-1 ${status === 'Ready' ? 'bg-sky-50' : status === 'Completed' ? 'bg-emerald-50' : 'bg-amber-50'}`}>
-                  <Text className={`text-[10px] font-extrabold ${status === 'Ready' ? 'text-sky-800' : status === 'Completed' ? 'text-emerald-800' : 'text-amber-800'}`}>{status}</Text>
-                </View>
-              </View>
-              <View className="flex-row items-center">
-                <UserRound size={15} color="#B7791F" />
-                <Text className="ml-2 flex-1 text-sm font-bold text-[#173F35]">{order.customer.name}</Text>
-                <Text className="text-[10px] font-bold text-[#6B7E76]">{payment}</Text>
-              </View>
-              <View className="mt-1 flex-row items-center">
-                <CalendarDays size={14} color="#7B8A83" />
-                <Text className="ml-2 text-xs text-[#6B7E76]">{dateLabel(order.created_at)}</Text>
-              </View>
-              <View className="my-3 border-y border-[#F0F2EF] py-3">
-                <Text className="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-[#7B8A83]">
-                  Products · {itemCount} item{itemCount === 1 ? '' : 's'}
-                </Text>
-                {order.items.map((item, index) => (
-                  <View key={`${String(item.product_id)}-${index}`} className="mb-1 flex-row justify-between">
-                    <Text numberOfLines={1} className="mr-2 flex-1 text-xs text-[#52645F]">
-                      {item.product_name} · Qty {item.quantity}
+            <View key={String(order.id)} className="mb-4 rounded-2xl border border-[#E2E9E4] bg-white p-4 shadow-sm">
+              <View className="flex-row items-start justify-between">
+                <View className="mr-3 flex-1">
+                  <View className="self-start rounded-full bg-[#FFF5E8] px-2.5 py-1">
+                    <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#A94F2A]">
+                      Take order
                     </Text>
-                    <Text className="text-xs font-bold text-[#173F35]">{currency(item.total_price ?? item.price * item.quantity)}</Text>
+                  </View>
+                  <Text numberOfLines={1} className="mt-2 text-lg font-black text-[#173F35]">
+                    {order.order_no}
+                  </Text>
+                </View>
+                <View className={`rounded-full px-3 py-1.5 ${status === 'Ready' ? 'bg-sky-50' : status === 'Completed' ? 'bg-emerald-50' : 'bg-amber-50'}`}>
+                  <Text className={`text-[10px] font-extrabold ${status === 'Ready' ? 'text-sky-800' : status === 'Completed' ? 'text-emerald-800' : 'text-amber-800'}`}>
+                    {status}
+                  </Text>
+                </View>
+              </View>
+              <View className="mt-3 flex-row items-center rounded-xl bg-[#F7F9F7] p-3">
+                <View className="h-9 w-9 items-center justify-center rounded-full bg-white">
+                  <UserRound size={17} color="#A87927" />
+                </View>
+                <View className="ml-2.5 flex-1">
+                  <Text numberOfLines={1} className="text-sm font-bold text-[#173F35]">
+                    {order.customer.name}
+                  </Text>
+                  <View className="mt-1 flex-row items-center">
+                    <CalendarDays size={13} color="#7B8A83" />
+                    <Text numberOfLines={1} className="ml-1.5 text-xs text-[#6B7E76]">
+                      {dateLabel(order.created_at)}
+                    </Text>
+                  </View>
+                </View>
+                <View className={`rounded-full px-2.5 py-1 ${payment === 'PAID' ? 'bg-emerald-50' : payment === 'PARTIAL' ? 'bg-amber-50' : 'bg-[#ECEFEC]'}`}>
+                  <Text className={`text-[10px] font-extrabold ${payment === 'PAID' ? 'text-emerald-800' : payment === 'PARTIAL' ? 'text-amber-800' : 'text-[#68766F]'}`}>
+                    {payment}
+                  </Text>
+                </View>
+              </View>
+              <View className="mt-3 rounded-xl border border-[#EEF1EE] bg-white p-3">
+                <View className="mb-1 flex-row items-center justify-between">
+                  <Text className="text-[10px] font-extrabold uppercase tracking-wide text-[#7B8A83]">
+                    Products
+                  </Text>
+                  <Text className="rounded-full bg-[#F2F6F3] px-2 py-1 text-[10px] font-bold text-[#52645F]">
+                    {itemCount} item{itemCount === 1 ? '' : 's'}
+                  </Text>
+                </View>
+                {order.items.map((item, index) => (
+                  <View
+                    key={`${String(item.product_id)}-${index}`}
+                    className={`flex-row items-center justify-between py-2 ${index > 0 ? 'border-t border-[#F0F2EF]' : ''}`}>
+                    <Text numberOfLines={1} className="mr-2 flex-1 text-xs text-[#52645F]">
+                      {item.product_name} <Text className="text-[#87938D]">· Qty {item.quantity}</Text>
+                    </Text>
+                    <Text className="text-xs font-extrabold text-[#173F35]">
+                      {currency(item.total_price ?? item.price * item.quantity)}
+                    </Text>
                   </View>
                 ))}
               </View>
-              <View className="mb-3 flex-row justify-between">
-                <View>
-                  <Text className="text-[10px] uppercase text-[#7B8A83]">Paid · {currency(order.advance_amount)}</Text>
-                  <Text className="mt-1 text-xs font-bold text-rose-700">Due · {currency(order.balance_due)}</Text>
+              <View className="mt-3 mb-3 flex-row items-center justify-between rounded-xl bg-[#F7F9F7] p-3">
+                <View className="flex-1">
+                  <Text className="text-[10px] font-bold uppercase tracking-wide text-[#7B8A83]">Paid</Text>
+                  <Text className="mt-0.5 text-xs font-bold text-[#52645F]">
+                    {currency(order.advance_amount)}
+                  </Text>
+                  <Text className="mt-1 text-xs font-extrabold text-rose-700">
+                    Due · {currency(order.balance_due)}
+                  </Text>
                 </View>
-                <View className="items-end">
-                  <Text className="text-[10px] uppercase text-[#7B8A83]">Total</Text>
-                  <Text className="mt-1 text-base font-extrabold text-[#173F35]">{currency(order.total_amount)}</Text>
+                <View className="ml-3 items-end">
+                  <Text className="text-[10px] font-bold uppercase tracking-wide text-[#7B8A83]">
+                    Total
+                  </Text>
+                  <Text className="mt-0.5 text-lg font-black text-[#173F35]">
+                    {currency(order.total_amount)}
+                  </Text>
                 </View>
               </View>
               {status !== 'Completed' ? (
@@ -1874,155 +2390,377 @@ export default function OrdersManagement({
         })}
       </View>
     </ScrollView>
+    <Pressable
+        testID="tack-new-button"
+        accessibilityRole="button"
+        accessibilityLabel="Create new take order"
+        onPress={openOrderForm}
+        className="absolute bottom-6 right-5 h-14 w-14 items-center justify-center rounded-full bg-[#07564B] shadow-lg">
+        <Plus size={26} color="white" />
+    </Pressable>
+        </>
   );
 
   const renderOrderForm = () => (
-    <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
-      <View className="p-4 pb-6">
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-          <Text className="mb-2 text-base font-extrabold text-[#173F35]">Catalog products</Text>
-          <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
-            <Search size={16} color="#7B8A83" />
-            <TextInput
-              accessibilityLabel="Search catalog products for tack order"
-              value={orderSearchCatalog}
-              onChangeText={setOrderSearchCatalog}
-              placeholder="Search by name, category or ID"
-              placeholderTextColor="#9AA6A1"
-              className="min-h-11 flex-1 px-2 text-sm text-[#173F35]"
-            />
-          </View>
-          {catalogLoading ? (
-            <ActivityIndicator color="#07564B" />
-          ) : catalogError ? (
-            <View>
-              <Text className="text-sm text-rose-700">{catalogError}</Text>
-              <Pressable onPress={() => void loadCatalog()} className="mt-2 self-start rounded-lg bg-rose-700 px-3 py-2">
-                <Text className="text-xs font-bold text-white">Retry</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View className="max-h-64">
-              <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                {orderProductResults.map(product => (
-                  <View key={String(product.id)} className="mb-2 flex-row items-center justify-between rounded-xl bg-[#F8FAF8] p-3">
-                    <View className="mr-2 flex-1">
-                      <Text numberOfLines={1} className="text-sm font-bold text-[#173F35]">{product.name}</Text>
-                      <Text numberOfLines={1} className="mt-0.5 text-xs text-[#6B7E76]">
-                        {product.category || 'Uncategorized'} · {product.purity || 'Purity not set'}
-                      </Text>
-                      <Text className="mt-1 text-xs font-bold text-[#07564B]">{currency(productPrice(product))}</Text>
-                    </View>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Add ${product.name} to tack order`} onPress={() => addOrderProduct(product)} className="h-9 w-9 items-center justify-center rounded-full bg-[#07564B]">
-                      <Plus size={17} color="white" />
-                    </Pressable>
-                  </View>
-                ))}
-                {orderProductResults.length === 0 && !catalogLoading ? (
-                  <Text className="py-4 text-center text-xs text-[#6B7E76]">No matching active products.</Text>
-                ) : null}
-              </ScrollView>
-            </View>
-          )}
-        </View>
-
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-          <Text className="mb-3 text-base font-extrabold text-[#173F35]">Pre-order items · {orderDraft.items.length}</Text>
-          {orderDraft.items.length === 0 ? (
-            <Text className="rounded-xl bg-[#F8FAF8] p-4 text-center text-xs text-[#6B7E76]">Choose a catalog product to start this order.</Text>
-          ) : orderDraft.items.map(item => (
-            <View key={item.key} className="mb-2 flex-row items-center rounded-xl bg-[#F8FAF8] p-3">
-              <View className="mr-2 flex-1">
-                <Text numberOfLines={1} className="text-sm font-bold text-[#173F35]">{item.product_name}</Text>
-                <Text className="mt-0.5 text-xs text-[#6B7E76]">{item.category || 'Product'} · {currency(item.price)} each</Text>
+    <KeyboardAvoidingView
+      testID="take-order-form"
+      className="flex-1"
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View className="flex-1">
+        <ScrollView
+          testID="take-order-form-scroll"
+          className="flex-1"
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+          <View className="p-4">
+            <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
+              <View>
+                <Text className="text-xs font-extrabold text-[#07564B]">
+                  {orderFormStep === 'products' ? 'Step 1 of 2 · Products' : 'Step 2 of 2 · Details'}
+                </Text>
+                <Text className="mt-0.5 text-[10px] text-[#52645F]">
+                  {orderFormStep === 'products'
+                    ? 'Select products and confirm their weights.'
+                    : 'Enter customer, tax and payment details.'}
+                </Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Decrease ${item.product_name} quantity`} onPress={() => updateOrderQuantity(item.key, item.quantity - 1)} className="h-8 w-8 items-center justify-center rounded-lg bg-white">
-                <Minus size={14} color="#07564B" />
-              </Pressable>
-              <Text className="mx-3 min-w-5 text-center text-sm font-extrabold text-[#173F35]">{item.quantity}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Increase ${item.product_name} quantity`} onPress={() => updateOrderQuantity(item.key, item.quantity + 1)} className="h-8 w-8 items-center justify-center rounded-lg bg-white">
-                <Plus size={14} color="#07564B" />
-              </Pressable>
-              <Text className="ml-3 text-xs font-bold text-[#173F35]">{currency(item.price * item.quantity)}</Text>
+              <Text className="text-xs font-extrabold text-[#07564B]">
+                {orderDraft.items.length} item{orderDraft.items.length === 1 ? '' : 's'}
+              </Text>
             </View>
-          ))}
-        </View>
 
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-          <Text className="mb-3 text-base font-extrabold text-[#173F35]">Customer details</Text>
-          <InputField label="Customer name *" value={orderDraft.customer.name} onChangeText={value => updateOrderCustomer('name', value)} placeholder="Enter customer name" />
-          <InputField label="Phone number *" value={orderDraft.customer.phone} onChangeText={value => updateOrderCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
-          <InputField label="Email address" value={orderDraft.customer.email} onChangeText={value => updateOrderCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
-          <InputField label="Address" value={orderDraft.customer.address} onChangeText={value => updateOrderCustomer('address', value)} multiline placeholder="Street address" />
-          <View className="flex-row gap-2">
-            <View className="flex-1"><InputField label="City" value={orderDraft.customer.city || ''} onChangeText={value => updateOrderCustomer('city', value)} placeholder="City" /></View>
-            <View className="flex-1"><InputField label="District" value={orderDraft.customer.district || ''} onChangeText={value => updateOrderCustomer('district', value)} placeholder="District" /></View>
-          </View>
-          <View className="flex-row gap-2">
-            <View className="flex-1"><InputField label="State" value={orderDraft.customer.state || ''} onChangeText={value => updateOrderCustomer('state', value)} placeholder="State" /></View>
-            <View className="flex-1"><InputField label="PIN code" value={orderDraft.customer.pincode || ''} onChangeText={value => updateOrderCustomer('pincode', value)} keyboardType="number-pad" placeholder="6 digits" /></View>
-          </View>
-        </View>
+            {orderFormStep === 'products' ? (
+              <>
+                <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-3">
+                  <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
+                    <Search size={16} color="#7B8A83" />
+                    <TextInput
+                      accessibilityLabel="Search catalog products for take order"
+                      value={orderSearchCatalog}
+                      onChangeText={setOrderSearchCatalog}
+                      placeholder="Search products by name or ID"
+                      placeholderTextColor="#9AA6A1"
+                      className="min-h-11 flex-1 px-2 text-sm text-[#173F35]"
+                    />
+                  </View>
+                  {catalogLoading ? (
+                    <AdminLoadingSkeleton variant="grid" count={4} />
+                  ) : catalogError ? (
+                    <View className="py-3">
+                      <Text className="text-sm text-rose-700">{catalogError}</Text>
+                      <Pressable onPress={() => void loadCatalog()} className="mt-2 self-start rounded-lg bg-rose-700 px-3 py-2">
+                        <Text className="text-xs font-bold text-white">Retry</Text>
+                      </Pressable>
+                    </View>
+                  ) : orderProductResults.length === 0 ? (
+                    <View className="items-center py-8">
+                      <Package size={26} color="#7B8A83" />
+                      <Text className="mt-2 text-center text-xs text-[#6B7E76]">
+                        {catalog.length === 0 ? 'No active products available.' : 'No matching products.'}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View className="flex-row flex-wrap justify-between">
+                      {orderProductResults.map(product => {
+                        const image = mediaUrl(firstCatalogImage(product));
+                        const addedQuantity = orderDraft.items
+                          .filter(item => String(item.product_id) === String(product.id))
+                          .reduce((total, item) => total + item.quantity, 0);
+                        const isAdded = addedQuantity > 0;
+                        return (
+                          <View
+                            testID={`take-order-product-${String(product.id)}`}
+                            key={String(product.id)}
+                            className={`mb-3 w-[48%] overflow-hidden rounded-xl border bg-white ${
+                              isAdded ? 'border-[#07564B]' : 'border-[#E6E9E3]'
+                            }`}>
+                            {image ? (
+                              <Image
+                                source={{ uri: image }}
+                                resizeMode="cover"
+                                className="h-24 w-full bg-[#F3F4F1]"
+                              />
+                            ) : (
+                              <View className="h-24 items-center justify-center bg-[#EAF3EF]">
+                                <Package size={24} color="#07564B" />
+                              </View>
+                            )}
+                            {isAdded ? (
+                              <View
+                                testID={`take-order-product-added-${String(product.id)}`}
+                                pointerEvents="none"
+                                className="absolute right-2 top-2 z-10 flex-row items-center rounded-full border border-[#DDE6E0] bg-white px-2 py-1">
+                                <CheckCircle2 size={13} color="#07564B" />
+                                <Text className="ml-1 text-[10px] font-bold text-[#07564B]">
+                                  Added · Qty {addedQuantity}
+                                </Text>
+                              </View>
+                            ) : null}
+                            <View className="p-2.5">
+                              <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">
+                                {product.name}
+                              </Text>
+                              <Text numberOfLines={1} className="mt-0.5 text-[10px] text-[#6B7E76]">
+                                Product ID: {product.product_code || product.id}
+                              </Text>
+                              <Text numberOfLines={1} className="mt-1 text-[10px] text-[#6B7E76]">
+                                {product.metal_type || 'Metal'} / {product.purity || 'Purity'}
+                              </Text>
+                              <View className="mt-2 flex-row items-center justify-between">
+                                <Text numberOfLines={1} className="mr-1 flex-1 text-xs font-extrabold text-[#07564B]">
+                                  {currency(productPrice(product))}
+                                </Text>
+                                <Pressable
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`${isAdded ? 'Add another' : 'Add'} ${product.name} to take order`}
+                                  accessibilityState={{ selected: isAdded }}
+                                  onPress={() => addOrderProduct(product)}
+                                  className={`h-9 w-9 items-center justify-center rounded-lg ${
+                                    isAdded ? 'bg-[#0A7A69]' : 'bg-[#07564B]'
+                                  }`}>
+                                  {isAdded ? (
+                                    <Check size={18} color="white" />
+                                  ) : (
+                                    <Plus size={18} color="white" />
+                                  )}
+                                </Pressable>
+                              </View>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
 
-        <View className="mb-4 rounded-2xl bg-[#173F35] p-4">
-          <Text className="mb-3 text-base font-extrabold text-white">Order summary</Text>
-          <View className="mb-2 flex-row justify-between">
-            <Text className="text-xs text-white/70">Subtotal</Text>
-            <Text className="text-xs font-bold text-white">{currency(orderTotals.subtotal)}</Text>
-          </View>
-          <InputField label="GST rate (%)" value={orderDraft.gstRate} onChangeText={value => setOrderDraft(current => ({ ...current, gstRate: value }))} keyboardType="decimal-pad" placeholder="0" />
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: orderDraft.gstIncluded }}
-            onPress={() => setOrderDraft(current => ({ ...current, gstIncluded: !current.gstIncluded }))}
-            className="mb-3 min-h-10 flex-row items-center">
-            <View className={`mr-2 h-5 w-5 items-center justify-center rounded border ${orderDraft.gstIncluded ? 'border-emerald-300 bg-emerald-600' : 'border-white/50'}`}>
-              {orderDraft.gstIncluded ? <Check size={13} color="white" /> : null}
-            </View>
-            <Text className="text-xs font-semibold text-white/80">Apply GST to this order</Text>
-          </Pressable>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <CustomDropdown
-                label="Discount type"
-                value={orderDraft.discountType}
-                options={[
-                  { value: 'Percent', label: 'Percent' },
-                  { value: 'Fixed', label: 'Fixed amount' },
-                ]}
-                onSelect={value => setOrderDraft(current => ({ ...current, discountType: value as OrderDraft['discountType'] }))}
-              />
-            </View>
-            <View className="flex-1">
-              <InputField label="Discount" value={orderDraft.discountValue} onChangeText={value => setOrderDraft(current => ({ ...current, discountValue: value }))} keyboardType="decimal-pad" placeholder="0" />
-            </View>
-          </View>
-          <InputField label="Advance amount (₹)" value={orderDraft.advanceAmount} onChangeText={value => setOrderDraft(current => ({ ...current, advanceAmount: value }))} keyboardType="decimal-pad" placeholder="0" />
-          <View className="flex-row justify-between border-t border-white/15 py-2">
-            <Text className="text-xs text-white/70">GST amount</Text>
-            <Text className="text-xs font-bold text-white">{currency(orderTotals.gstAmount)}</Text>
-          </View>
-          <View className="flex-row justify-between py-1">
-            <Text className="text-xs text-white/70">Discount applied</Text>
-            <Text className="text-xs font-bold text-white">−{currency(orderTotals.discount)}</Text>
-          </View>
-          <View className="flex-row justify-between border-t border-white/15 pt-3">
-            <Text className="text-sm font-extrabold text-white">Total</Text>
-            <Text className="text-lg font-black text-amber-200">{currency(orderTotals.total)}</Text>
-          </View>
-        </View>
+                <View className="mb-2 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+                  <View className="mb-3 flex-row items-center justify-between border-b border-[#E6E9E3] pb-3">
+                    <View>
+                      <Text className="text-base font-extrabold text-[#173F35]">Order Summary</Text>
+                      <Text className="mt-0.5 text-xs text-[#6B7E76]">
+                        {orderDraft.items.reduce((count, item) => count + item.quantity, 0)} items in this order
+                      </Text>
+                    </View>
+                    <View className="rounded-full border border-[#DDE6E0] bg-[#EAF3EF] px-3 py-1">
+                      <Text className="text-xs font-bold text-[#07564B]">{orderDraft.items.length} products</Text>
+                    </View>
+                  </View>
 
-        <Pressable
-          testID="tack-order-save-button"
-          accessibilityRole="button"
-          disabled={orderSaving}
-          onPress={() => void createTackOrder()}
-          className={`min-h-12 flex-row items-center justify-center rounded-xl px-5 ${orderSaving ? 'bg-[#8DA69B]' : 'bg-[#07564B]'}`}>
-          {orderSaving ? <ActivityIndicator color="white" /> : <Check size={18} color="white" />}
-          <Text className="ml-2 text-sm font-extrabold text-white">{orderSaving ? 'Creating order…' : 'Create tack order'}</Text>
-        </Pressable>
+                  {orderDraft.items.length === 0 ? (
+                    <Text className="py-5 text-center text-xs text-[#6B7E76]">
+                      Add products above to start this order.
+                    </Text>
+                  ) : orderDraft.items.map(item => (
+                    <View key={item.key} className="mb-3 rounded-2xl border border-[#E6E9E3] bg-[#F8FAF8] p-3">
+                      <View className="flex-row items-start">
+                        {item.image ? (
+                          <Image source={{ uri: item.image }} className="mr-3 h-12 w-12 rounded-xl bg-white" />
+                        ) : (
+                          <View className="mr-3 h-12 w-12 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                            <Package size={19} color="#07564B" />
+                          </View>
+                        )}
+                        <View className="min-w-0 flex-1">
+                          <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">{item.product_name}</Text>
+                          <Text numberOfLines={1} className="mt-0.5 text-[10px] text-[#6B7E76]">
+                            {item.variant_color || 'Default'} / {item.variant_size || 'Free size'}
+                          </Text>
+                        </View>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove ${item.product_name}`}
+                          onPress={() => updateOrderQuantity(item.key, 0)}
+                          className="ml-2 h-8 w-8 items-center justify-center">
+                          <Trash2 size={16} color="#6B7E76" />
+                        </Pressable>
+                      </View>
+                      <View className="mt-2 flex-row items-center justify-between">
+                        <View className="flex-row items-center">
+                          <Text className="mr-2 text-[10px] text-[#6B7E76]">Net weight</Text>
+                          <TextInput
+                            accessibilityLabel={`Net weight for ${item.product_name}`}
+                            value={String(item.net_gold_weight ?? '')}
+                            onChangeText={value => updateOrderWeight(item.key, value)}
+                            keyboardType="decimal-pad"
+                            textAlignVertical="center"
+                            placeholder="0.000"
+                            placeholderTextColor="#9AA6A1"
+                            style={screenStyles.weightInput}
+                            className="h-11 w-24 rounded-lg border border-[#DDE6E0] bg-white px-2 text-xs font-bold text-[#173F35]"
+                          />
+                          <Text className="ml-1 text-[10px] text-[#6B7E76]">g</Text>
+                        </View>
+                        <Text className="text-xs font-extrabold text-[#173F35]">
+                          {currency(item.price * item.quantity)}
+                        </Text>
+                      </View>
+                      <View className="mt-3 flex-row items-center justify-between">
+                        <View className="flex-row items-center">
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Decrease ${item.product_name} quantity`}
+                            onPress={() => updateOrderQuantity(item.key, item.quantity - 1)}
+                            className="h-8 w-8 items-center justify-center rounded-lg border border-[#DDE6E0] bg-white">
+                            <Minus size={14} color="#07564B" />
+                          </Pressable>
+                          <Text className="mx-3 min-w-4 text-center text-sm font-bold text-[#173F35]">{item.quantity}</Text>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Increase ${item.product_name} quantity`}
+                            onPress={() => updateOrderQuantity(item.key, item.quantity + 1)}
+                            className="h-8 w-8 items-center justify-center rounded-lg border border-[#DDE6E0] bg-white">
+                            <Plus size={14} color="#07564B" />
+                          </Pressable>
+                        </View>
+                        <Text className="text-[10px] text-[#6B7E76]">{currency(item.price)} each</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </>
+            ) : (
+              <>
+                <View testID="take-order-customer-details" className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+                  <Text className="mb-3 text-base font-extrabold text-[#173F35]">Customer details</Text>
+                  <InputField label="Customer name *" value={orderDraft.customer.name} onChangeText={value => updateOrderCustomer('name', value)} placeholder="Enter customer name" />
+                  <InputField label="Phone number *" value={orderDraft.customer.phone} onChangeText={value => updateOrderCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
+                  <InputField label="Email address" value={orderDraft.customer.email} onChangeText={value => updateOrderCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
+                  <InputField label="Address" value={orderDraft.customer.address} onChangeText={value => updateOrderCustomer('address', value)} multiline placeholder="Street address" />
+                  <View className="flex-row gap-2">
+                    <View className="flex-1"><InputField label="City" value={orderDraft.customer.city || ''} onChangeText={value => updateOrderCustomer('city', value)} placeholder="City" /></View>
+                    <View className="flex-1"><InputField label="District" value={orderDraft.customer.district || ''} onChangeText={value => updateOrderCustomer('district', value)} placeholder="District" /></View>
+                  </View>
+                  <View className="flex-row gap-2">
+                    <View className="flex-1">
+                      <CustomDropdown
+                        label="State"
+                        value={orderDraft.customer.state || ''}
+                        options={INDIAN_STATES_AND_UTS.map(state => ({
+                          value: state,
+                          label: state,
+                        }))}
+                        onSelect={value => updateOrderCustomer('state', value)}
+                        placeholder="Select state"
+                        searchable
+                      />
+                    </View>
+                    <View className="flex-1"><InputField label="PIN code" value={orderDraft.customer.pincode || ''} onChangeText={value => updateOrderCustomer('pincode', value)} keyboardType="number-pad" placeholder="6 digits" /></View>
+                  </View>
+                </View>
+
+                <View testID="take-order-payment-summary" className="mb-4 rounded-2xl bg-[#173F35] p-4">
+                  <Text className="mb-3 text-base font-extrabold text-white">GST, discount & advance</Text>
+                  <View className="mb-2 flex-row justify-between">
+                    <Text className="text-xs text-white/70">Subtotal</Text>
+                    <Text className="text-xs font-bold text-white">{currency(orderTotals.subtotal)}</Text>
+                  </View>
+                  <InputField label="GST rate (%)" labelClassName="text-white/80" value={orderDraft.gstRate} onChangeText={value => setOrderDraft(current => ({ ...current, gstRate: value }))} keyboardType="decimal-pad" placeholder="0" />
+                  <Pressable
+                    testID="take-order-gst-toggle"
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: orderDraft.gstIncluded }}
+                    onPress={() => setOrderDraft(current => ({ ...current, gstIncluded: !current.gstIncluded }))}
+                    className="mb-3 min-h-10 flex-row items-center">
+                    <View className={`mr-2 h-5 w-5 items-center justify-center rounded border ${orderDraft.gstIncluded ? 'border-emerald-300 bg-emerald-600' : 'border-white/50'}`}>
+                      {orderDraft.gstIncluded ? <Check size={13} color="white" /> : null}
+                    </View>
+                    <Text className="text-xs font-semibold text-white/80">Apply GST to this order</Text>
+                  </Pressable>
+                  <View className="mb-2 flex-row justify-between">
+                    <Text className="text-xs text-white/70">GST on subtotal (before discount)</Text>
+                    <Text testID="take-order-gst-amount" className="text-xs font-bold text-white">
+                      {currency(orderTotals.gstAmount)}
+                    </Text>
+                  </View>
+                  <View className="flex-row gap-2">
+                    <View className="flex-1">
+                      <CustomDropdown
+                        label="Discount type"
+                        labelClassName="text-white/80"
+                        value={orderDraft.discountType}
+                        options={[
+                          { value: 'Percent', label: 'Percent' },
+                          { value: 'Fixed', label: 'Fixed amount' },
+                        ]}
+                        onSelect={value => setOrderDraft(current => ({ ...current, discountType: value as OrderDraft['discountType'] }))}
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <InputField label="Discount" labelClassName="text-white/80" value={orderDraft.discountValue} onChangeText={value => setOrderDraft(current => ({ ...current, discountValue: value }))} keyboardType="decimal-pad" placeholder="0" />
+                    </View>
+                  </View>
+                  <InputField label="Advance amount (₹)" labelClassName="text-white/80" value={orderDraft.advanceAmount} onChangeText={value => setOrderDraft(current => ({ ...current, advanceAmount: value }))} keyboardType="decimal-pad" placeholder="0" />
+                  <View className="flex-row justify-between py-1">
+                    <Text className="text-xs text-white/70">Discount applied</Text>
+                    <Text testID="take-order-discount-amount" className="text-xs font-bold text-white">−{currency(orderTotals.discount)}</Text>
+                  </View>
+                  <View className="flex-row justify-between border-t border-white/15 pt-3">
+                    <Text className="text-sm font-extrabold text-white">Total</Text>
+                    <Text testID="take-order-total" className="text-lg font-black text-amber-200">{currency(orderTotals.total)}</Text>
+                  </View>
+                  <View className="mt-1 flex-row justify-between">
+                    <Text className="text-xs text-white/70">Balance due</Text>
+                    <Text testID="take-order-balance-due" className="text-xs font-bold text-white">
+                      {currency(Math.max(0, orderTotals.total - (Number(orderDraft.advanceAmount) || 0)))}
+                    </Text>
+                  </View>
+                </View>
+              </>
+            )}
+          </View>
+        </ScrollView>
       </View>
-    </ScrollView>
+
+      <View
+        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+        className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
+        {orderFormStep === 'products' ? (
+          <Pressable
+            testID="take-order-next-button"
+            accessibilityRole="button"
+            disabled={orderDraft.items.length === 0}
+            onPress={() => setOrderFormStep('details')}
+            style={orderDraft.items.length === 0
+              ? screenStyles.stepButtonDisabled
+              : screenStyles.stepButtonEnabled}
+            className="min-h-12 flex-row items-center justify-center rounded-xl">
+            <Text
+              style={orderDraft.items.length === 0
+                ? screenStyles.stepButtonLabelDisabled
+                : screenStyles.stepButtonLabelEnabled}
+              className="text-sm font-extrabold">
+              Next Details
+            </Text>
+            <Text
+              style={orderDraft.items.length === 0
+                ? screenStyles.stepButtonLabelDisabled
+                : screenStyles.stepButtonLabelEnabled}
+              className="ml-2 text-lg font-bold">
+              ›
+            </Text>
+          </Pressable>
+        ) : (
+          <View className="flex-row gap-3">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setOrderFormStep('products')}
+              className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white">
+              <Text className="text-sm font-extrabold text-[#07564B]">Back to products</Text>
+            </Pressable>
+            <Pressable
+              testID="tack-order-save-button"
+              accessibilityRole="button"
+              disabled={orderSaving}
+              onPress={() => void createTackOrder()}
+              className={`min-h-12 flex-1 flex-row items-center justify-center rounded-xl ${orderSaving ? 'bg-[#8DA69B]' : 'bg-[#07564B]'}`}>
+              {orderSaving ? <ActivityIndicator color="white" /> : <Check size={18} color="white" />}
+              <Text className="ml-2 text-sm font-extrabold text-white">{orderSaving ? 'Creating…' : 'Create order'}</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+    </KeyboardAvoidingView>
   );
 
   return (
@@ -2034,14 +2772,21 @@ export default function OrdersManagement({
             : (
                 <CreateBillScreen
                   title={editingBillId ? 'Edit bill' : 'Create a new bill'}
-                  onBack={() => setBillPage('list')}>
+                  onBack={() => {
+                    onFormVisibilityChange?.(false);
+                    setBillPage('list');
+                  }}>
                   {renderBillForm()}
                 </CreateBillScreen>
               )
           : ordersPage === 'list'
             ? renderOrderList()
             : (
-                <CreateTackOrderScreen onBack={() => setOrdersPage('list')}>
+                <CreateTackOrderScreen
+                  onBack={() => {
+                    onFormVisibilityChange?.(false);
+                    setOrdersPage('list');
+                  }}>
                   {renderOrderForm()}
                 </CreateTackOrderScreen>
               )}

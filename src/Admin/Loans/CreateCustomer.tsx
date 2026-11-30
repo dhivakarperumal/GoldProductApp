@@ -20,6 +20,7 @@ import {
   SubmitButton,
   errorMessage,
 } from './FormControls';
+import { INDIAN_STATES_AND_UTS } from './loanOptions';
 
 type CustomerForm = {
   full_name: string;
@@ -55,17 +56,6 @@ const DOCUMENT_TYPES = [
   { value: 'passport', label: 'Passport' },
   { value: 'ration_card', label: 'Ration Card' },
   { value: 'other', label: 'Other Government ID' },
-];
-
-const INDIAN_STATES_AND_UTS = [
-  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
-  'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka',
-  'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya',
-  'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim',
-  'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand',
-  'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
-  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir',
-  'Ladakh', 'Lakshadweep', 'Puducherry',
 ];
 
 type CreateCustomerProps = {
@@ -272,12 +262,13 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
   return (
     <KeyboardAvoidingView
       className="flex-1 bg-[#F8F7F2]"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <InnerHeader title="Create Customer" onBack={onBack} />
       <ScrollView
+        className="flex-1"
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="px-4"
-        contentContainerStyle={{ paddingBottom: keyboardHeight + 32 }}
+        contentContainerStyle={{ paddingBottom: keyboardHeight + 20 }}
         automaticallyAdjustKeyboardInsets>
         <Text className="mb-4 text-sm leading-5 text-[#6B7280]">
           Add the borrower’s contact, address, guarantor, and photo details.
@@ -383,8 +374,15 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
           onSelect={value => setField('kyc_status', value)}
           required
         />
-        <SubmitButton label="Create Customer" loading={saving} onPress={saveCustomer} />
       </ScrollView>
+      <View className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 py-3">
+        <SubmitButton
+          label="Create Customer"
+          loading={saving}
+          onPress={saveCustomer}
+          compact
+        />
+      </View>
     </KeyboardAvoidingView>
   );
 }

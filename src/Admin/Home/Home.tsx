@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
+  Alert,
   ImageBackground,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -34,6 +35,8 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import api from '../../api';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
+import SubscriptionCheckoutModal from '../Components/SubscriptionCheckoutModal';
 import type { AdminTab } from '../Navigation/AdminTabBar';
 
 type DashboardMetric = {
@@ -86,6 +89,16 @@ type Product = {
   stock_status?: string;
 };
 
+type DashboardAccountPlan = {
+  account_plan_type?: string;
+  plan_name?: string;
+  payment_status?: string;
+  trial_active?: boolean | number | string;
+  trial_days_remaining?: number | string | null;
+  trial_end_date?: string;
+  account_end_date?: string;
+};
+
 type DashboardData = {
   stats: DashboardMetric[];
   loanStatusCounts?: Record<string, number>;
@@ -93,6 +106,7 @@ type DashboardData = {
   goldRates?: GoldRate[];
   recentLoans?: RecentLoan[];
   topProducts?: Product[];
+  accountPlan?: DashboardAccountPlan | null;
 };
 
 type HomeProps = {
@@ -196,7 +210,10 @@ const styles = StyleSheet.create({
   },
 });
 
-function getErrorMessage(error: unknown) {
+function getErrorMessage(
+  error: unknown,
+  fallback = 'Dashboard data could not be loaded.',
+) {
   if (
     typeof error === 'object' &&
     error !== null &&
@@ -205,7 +222,7 @@ function getErrorMessage(error: unknown) {
   ) {
     return error.message;
   }
-  return 'Dashboard data could not be loaded.';
+  return fallback;
 }
 
 function formatCurrency(value: string | number | null | undefined) {
@@ -225,6 +242,37 @@ function formatDate(value: string | undefined) {
         month: 'short',
         year: 'numeric',
       });
+}
+
+function getTrialDaysRemaining(accountPlan?: DashboardAccountPlan | null) {
+  const configuredValue = accountPlan?.trial_days_remaining;
+  const configuredDays =
+    typeof configuredValue === 'number'
+      ? configuredValue
+      : typeof configuredValue === 'string' && configuredValue.trim()
+        ? Number(configuredValue)
+        : Number.NaN;
+  if (Number.isFinite(configuredDays)) return configuredDays;
+
+  const endDate = accountPlan?.trial_end_date || accountPlan?.account_end_date;
+  if (!endDate) return Number.NaN;
+  const endDateText = endDate.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(endDateText)) return Number.NaN;
+
+  const [year, month, day] = endDateText.split('-').map(Number);
+  const endDay = Date.UTC(year, month - 1, day) / 86_400_000;
+  if (
+    new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) !==
+    endDateText
+  ) {
+    return Number.NaN;
+  }
+
+  const today = new Date();
+  const todayDay =
+    Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) /
+    86_400_000;
+  return endDay - todayDay + 1;
 }
 
 function MetricCardArtwork({
@@ -394,6 +442,12 @@ export default function Home({ onNavigate }: HomeProps) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [subscriptionCheckoutVisible, setSubscriptionCheckoutVisible] =
+    useState(false);
+  const [subscriptionRequestBusy, setSubscriptionRequestBusy] = useState(false);
+  const [subscriptionRequestSent, setSubscriptionRequestSent] = useState(false);
+  const [dismissedTrialReminderKey, setDismissedTrialReminderKey] =
+    useState('');
 
   const loadDashboard = useCallback(async () => {
     setErrorMessage('');
@@ -467,7 +521,47 @@ export default function Home({ onNavigate }: HomeProps) {
     loans.length > 0 ? loans : dashboard?.recentLoans || []
   ).slice(0, 5);
   const products = dashboard?.topProducts || [];
+  const accountPlan = dashboard?.accountPlan;
+  const trialDaysRemaining = getTrialDaysRemaining(accountPlan);
+  const trialFlag = accountPlan?.trial_active;
+  const accountPlanType = accountPlan?.account_plan_type?.trim().toLowerCase();
+  const isActiveTrial =
+    trialFlag === true ||
+    trialFlag === 1 ||
+    (typeof trialFlag === 'string' &&
+      ['true', '1', 'yes'].includes(trialFlag.trim().toLowerCase())) ||
+    accountPlanType === 'trial';
+  const trialReminderKey = `${accountPlan?.trial_end_date || accountPlan?.account_end_date || ''}:${trialDaysRemaining}`;
+  const showTrialWarning =
+    isActiveTrial &&
+    Number.isFinite(trialDaysRemaining) &&
+    trialDaysRemaining >= 0 &&
+    trialDaysRemaining < 3 &&
+    dismissedTrialReminderKey !== trialReminderKey &&
+    !subscriptionCheckoutVisible;
+
+  const requestSuperAdminHelp = async () => {
+    if (subscriptionRequestBusy || subscriptionRequestSent) return;
+    setSubscriptionRequestBusy(true);
+    try {
+      const { data } = await api.post('/subscriptions/requests', {});
+      setSubscriptionRequestSent(true);
+      Alert.alert(
+        'Request sent',
+        data?.message || 'Your request has been sent to the Super Admin.',
+      );
+    } catch (error) {
+      Alert.alert(
+        'Could not send request',
+        getErrorMessage(error, 'Could not send your request to the Super Admin.'),
+      );
+    } finally {
+      setSubscriptionRequestBusy(false);
+    }
+  };
+
   return (
+    <>
     <ScrollView
       testID="admin-home"
       className="flex-1 bg-[#F8F7F2]"
@@ -498,6 +592,50 @@ export default function Home({ onNavigate }: HomeProps) {
         </View>
       </ImageBackground>
 
+      {accountPlan ? (
+        <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
+          <View className="flex-row items-start justify-between">
+            <View className="flex-1 pr-3">
+              <Text className="text-[11px] font-bold uppercase tracking-[0.8px] text-[#8A6A17]">
+                Subscription
+              </Text>
+              <Text className="mt-1 text-base font-extrabold text-[#173F35]">
+                {accountPlan.plan_name || 'Shop plan'}
+              </Text>
+              <Text className="mt-1 text-xs text-[#64748B]">
+                {accountPlan.account_end_date
+                  ? `${isActiveTrial ? 'Trial ends' : 'Valid through'} ${formatDate(accountPlan.account_end_date)}`
+                  : accountPlan.payment_status?.toLowerCase() === 'paid'
+                    ? 'Paid subscription'
+                    : 'Trial account'}
+              </Text>
+            </View>
+            <View className="rounded-full bg-[#ECFDF5] px-3 py-1.5">
+              <Text className="text-[10px] font-bold uppercase text-[#08745D]">
+                {isActiveTrial
+                  ? Number.isFinite(trialDaysRemaining)
+                    ? `${trialDaysRemaining} days left`
+                    : 'Trial'
+                  : accountPlan.payment_status?.toLowerCase() === 'paid'
+                    ? 'Paid'
+                    : accountPlan.account_plan_type || 'Active'}
+              </Text>
+            </View>
+          </View>
+          {isActiveTrial ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setDismissedTrialReminderKey(trialReminderKey);
+                setSubscriptionCheckoutVisible(true);
+              }}
+              className="mt-4 min-h-11 flex-row items-center justify-center rounded-xl bg-[#07564B] px-4">
+              <Text className="text-sm font-bold text-white">Subscribe now</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
       {errorMessage ? (
         <View className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3">
           <Text className="text-sm text-[#991B1B]">{errorMessage}</Text>
@@ -510,12 +648,12 @@ export default function Home({ onNavigate }: HomeProps) {
         </View>
       ) : null}
 
-      {loading ? (
-        <View className="mb-5 items-center py-4">
-          <ActivityIndicator color="#B8860B" />
-        </View>
+      {loading && !dashboard ? (
+        <AdminLoadingSkeleton variant="dashboard" />
       ) : null}
 
+      {loading && !dashboard ? null : (
+        <>
       <View className="mb-3 flex-row items-center">
         <View className="h-px flex-1 bg-[#D7AA3D]" />
         <View className="mx-3 h-2 w-2 rotate-45 bg-[#D7AA3D]" />
@@ -739,6 +877,79 @@ export default function Home({ onNavigate }: HomeProps) {
           </Pressable>
         ))}
       </View>
+        </>
+      )}
     </ScrollView>
+    <Modal
+      visible={showTrialWarning}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => setDismissedTrialReminderKey(trialReminderKey)}>
+      <View className="flex-1 items-center justify-center bg-black/60 px-4">
+        <View className="w-full max-w-md rounded-[26px] border border-[#E6D39A] bg-white p-5 shadow-2xl">
+          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF5D6]">
+            <CreditCard size={24} color="#A77B15" />
+          </View>
+          <Text className="mt-4 text-xl font-extrabold text-[#173F35]">
+            Your free trial is ending soon
+          </Text>
+          <Text className="mt-2 text-sm leading-5 text-[#59615D]">
+            {trialDaysRemaining === 0
+              ? 'Your trial ends today. Choose a subscription plan to keep using your shop account.'
+              : `Your trial ends in ${trialDaysRemaining} ${
+                  trialDaysRemaining === 1 ? 'day' : 'days'
+                }. Choose a plan to keep using your shop account.`}
+          </Text>
+          {accountPlan?.account_end_date ? (
+            <Text className="mt-2 text-xs font-semibold text-[#8A6A17]">
+              Trial ends {formatDate(accountPlan.account_end_date)}
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setDismissedTrialReminderKey(trialReminderKey);
+              setSubscriptionCheckoutVisible(true);
+            }}
+            className="mt-5 min-h-12 items-center justify-center rounded-2xl bg-[#07564B] px-4">
+            <Text className="text-sm font-extrabold text-white">
+              Subscribe now
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={subscriptionRequestBusy || subscriptionRequestSent}
+            onPress={requestSuperAdminHelp}
+            className="mt-2 min-h-11 items-center justify-center rounded-2xl border border-[#D8C27B] bg-[#FFFCF2] px-4">
+            <Text className="text-sm font-bold text-[#725614]">
+              {subscriptionRequestBusy
+                ? 'Sending request…'
+                : subscriptionRequestSent
+                  ? 'Request sent'
+                  : 'Ask Super Admin'}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setDismissedTrialReminderKey(trialReminderKey)}
+            className="mt-2 min-h-10 items-center justify-center rounded-xl">
+            <Text className="text-sm font-semibold text-[#64748B]">
+              Remind me later
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+    <SubscriptionCheckoutModal
+      visible={subscriptionCheckoutVisible}
+      onClose={() => setSubscriptionCheckoutVisible(false)}
+      onPaymentComplete={async () => {
+        setSubscriptionCheckoutVisible(false);
+        setDismissedTrialReminderKey(trialReminderKey);
+        await loadDashboard();
+      }}
+    />
+    </>
   );
 }

@@ -18,8 +18,9 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+import { Gem } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import api, { clearTokenCache, setTokenCache } from './src/api';
 import Login, { LoginUser } from './src/Auth/Login';
 import Welcome from './src/WelcomeScreen/Welcome';
@@ -32,6 +33,7 @@ import CreateCustomer from './src/Admin/Loans/CreateCustomer';
 import LoanDetails from './src/Admin/Loans/LoanDetails';
 import Products from './src/Admin/Products/Products';
 import AddProduct from './src/Admin/Products/AddProduct';
+import ProductDetails from './src/Admin/Products/ProductDetails';
 import StockDetails from './src/Admin/Products/StockDetails';
 import Categories from './src/Admin/Products/Categories';
 import Metals from './src/Admin/Products/Metals';
@@ -65,7 +67,10 @@ import Subscriptions from './src/SuperAdmin/Subscription/Subscriptions';
 import AllGoldShop from './src/SuperAdmin/Shops/AllGoldShop';
 
 const WELCOME_STORAGE_KEY = 'hasSeenWelcomeScreen';
-import { CustomAlertProvider, useCustomAlert } from './src/Components/CustomAlert';
+import {
+  CustomAlertProvider,
+  useCustomAlert,
+} from './src/Components/CustomAlert';
 
 type AccountRole = 'admin' | 'superadmin';
 type AuthScreen = 'login' | 'register';
@@ -104,12 +109,66 @@ function CachedScreen({
   );
 }
 
+function LoadingScreen({ message }: { message: string }) {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`${message}. Sri GoldSuite is loading.`}
+      className="flex-1 items-center justify-center bg-[#F7F5EF] px-8"
+    >
+      <View className="mb-7 h-24 w-24 items-center justify-center rounded-[30px] border border-[#E8D596] bg-white shadow-lg">
+        <Gem size={42} color="#B8860B" strokeWidth={1.7} />
+      </View>
+      <Text className="text-center text-2xl font-bold text-[#173F35]">
+        Sri GoldSuite
+      </Text>
+      <Text className="mt-2 text-center text-sm text-[#6B7280]">
+        {message}
+      </Text>
+      <View className="mt-8 flex-row items-center">
+        <ActivityIndicator size="small" color="#B8860B" />
+        <Text className="ml-3 text-xs font-medium text-[#8A8067]">
+          Your gold business, all in one place
+        </Text>
+      </View>
+      <View className="mt-12 h-1 w-12 rounded-full bg-[#D4AF37]" />
+    </View>
+  );
+}
+
 function normalizeRole(role: unknown): AccountRole | null {
   if (typeof role !== 'string') return null;
-  const normalizedRole = role.trim().toLowerCase().replace(/[\s_-]/g, '');
+  const normalizedRole = role
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]/g, '');
   return normalizedRole === 'admin' || normalizedRole === 'superadmin'
     ? normalizedRole
     : null;
+}
+
+function getApiErrorDetails(error: unknown) {
+  if (typeof error !== 'object' || error === null) return {};
+
+  const status =
+    'status' in error && typeof error.status === 'number'
+      ? error.status
+      : undefined;
+  const message =
+    'message' in error && typeof error.message === 'string'
+      ? error.message
+      : undefined;
+  const data =
+    'data' in error && typeof error.data === 'object' && error.data !== null
+      ? error.data
+      : null;
+  const code =
+    data && 'code' in data && typeof data.code === 'string'
+      ? data.code
+      : undefined;
+
+  return { status, code, message };
 }
 
 function App() {
@@ -152,8 +211,11 @@ function AppContent() {
   const [adminLoanId, setAdminLoanId] = useState<number | string | null>(null);
   const [adminProductScreen, setAdminProductScreen] =
     useState<InventoryScreen>('all');
-  const [adminProductId, setAdminProductId] = useState<number | string | null>(null);
+  const [adminProductId, setAdminProductId] = useState<number | string | null>(
+    null,
+  );
   const [adminMoreScreen, setAdminMoreScreen] = useState<MoreScreen>('home');
+  const [isOrdersFormOpen, setIsOrdersFormOpen] = useState(false);
   const [ordersSectionRequest, setOrdersSectionRequest] = useState<{
     section: OrdersQuickOption;
     key: number;
@@ -249,19 +311,22 @@ function AppContent() {
             })
             .catch(error => {
               if (__DEV__) {
-                console.warn('[Auth] Could not clear an unsupported session:', error);
+                console.warn(
+                  '[Auth] Could not clear an unsupported session:',
+                  error,
+                );
               }
               if (isMounted) {
-                setSessionError('This account cannot access the mobile admin app.');
+                setSessionError(
+                  'This account cannot access the mobile admin app.',
+                );
               }
             });
           return;
         }
         setAccountRole(role);
         setSessionError(null);
-        setAdminName(
-          role === 'superadmin' ? 'Super Admin' : 'Admin',
-        );
+        setAdminName(role === 'superadmin' ? 'Super Admin' : 'Admin');
         if (typeof user?.email === 'string') {
           setAdminEmail(user.email);
         }
@@ -277,20 +342,46 @@ function AppContent() {
             error,
           );
         }
-        if (isMounted) {
-          setSessionError(
-            error instanceof Error
-              ? error.message
-              : 'Unable to verify the saved account. Please try again.',
-          );
+        if (!isMounted) return;
+
+        const errorDetails = getApiErrorDetails(error);
+        const requiresSignIn =
+          errorDetails.status === 401 ||
+          errorDetails.status === 403 ||
+          errorDetails.code === 'TRIAL_EXPIRED' ||
+          errorDetails.code === 'SUBSCRIPTION_REQUIRED';
+
+        if (requiresSignIn) {
+          AsyncStorage.removeItem('userToken')
+            .then(() => {
+              if (!isMounted) return;
+              clearTokenCache();
+              setAccountRole(null);
+              setAdminName('Super Admin');
+              setAdminEmail('');
+              setSessionError(null);
+              setIsAuthenticated(false);
+            })
+            .catch(storageError => {
+              if (__DEV__) {
+                console.warn(
+                  '[Auth] Could not clear an expired saved session:',
+                  storageError,
+                );
+              }
+              if (isMounted) {
+                setSessionError(
+                  'The saved session is no longer valid, but it could not be cleared. Please retry.',
+                );
+              }
+            });
+          return;
         }
-        if (isMounted) {
-          setSessionError(
-            error instanceof Error
-              ? error.message
-              : 'Unable to verify the saved account. Please try again.',
-          );
-        }
+
+        setSessionError(
+          errorDetails.message ||
+            'Unable to verify the saved account. Please try again.',
+        );
       });
 
     return () => {
@@ -414,18 +505,16 @@ function AppContent() {
       tab === 'Loans'
         ? 'Loans:list'
         : tab === 'Products'
-          ? 'Products:all'
-          : tab === 'More'
-            ? 'More:home'
-            : tab;
+        ? 'Products:all'
+        : tab === 'More'
+        ? 'More:home'
+        : tab;
     setVisitedAdminScreens(current => new Set(current).add(defaultRoute));
   };
 
   const navigateAdminLoan = (screen: AdminLoanScreen) => {
     setAdminLoanScreen(screen);
-    setVisitedAdminScreens(current =>
-      new Set(current).add(`Loans:${screen}`),
-    );
+    setVisitedAdminScreens(current => new Set(current).add(`Loans:${screen}`));
   };
 
   const navigateAdminProduct = (
@@ -464,6 +553,7 @@ function AppContent() {
   };
 
   const handleOrdersOptionSelect = (section: OrdersQuickOption) => {
+    setIsOrdersFormOpen(false);
     setOrdersSectionRequest(prev => ({ section, key: prev.key + 1 }));
     navigateAdminTab('Orders');
   };
@@ -503,21 +593,17 @@ function AppContent() {
           return true;
         }
 
-        showAlert(
-          'Exit app?',
-          'Are you sure you want to exit the app?',
-          {
-            variant: 'warning',
-            buttons: [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Exit',
-                style: 'destructive',
-                onPress: () => BackHandler.exitApp(),
-              },
-            ],
-          },
-        );
+        showAlert('Exit app?', 'Are you sure you want to exit the app?', {
+          variant: 'warning',
+          buttons: [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Exit',
+              style: 'destructive',
+              onPress: () => BackHandler.exitApp(),
+            },
+          ],
+        });
         return true;
       },
     );
@@ -558,11 +644,7 @@ function AppContent() {
       );
     }
 
-    return (
-      <View className="flex-1 items-center justify-center bg-[#FFFDF8]">
-        <ActivityIndicator color="#B8860B" />
-      </View>
-    );
+    return <LoadingScreen message="Getting your experience ready" />;
   }
 
   if (!hasSeenWelcome || showWelcomeFromLogin) {
@@ -593,11 +675,7 @@ function AppContent() {
       );
     }
 
-    return (
-      <View className="flex-1 items-center justify-center bg-[#F8F7F2]">
-        <ActivityIndicator color="#B8860B" />
-      </View>
-    );
+    return <LoadingScreen message="Checking your sign-in" />;
   }
 
   if (!isAuthenticated) {
@@ -630,30 +708,28 @@ function AppContent() {
   }
 
   if (!accountRole) {
+    if (!sessionError) {
+      return <LoadingScreen message="Preparing your secure workspace" />;
+    }
+
     return (
       <View className="flex-1 items-center justify-center bg-[#F8F7F2] px-8">
-        {sessionError ? (
-          <>
-            <Text className="mb-2 text-center text-lg font-bold text-[#173F35]">
-              Unable to verify your account
-            </Text>
-            <Text className="mb-5 text-center text-sm text-[#6B7280]">
-              {sessionError}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setSessionError(null);
-                setSessionCheckAttempt(attempt => attempt + 1);
-              }}
-              className="rounded-xl bg-[#B8860B] px-6 py-3"
-            >
-              <Text className="font-bold text-white">Retry</Text>
-            </Pressable>
-          </>
-        ) : (
-          <ActivityIndicator color="#B8860B" />
-        )}
+        <Text className="mb-2 text-center text-lg font-bold text-[#173F35]">
+          Unable to verify your account
+        </Text>
+        <Text className="mb-5 text-center text-sm text-[#6B7280]">
+          {sessionError}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setSessionError(null);
+            setSessionCheckAttempt(attempt => attempt + 1);
+          }}
+          className="rounded-xl bg-[#B8860B] px-6 py-3"
+        >
+          <Text className="font-bold text-white">Retry</Text>
+        </Pressable>
       </View>
     );
   }
@@ -662,20 +738,24 @@ function AppContent() {
     adminTab === 'Loans'
       ? `Loans:${adminLoanScreen}`
       : adminTab === 'Products'
-        ? `Products:${adminProductScreen}`
-        : adminTab === 'More'
-          ? `More:${adminMoreScreen}`
-          : adminTab;
+      ? `Products:${adminProductScreen}`
+      : adminTab === 'More'
+      ? `More:${adminMoreScreen}`
+      : adminTab;
 
   if (accountRole === 'admin') {
     const isInnerAdminScreen =
       (adminTab === 'Loans' && adminLoanScreen !== 'list') ||
       (adminTab === 'Products' && adminProductScreen !== 'all') ||
-      (adminTab === 'More' && adminMoreScreen !== 'home');
+      (adminTab === 'More' && adminMoreScreen !== 'home') ||
+      (adminTab === 'Orders' && isOrdersFormOpen);
 
     return (
       <View className="flex-1 bg-white">
-        <View style={isInnerAdminScreen ? screenStyles.hidden : undefined}>
+        <View
+          testID="admin-header-container"
+          style={isInnerAdminScreen ? screenStyles.hidden : undefined}
+        >
           <AdminHeader
             adminName={adminName}
             adminEmail={adminEmail}
@@ -689,198 +769,257 @@ function AppContent() {
           />
         </View>
 
-        <CachedScreen
-          cacheKey="admin-Dashboard"
-          visited={visitedAdminScreens.has('Dashboard')}
-          active={activeAdminScreen === 'Dashboard'}>
-          <AdminHome onNavigate={navigateAdminTab} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Orders"
-          visited={visitedAdminScreens.has('Orders')}
-          active={activeAdminScreen === 'Orders'}>
-          <OrdersManagement
-            requestedSection={ordersSectionRequest.section}
-            sectionRequestKey={ordersSectionRequest.key}
-          />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Loans-list"
-          visited={visitedAdminScreens.has('Loans:list')}
-          active={activeAdminScreen === 'Loans:list'}>
-          <AdminLoans
-            onCreateLoan={() => navigateAdminLoan('createLoan')}
-            onCreateCustomer={() => navigateAdminLoan('createCustomer')}
-            onViewLoan={loanId => {
-              setAdminLoanId(loanId);
-              navigateAdminLoan('viewLoan');
-            }}
-            onEditLoan={loanId => {
-              setAdminLoanId(loanId);
-              navigateAdminLoan('editLoan');
-            }}
-          />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Loans-createLoan"
-          visited={visitedAdminScreens.has('Loans:createLoan')}
-          active={activeAdminScreen === 'Loans:createLoan'}>
-          <CreateLoan
-            onBack={() => navigateAdminLoan('list')}
-            onCreated={() => {
-              setAdminLoanId(null);
-              navigateAdminLoan('list');
-            }}
-          />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Loans-createCustomer"
-          visited={visitedAdminScreens.has('Loans:createCustomer')}
-          active={activeAdminScreen === 'Loans:createCustomer'}>
-          <CreateCustomer
-            onBack={() => navigateAdminLoan('list')}
-            onCreated={() => navigateAdminLoan('list')}
-          />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Loans-viewLoan"
-          visited={visitedAdminScreens.has('Loans:viewLoan') && adminLoanId !== null}
-          active={activeAdminScreen === 'Loans:viewLoan' && adminLoanId !== null}>
-          {adminLoanId !== null ? (
-            <LoanDetails
-              loanId={adminLoanId}
-              onBack={() => {
-                setAdminLoanId(null);
-                navigateAdminLoan('list');
-              }}
-              onEdit={() => navigateAdminLoan('editLoan')}
+        <SafeAreaView
+          edges={isInnerAdminScreen ? ['bottom'] : []}
+          style={screenStyles.visible}
+        >
+          <CachedScreen
+            cacheKey="admin-Dashboard"
+            visited={visitedAdminScreens.has('Dashboard')}
+            active={activeAdminScreen === 'Dashboard'}
+          >
+            <AdminHome onNavigate={navigateAdminTab} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Orders"
+            visited={visitedAdminScreens.has('Orders')}
+            active={activeAdminScreen === 'Orders'}
+          >
+            <OrdersManagement
+              requestedSection={ordersSectionRequest.section}
+              sectionRequestKey={ordersSectionRequest.key}
+              onFormVisibilityChange={setIsOrdersFormOpen}
             />
-          ) : null}
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Loans-editLoan"
-          visited={visitedAdminScreens.has('Loans:editLoan') && adminLoanId !== null}
-          active={activeAdminScreen === 'Loans:editLoan' && adminLoanId !== null}>
-          {adminLoanId !== null ? (
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Loans-list"
+            visited={visitedAdminScreens.has('Loans:list')}
+            active={activeAdminScreen === 'Loans:list'}
+          >
+            <AdminLoans
+              onCreateLoan={() => navigateAdminLoan('createLoan')}
+              onCreateCustomer={() => navigateAdminLoan('createCustomer')}
+              onViewLoan={loanId => {
+                setAdminLoanId(loanId);
+                navigateAdminLoan('viewLoan');
+              }}
+              onEditLoan={loanId => {
+                setAdminLoanId(loanId);
+                navigateAdminLoan('editLoan');
+              }}
+            />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Loans-createLoan"
+            visited={visitedAdminScreens.has('Loans:createLoan')}
+            active={activeAdminScreen === 'Loans:createLoan'}
+          >
             <CreateLoan
-              loanId={adminLoanId}
-              onBack={() => navigateAdminLoan('viewLoan')}
+              onBack={() => navigateAdminLoan('list')}
               onCreated={() => {
                 setAdminLoanId(null);
                 navigateAdminLoan('list');
               }}
             />
-          ) : null}
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Products-all"
-          visited={visitedAdminScreens.has('Products:all')}
-          active={activeAdminScreen === 'Products:all'}>
-          <Products onNavigate={navigateAdminProduct} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Products-addProduct"
-          visited={visitedAdminScreens.has('Products:addProduct')}
-          active={activeAdminScreen === 'Products:addProduct'}>
-          <AddProduct
-            productId={adminProductId ?? undefined}
-            onBack={() => navigateAdminProduct('all')}
-            onSaved={() => navigateAdminProduct('all')}
-          />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Products-stock"
-          visited={visitedAdminScreens.has('Products:stock')}
-          active={activeAdminScreen === 'Products:stock'}>
-          <StockDetails onBack={() => navigateAdminProduct('all')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Products-categories"
-          visited={visitedAdminScreens.has('Products:categories')}
-          active={activeAdminScreen === 'Products:categories'}>
-          <Categories onBack={() => navigateAdminProduct('all')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-Products-metals"
-          visited={visitedAdminScreens.has('Products:metals')}
-          active={activeAdminScreen === 'Products:metals'}>
-          <Metals onBack={() => navigateAdminProduct('all')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-home"
-          visited={visitedAdminScreens.has('More:home')}
-          active={activeAdminScreen === 'More:home'}>
-          <More onNavigate={navigateAdminMore} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-funds"
-          visited={visitedAdminScreens.has('More:funds')}
-          active={activeAdminScreen === 'More:funds'}>
-          <FundManagement onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-dailyRates"
-          visited={visitedAdminScreens.has('More:dailyRates')}
-          active={activeAdminScreen === 'More:dailyRates'}>
-          <DailyGoldRate onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-receiptSettings"
-          visited={visitedAdminScreens.has('More:receiptSettings')}
-          active={activeAdminScreen === 'More:receiptSettings'}>
-          <ReceiptSettings onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-dealers"
-          visited={visitedAdminScreens.has('More:dealers')}
-          active={activeAdminScreen === 'More:dealers'}>
-          <Dealers onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-dealerPurchases"
-          visited={visitedAdminScreens.has('More:dealerPurchases')}
-          active={activeAdminScreen === 'More:dealerPurchases'}>
-          <DealerPurchases onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-metals"
-          visited={visitedAdminScreens.has('More:metals')}
-          active={activeAdminScreen === 'More:metals'}>
-          <Metals onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-categories"
-          visited={visitedAdminScreens.has('More:categories')}
-          active={activeAdminScreen === 'More:categories'}>
-          <Categories onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-stockDetails"
-          visited={visitedAdminScreens.has('More:stockDetails')}
-          active={activeAdminScreen === 'More:stockDetails'}>
-          <StockDetails onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-reports"
-          visited={visitedAdminScreens.has('More:reports')}
-          active={activeAdminScreen === 'More:reports'}>
-          <Reports onBack={() => navigateAdminMore('home')} />
-        </CachedScreen>
-        <CachedScreen
-          cacheKey="admin-More-profile"
-          visited={visitedAdminScreens.has('More:profile')}
-          active={activeAdminScreen === 'More:profile'}>
-          <>
-            <InnerHeader
-              title="Admin Profile"
-              sectionLabel="More"
-              onBack={() => navigateAdminMore('home')}
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Loans-createCustomer"
+            visited={visitedAdminScreens.has('Loans:createCustomer')}
+            active={activeAdminScreen === 'Loans:createCustomer'}
+          >
+            <CreateCustomer
+              onBack={() => navigateAdminLoan('list')}
+              onCreated={() => navigateAdminLoan('list')}
             />
-            <AdminProfile onLogout={handleLogout} />
-          </>
-        </CachedScreen>
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Loans-viewLoan"
+            visited={
+              visitedAdminScreens.has('Loans:viewLoan') && adminLoanId !== null
+            }
+            active={
+              activeAdminScreen === 'Loans:viewLoan' && adminLoanId !== null
+            }
+          >
+            {adminLoanId !== null ? (
+              <LoanDetails
+                loanId={adminLoanId}
+                onBack={() => {
+                  setAdminLoanId(null);
+                  navigateAdminLoan('list');
+                }}
+                onEdit={() => navigateAdminLoan('editLoan')}
+              />
+            ) : null}
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Loans-editLoan"
+            visited={
+              visitedAdminScreens.has('Loans:editLoan') && adminLoanId !== null
+            }
+            active={
+              activeAdminScreen === 'Loans:editLoan' && adminLoanId !== null
+            }
+          >
+            {adminLoanId !== null ? (
+              <CreateLoan
+                loanId={adminLoanId}
+                onBack={() => navigateAdminLoan('viewLoan')}
+                onCreated={() => {
+                  setAdminLoanId(null);
+                  navigateAdminLoan('list');
+                }}
+              />
+            ) : null}
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Products-all"
+            visited={visitedAdminScreens.has('Products:all')}
+            active={activeAdminScreen === 'Products:all'}
+          >
+            <Products onNavigate={navigateAdminProduct} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Products-viewProduct"
+            visited={
+              visitedAdminScreens.has('Products:viewProduct') &&
+              adminProductId !== null
+            }
+            active={
+              activeAdminScreen === 'Products:viewProduct' &&
+              adminProductId !== null
+            }
+          >
+            {adminProductId !== null ? (
+              <ProductDetails
+                productId={adminProductId}
+                onBack={() => navigateAdminProduct('all')}
+                onEdit={() => navigateAdminProduct('addProduct', adminProductId)}
+              />
+            ) : null}
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Products-addProduct"
+            visited={visitedAdminScreens.has('Products:addProduct')}
+            active={activeAdminScreen === 'Products:addProduct'}
+          >
+            <AddProduct
+              productId={adminProductId ?? undefined}
+              onBack={() => navigateAdminProduct('all')}
+              onSaved={() => navigateAdminProduct('all')}
+            />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Products-stock"
+            visited={visitedAdminScreens.has('Products:stock')}
+            active={activeAdminScreen === 'Products:stock'}
+          >
+            <StockDetails onBack={() => navigateAdminProduct('all')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Products-categories"
+            visited={visitedAdminScreens.has('Products:categories')}
+            active={activeAdminScreen === 'Products:categories'}
+          >
+            <Categories onBack={() => navigateAdminProduct('all')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Products-metals"
+            visited={visitedAdminScreens.has('Products:metals')}
+            active={activeAdminScreen === 'Products:metals'}
+          >
+            <Metals onBack={() => navigateAdminProduct('all')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-home"
+            visited={visitedAdminScreens.has('More:home')}
+            active={activeAdminScreen === 'More:home'}
+          >
+            <More onNavigate={navigateAdminMore} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-funds"
+            visited={visitedAdminScreens.has('More:funds')}
+            active={activeAdminScreen === 'More:funds'}
+          >
+            <FundManagement onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-dailyRates"
+            visited={visitedAdminScreens.has('More:dailyRates')}
+            active={activeAdminScreen === 'More:dailyRates'}
+          >
+            <DailyGoldRate onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-receiptSettings"
+            visited={visitedAdminScreens.has('More:receiptSettings')}
+            active={activeAdminScreen === 'More:receiptSettings'}
+          >
+            <ReceiptSettings onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-dealers"
+            visited={visitedAdminScreens.has('More:dealers')}
+            active={activeAdminScreen === 'More:dealers'}
+          >
+            <Dealers onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-dealerPurchases"
+            visited={visitedAdminScreens.has('More:dealerPurchases')}
+            active={activeAdminScreen === 'More:dealerPurchases'}
+          >
+            <DealerPurchases onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-metals"
+            visited={visitedAdminScreens.has('More:metals')}
+            active={activeAdminScreen === 'More:metals'}
+          >
+            <Metals onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-categories"
+            visited={visitedAdminScreens.has('More:categories')}
+            active={activeAdminScreen === 'More:categories'}
+          >
+            <Categories onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-stockDetails"
+            visited={visitedAdminScreens.has('More:stockDetails')}
+            active={activeAdminScreen === 'More:stockDetails'}
+          >
+            <StockDetails onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-reports"
+            visited={visitedAdminScreens.has('More:reports')}
+            active={activeAdminScreen === 'More:reports'}
+          >
+            <Reports onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-profile"
+            visited={visitedAdminScreens.has('More:profile')}
+            active={activeAdminScreen === 'More:profile'}
+          >
+            <>
+              <InnerHeader
+                title="Admin Profile"
+                sectionLabel="More"
+                onBack={() => navigateAdminMore('home')}
+              />
+              <AdminProfile onLogout={handleLogout} />
+            </>
+          </CachedScreen>
+        </SafeAreaView>
 
-        <View style={isInnerAdminScreen ? screenStyles.hidden : undefined}>
+        <View
+          testID="admin-tab-bar-container"
+          style={isInnerAdminScreen ? screenStyles.hidden : undefined}
+        >
           <AdminTabBar
             activeTab={adminTab}
             onTabPress={navigateAdminTab}

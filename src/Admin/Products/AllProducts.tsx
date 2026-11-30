@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -24,6 +23,7 @@ import {
 } from 'lucide-react-native';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { CustomDropdown } from '../Loans/FormControls';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import {
@@ -62,6 +62,19 @@ function firstImage(product: Product): string | undefined {
   return parseArray(firstVariant?.images)[0];
 }
 
+function stockStatusClasses(status?: string) {
+  switch (status?.trim().toLowerCase()) {
+    case 'in stock':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    case 'low stock':
+      return 'border-amber-200 bg-amber-50 text-amber-800';
+    case 'out of stock':
+      return 'border-rose-200 bg-rose-50 text-rose-800';
+    default:
+      return 'border-[#E6E9E3] bg-[#F3F4F1] text-[#52645F]';
+  }
+}
+
 export default function AllProducts({ onNavigate }: Props) {
   const { showAlert } = useCustomAlert();
   const [products, setProducts] = useState<Product[]>([]);
@@ -82,7 +95,6 @@ export default function AllProducts({ onNavigate }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [categoryError, setCategoryError] = useState('');
-  const [selected, setSelected] = useState<Product | null>(null);
 
   const loadProducts = useCallback(async () => {
     setError('');
@@ -168,7 +180,6 @@ export default function AllProducts({ onNavigate }: Props) {
           onPress: async () => {
             try {
               await api.delete(`/products/${product.id}`);
-              setSelected(null);
               await loadProducts();
               showAlert('Product deleted', 'The product was removed successfully.', {
                 variant: 'success',
@@ -186,8 +197,8 @@ export default function AllProducts({ onNavigate }: Props) {
 
   if (loading && products.length === 0) {
     return (
-      <View className="flex-1 items-center justify-center">
-        <ActivityIndicator color="#07564B" />
+      <View className="flex-1 p-4">
+        <AdminLoadingSkeleton variant="grid" count={6} />
       </View>
     );
   }
@@ -268,7 +279,8 @@ export default function AllProducts({ onNavigate }: Props) {
                 setQuery('');
                 setPage(1);
               }}
-              hitSlop={8}>
+              hitSlop={8}
+              className="h-9 w-9 items-center justify-center rounded-xl border border-[#E8D596] bg-white">
               <X size={18} color="#6B7E76" />
             </Pressable>
           ) : null}
@@ -367,11 +379,13 @@ export default function AllProducts({ onNavigate }: Props) {
           <View className="mb-3 rounded-xl bg-[#FFF1F0] p-3">
             <Text className="text-sm text-[#B42332]">{error || categoryError}</Text>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry loading products"
               onPress={() => {
                 loadProducts();
                 loadCategories();
               }}
-              className="mt-2 self-start">
+              className="mt-2 self-start rounded-xl border border-[#E8D596] bg-white px-3 py-2">
               <Text className="font-bold text-[#07564B]">Try again</Text>
             </Pressable>
           </View>
@@ -380,7 +394,7 @@ export default function AllProducts({ onNavigate }: Props) {
         {products.map(product => {
           const image = mediaUrl(firstImage(product));
           return (
-            <View key={String(product.id)} className="mb-3 flex-row rounded-2xl bg-white p-3 shadow-sm">
+            <View key={String(product.id)} className="mb-3 flex-row rounded-2xl border border-[#E6E9E3] bg-white p-3 shadow-sm">
               {image ? (
                 <Image source={{ uri: image }} className="h-24 w-24 rounded-xl bg-[#F3F4F1]" />
               ) : (
@@ -401,20 +415,38 @@ export default function AllProducts({ onNavigate }: Props) {
                   </Text>
                 </View>
                 <View className="mt-2 flex-row items-center justify-between">
-                  <Text className="text-xs font-semibold text-[#6B7E76]">
-                    Stock {Number(product.total_stock) || 0} · {product.stock_status || '—'}
-                  </Text>
-                  <View className="flex-row gap-3">
-                    <Pressable accessibilityLabel="View product" onPress={() => setSelected(product)}>
-                      <Eye size={18} color="#07564B" />
+                  <View className="mr-2 flex-1 flex-row flex-wrap items-center gap-2">
+                    <View
+                      className={`rounded-full border px-2.5 py-1 ${stockStatusClasses(product.stock_status)}`}>
+                      <Text className="text-[10px] font-extrabold">
+                        {product.stock_status?.trim() || 'Status unavailable'}
+                      </Text>
+                    </View>
+                    <Text className="text-xs font-semibold text-[#6B7E76]">
+                      Qty {Number(product.total_stock) || 0}
+                    </Text>
+                  </View>
+                  <View className="flex-row gap-2">
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${product.name || 'product'}`}
+                      onPress={() => onNavigate('viewProduct', product.id)}
+                      className="h-8 w-8 items-center justify-center rounded-lg border border-[#E8D596] bg-white">
+                      <Eye size={16} color="#07564B" />
                     </Pressable>
                     <Pressable
+                      accessibilityRole="button"
                       accessibilityLabel="Edit product"
-                      onPress={() => onNavigate('addProduct', product.id)}>
-                      <Pencil size={18} color="#07564B" />
+                      onPress={() => onNavigate('addProduct', product.id)}
+                      className="h-8 w-8 items-center justify-center rounded-lg border border-[#E8D596] bg-white">
+                      <Pencil size={16} color="#07564B" />
                     </Pressable>
-                    <Pressable accessibilityLabel="Delete product" onPress={() => showDeleteConfirmation(product)}>
-                      <Trash2 size={18} color="#B42332" />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete ${product.name || 'product'}`}
+                      onPress={() => showDeleteConfirmation(product)}
+                      className="h-8 w-8 items-center justify-center rounded-lg border border-[#E8D596] bg-white">
+                      <Trash2 size={16} color="#B42332" />
                     </Pressable>
                   </View>
                 </View>
@@ -435,56 +467,20 @@ export default function AllProducts({ onNavigate }: Props) {
               accessibilityLabel="Previous products page"
               disabled={page <= 1}
               onPress={() => setPage(current => Math.max(1, current - 1))}
-              className="h-10 w-10 items-center justify-center rounded-full bg-white disabled:opacity-40">
+              className="h-10 w-10 items-center justify-center rounded-full border border-[#E8D596] bg-white disabled:opacity-40">
               <ChevronLeft size={18} color="#07564B" />
             </Pressable>
             <Pressable
               accessibilityLabel="Next products page"
               disabled={page >= totalPages}
               onPress={() => setPage(current => Math.min(totalPages, current + 1))}
-              className="h-10 w-10 items-center justify-center rounded-full bg-white disabled:opacity-40">
+              className="h-10 w-10 items-center justify-center rounded-full border border-[#E8D596] bg-white disabled:opacity-40">
               <ChevronRight size={18} color="#07564B" />
             </Pressable>
           </View>
         </View>
       </ScrollView>
 
-      {selected ? (
-        <View className="absolute inset-0 justify-end bg-black/40">
-          <Pressable accessibilityLabel="Close product details" onPress={() => setSelected(null)} className="flex-1" />
-          <View className="max-h-[78%] rounded-t-3xl bg-white p-5">
-            <View className="mb-3 flex-row items-center justify-between">
-              <Text className="flex-1 text-lg font-extrabold text-[#173F35]">{selected.name || 'Product details'}</Text>
-              <Pressable onPress={() => setSelected(null)}>
-                <Text className="font-bold text-[#07564B]">Close</Text>
-              </Pressable>
-            </View>
-            <ScrollView>
-              {[
-                ['Product code', selected.product_code],
-                ['Category', selected.category],
-                ['Subcategory', selected.subcategory],
-                ['Metal type', selected.metal_type],
-                ['Product type', selected.product_type],
-                ['Purity', selected.purity],
-                ['Gross weight', selected.gross_weight],
-                ['Net weight', selected.net_weight],
-                ['Stock', selected.total_stock],
-                ['Stock status', selected.stock_status],
-                ['MRP', currency(selected.mrp)],
-                ['Offer price', currency(selected.offer_price || selected.final_price)],
-                ['Description', selected.full_description || selected.description],
-                ['Care instructions', selected.care_instructions],
-              ].map(([label, value]) => (
-                <View key={String(label)} className="border-b border-[#F1F2EE] py-2">
-                  <Text className="text-xs font-bold uppercase text-[#6B7E76]">{String(label)}</Text>
-                  <Text className="mt-1 text-sm text-[#173F35]">{String(value || '—')}</Text>
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 }

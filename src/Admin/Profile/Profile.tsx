@@ -34,6 +34,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import api, { API_BASE_URL } from '../../api';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 
 type ProfileData = {
   user_id?: string;
@@ -437,11 +438,8 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
 
   if (loading) {
     return (
-      <View className="flex-1 items-center justify-center bg-[#F8F7F2]">
-        <ActivityIndicator color="#B8860B" />
-        <Text className="mt-3 text-sm text-[#6B7280]">
-          Loading your profile…
-        </Text>
+      <View className="flex-1 bg-[#F8F7F2] p-4">
+        <AdminLoadingSkeleton variant="form" count={6} />
       </View>
     );
   }
@@ -474,7 +472,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
 
   return (
     <>
-      <SafeAreaView edges={['bottom']} className="flex-1 bg-[#F8F7F2]">
+      <View className="flex-1 bg-[#F8F7F2]">
         <ScrollView
           testID="admin-profile"
           className="flex-1 bg-[#F8F7F2]"
@@ -921,7 +919,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
             </View>
           ) : null}
         </ScrollView>
-      </SafeAreaView>
+      </View>
 
       <Modal
         visible={showDeactivationModal}
