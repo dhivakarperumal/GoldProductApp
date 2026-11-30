@@ -68,19 +68,35 @@ function resolvePreset(preset: string): DateRange {
 }
 
 export default function LoanDateRangeFilter({
+  dateRange,
+  appliedPreset,
+  onAppliedPresetChange,
   onApply,
 }: {
+  dateRange: DateRange;
+  appliedPreset: string;
+  onAppliedPresetChange: (preset: string) => void;
   onApply: (range: DateRange) => void;
 }) {
-  const [preset, setPreset] = useState('all');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [preset, setPreset] = useState(appliedPreset);
+  const [startDate, setStartDate] = useState(dateRange.startDate);
+  const [endDate, setEndDate] = useState(dateRange.endDate);
   const [error, setError] = useState('');
 
   const selectPreset = (value: string) => {
     setPreset(value);
     setError('');
-    if (value !== 'custom') onApply(resolvePreset(value));
+    if (value === 'custom') {
+      setStartDate(dateRange.startDate);
+      setEndDate(dateRange.endDate);
+      return;
+    }
+
+    const range = resolvePreset(value);
+    setStartDate(range.startDate);
+    setEndDate(range.endDate);
+    onAppliedPresetChange(value);
+    onApply(range);
   };
 
   const applyCustomRange = () => {
@@ -93,6 +109,7 @@ export default function LoanDateRangeFilter({
       return;
     }
     setError('');
+    onAppliedPresetChange('custom');
     onApply({ startDate, endDate });
   };
 
@@ -101,6 +118,7 @@ export default function LoanDateRangeFilter({
     setStartDate('');
     setEndDate('');
     setError('');
+    onAppliedPresetChange('all');
     onApply(resolvePreset('all'));
   };
 

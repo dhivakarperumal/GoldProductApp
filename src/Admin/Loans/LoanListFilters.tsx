@@ -37,11 +37,13 @@ export default function LoanListFilters({
 }: LoanListFiltersProps) {
   const [visible, setVisible] = useState(false);
   const [dateFilterResetKey, setDateFilterResetKey] = useState(0);
+  const [datePreset, setDatePreset] = useState('all');
   const activeFilterCount =
     Number(statusValue !== statusOptions[0]?.value) +
     Number(Boolean(dateRange.startDate || dateRange.endDate));
 
   const resetFilters = () => {
+    setDatePreset('all');
     setDateFilterResetKey(current => current + 1);
     onReset();
   };
@@ -65,6 +67,9 @@ export default function LoanListFilters({
         onApply={() => setVisible(false)}>
         <LoanDateRangeFilter
           key={dateFilterResetKey}
+          dateRange={dateRange}
+          appliedPreset={datePreset}
+          onAppliedPresetChange={setDatePreset}
           onApply={onDateRangeChange}
         />
         <FilterChipGroup
