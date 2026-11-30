@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Image,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,6 +18,7 @@ import {
   Package,
   Pencil,
   Search,
+  SlidersHorizontal,
   Trash2,
   X,
   XCircle,
@@ -24,7 +26,6 @@ import {
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
-import { CustomDropdown } from '../Loans/FormControls';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import {
   currency,
@@ -53,6 +54,73 @@ const STOCK_FILTERS = [
   { value: 'low-stock', label: 'Low Stock' },
   { value: 'out-of-stock', label: 'Out of Stock' },
 ];
+
+type ProductFilters = {
+  category: string;
+  purity: string;
+  stockStatus: string;
+  lastPriceUpdate: string;
+  sortBy: string;
+  sortOrder: string;
+};
+
+type FilterOption = { value: string; label: string };
+
+const DEFAULT_FILTERS: ProductFilters = {
+  category: 'all',
+  purity: 'all',
+  stockStatus: 'all',
+  lastPriceUpdate: 'all',
+  sortBy: 'created_at',
+  sortOrder: 'desc',
+};
+
+function FilterChipGroup({
+  label,
+  value,
+  options,
+  onSelect,
+}: {
+  label: string;
+  value: string;
+  options: FilterOption[];
+  onSelect: (value: string) => void;
+}) {
+  return (
+    <View className="mb-5">
+      <Text className="mb-2 text-xs font-extrabold uppercase tracking-wide text-[#52645F]">
+        {label}
+      </Text>
+      <View className="flex-row flex-wrap gap-2">
+        {options.map(option => {
+          const selected = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              testID={`product-filter-option-${label
+                .toLowerCase()
+                .replace(/\s+/g, '-')}-${option.value}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onSelect(option.value)}
+              className={`rounded-full border px-3 py-2 ${
+                selected
+                  ? 'border-[#07564B] bg-[#07564B]'
+                  : 'border-[#DDE6E0] bg-white'
+              }`}>
+              <Text
+                className={`text-xs font-bold ${
+                  selected ? 'text-white' : 'text-[#52645F]'
+                }`}>
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
 function firstImage(product: Product): string | undefined {
   const images = parseArray(product.images);
@@ -95,6 +163,9 @@ export default function AllProducts({ onNavigate }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [categoryError, setCategoryError] = useState('');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const [draftFilters, setDraftFilters] =
+    useState<ProductFilters>(DEFAULT_FILTERS);
 
   const loadProducts = useCallback(async () => {
     setError('');
@@ -195,6 +266,42 @@ export default function AllProducts({ onNavigate }: Props) {
     });
   };
 
+  const openFilterSheet = () => {
+    setDraftFilters({
+      category,
+      purity,
+      stockStatus,
+      lastPriceUpdate,
+      sortBy,
+      sortOrder,
+    });
+    setFilterSheetVisible(true);
+  };
+
+  const updateDraftFilter = (key: keyof ProductFilters, value: string) => {
+    setDraftFilters(current => ({ ...current, [key]: value }));
+  };
+
+  const applyFilters = () => {
+    setCategory(draftFilters.category);
+    setPurity(draftFilters.purity);
+    setStockStatus(draftFilters.stockStatus);
+    setLastPriceUpdate(draftFilters.lastPriceUpdate);
+    setSortBy(draftFilters.sortBy);
+    setSortOrder(draftFilters.sortOrder);
+    setPage(1);
+    setFilterSheetVisible(false);
+  };
+
+  const activeFilterCount = [
+    category !== 'all',
+    purity !== 'all',
+    stockStatus !== 'all',
+    lastPriceUpdate !== 'all',
+    sortBy !== DEFAULT_FILTERS.sortBy,
+    sortOrder !== DEFAULT_FILTERS.sortOrder,
+  ].filter(Boolean).length;
+
   if (loading && products.length === 0) {
     return (
       <View className="flex-1 p-4">
@@ -284,96 +391,25 @@ export default function AllProducts({ onNavigate }: Props) {
               <X size={18} color="#6B7E76" />
             </Pressable>
           ) : null}
-        </View>
-        <View className="mb-3 flex-row items-start gap-3">
-          <View className="min-w-0 flex-1">
-            <CustomDropdown
-              label="Category"
-              value={category}
-              options={categoryOptions}
-              onSelect={value => {
-                setCategory(value);
-                setPage(1);
-              }}
-              searchable
-            />
-          </View>
-          <View className="min-w-0 flex-1">
-            <CustomDropdown
-              label="Sort order"
-              value={sortOrder}
-              options={[
-                { value: 'desc', label: 'Newest / highest first' },
-                { value: 'asc', label: 'Oldest / lowest first' },
-              ]}
-              onSelect={value => {
-                setSortOrder(value);
-                setPage(1);
-              }}
-            />
-          </View>
-        </View>
-        <View className="flex-row gap-3">
-          <View className="flex-1">
-            <CustomDropdown
-              label="Purity"
-              value={purity}
-              options={[
-                { value: 'all', label: 'All purities' },
-                ...purities.map(value => ({ value, label: value })),
-              ]}
-              onSelect={value => {
-                setPurity(value);
-                setPage(1);
-              }}
-            />
-          </View>
-          <View className="flex-1">
-            <CustomDropdown
-              label="Stock"
-              value={stockStatus}
-              options={STOCK_FILTERS}
-              onSelect={value => {
-                setStockStatus(value);
-                setPage(1);
-              }}
-            />
-          </View>
-        </View>
-        <View className="flex-row gap-3">
-          <View className="flex-1">
-            <CustomDropdown
-              label="Price update"
-              value={lastPriceUpdate}
-              options={[
-                { value: 'all', label: 'All updates' },
-                { value: 'updated', label: 'Updated' },
-                { value: 'not-updated', label: 'Not updated' },
-              ]}
-              onSelect={value => {
-                setLastPriceUpdate(value);
-                setPage(1);
-              }}
-            />
-          </View>
-          <View className="flex-1">
-            <CustomDropdown
-              label="Sort by"
-              value={sortBy}
-              options={[
-                { value: 'created_at', label: 'Recently added' },
-                { value: 'name', label: 'Name' },
-                { value: 'product_code', label: 'Product code' },
-                { value: 'final_selling_price', label: 'Price' },
-                { value: 'total_stock', label: 'Stock' },
-                { value: 'updated_at', label: 'Recently updated' },
-              ]}
-              onSelect={value => {
-                setSortBy(value);
-                setPage(1);
-              }}
-            />
-          </View>
+          <Pressable
+            testID="products-filter-button"
+            accessibilityRole="button"
+            accessibilityLabel={
+              activeFilterCount > 0
+                ? `Open product filters, ${activeFilterCount} active`
+                : 'Open product filters'
+            }
+            onPress={openFilterSheet}
+            className="ml-1 h-10 w-10 items-center justify-center rounded-xl bg-[#EAF3EF]">
+            <SlidersHorizontal size={19} color="#07564B" />
+            {activeFilterCount > 0 ? (
+              <View className="absolute -right-1 -top-1 min-w-4 items-center rounded-full bg-[#B8860B] px-1">
+                <Text className="text-[9px] font-bold text-white">
+                  {activeFilterCount}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
         </View>
         {error || categoryError ? (
           <View className="mb-3 rounded-xl bg-[#FFF1F0] p-3">
@@ -480,7 +516,118 @@ export default function AllProducts({ onNavigate }: Props) {
           </View>
         </View>
       </ScrollView>
-
+      <Modal
+        visible={filterSheetVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFilterSheetVisible(false)}>
+        <View className="flex-1 justify-end bg-black/40">
+          <Pressable
+            accessibilityLabel="Close product filters"
+            onPress={() => setFilterSheetVisible(false)}
+            className="flex-1"
+          />
+          <View
+            testID="product-filters-sheet"
+            className="max-h-[85%] rounded-t-3xl bg-[#F8F7F2] px-4 pb-6 pt-3">
+            <View className="mb-3 h-1 w-10 self-center rounded-full bg-[#D5DDD8]" />
+            <View className="mb-2 flex-row items-center justify-between">
+              <View>
+                <Text className="text-lg font-extrabold text-[#173F35]">
+                  Product filters
+                </Text>
+                <Text className="mt-0.5 text-xs text-[#6B7E76]">
+                  Choose options, then apply to your products.
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close product filters"
+                onPress={() => setFilterSheetVisible(false)}
+                className="h-10 w-10 items-center justify-center rounded-full bg-white">
+                <X size={18} color="#52645F" />
+              </Pressable>
+            </View>
+            <ScrollView
+              className="shrink"
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled">
+              <FilterChipGroup
+                label="Category"
+                value={draftFilters.category}
+                options={categoryOptions}
+                onSelect={value => updateDraftFilter('category', value)}
+              />
+              <FilterChipGroup
+                label="Sort order"
+                value={draftFilters.sortOrder}
+                options={[
+                  { value: 'desc', label: 'Newest / highest first' },
+                  { value: 'asc', label: 'Oldest / lowest first' },
+                ]}
+                onSelect={value => updateDraftFilter('sortOrder', value)}
+              />
+              <FilterChipGroup
+                label="Purity"
+                value={draftFilters.purity}
+                options={[
+                  { value: 'all', label: 'All purities' },
+                  ...purities.map(value => ({ value, label: value })),
+                ]}
+                onSelect={value => updateDraftFilter('purity', value)}
+              />
+              <FilterChipGroup
+                label="Stock"
+                value={draftFilters.stockStatus}
+                options={STOCK_FILTERS}
+                onSelect={value => updateDraftFilter('stockStatus', value)}
+              />
+              <FilterChipGroup
+                label="Price update"
+                value={draftFilters.lastPriceUpdate}
+                options={[
+                  { value: 'all', label: 'All updates' },
+                  { value: 'updated', label: 'Updated' },
+                  { value: 'not-updated', label: 'Not updated' },
+                ]}
+                onSelect={value => updateDraftFilter('lastPriceUpdate', value)}
+              />
+              <FilterChipGroup
+                label="Sort by"
+                value={draftFilters.sortBy}
+                options={[
+                  { value: 'created_at', label: 'Recently added' },
+                  { value: 'name', label: 'Name' },
+                  { value: 'product_code', label: 'Product code' },
+                  { value: 'final_selling_price', label: 'Price' },
+                  { value: 'total_stock', label: 'Stock' },
+                  { value: 'updated_at', label: 'Recently updated' },
+                ]}
+                onSelect={value => updateDraftFilter('sortBy', value)}
+              />
+            </ScrollView>
+            <View className="mt-2 flex-row gap-3 border-t border-[#E6E9E3] pt-3">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDraftFilters(DEFAULT_FILTERS)}
+                className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#DDE6E0] bg-white">
+                <Text className="text-sm font-bold text-[#52645F]">
+                  Reset
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="products-apply-filters"
+                accessibilityRole="button"
+                onPress={applyFilters}
+                className="min-h-12 flex-[2] items-center justify-center rounded-xl bg-[#07564B]">
+                <Text className="text-sm font-extrabold text-white">
+                  Apply filters
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

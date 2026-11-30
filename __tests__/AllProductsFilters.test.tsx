@@ -1,0 +1,71 @@
+import React from 'react';
+import ReactTestRenderer, { act } from 'react-test-renderer';
+import AllProducts from '../src/Admin/Products/AllProducts';
+import { CustomAlertProvider } from '../src/Components/CustomAlert';
+
+const mockGet = jest.fn();
+
+jest.mock('../src/api', () => ({
+  __esModule: true,
+  default: {
+    get: (...args: unknown[]) => mockGet(...args),
+  },
+}));
+
+jest.mock('../src/Admin/Components/DashboardMetricGrid', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+test('opens product filters from search and applies selected filter chips', async () => {
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/categories/manage'
+        ? { data: [{ catId: 'rings', name: 'Rings' }] }
+        : {
+            data: {
+              products: [{ id: 1, name: 'Gold Ring', category: 'Rings' }],
+              pagination: { totalPages: 1, total: 1 },
+              stats: { total: 1 },
+              filters: { purities: ['22K'] },
+            },
+          },
+    ),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <AllProducts onNavigate={jest.fn()} />
+      </CustomAlertProvider>,
+    );
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setTimeout(resolve, 300));
+  });
+
+  mockGet.mockClear();
+  act(() => {
+    renderer.root
+      .findByProps({ testID: 'products-filter-button' })
+      .props.onPress();
+  });
+  expect(renderer.root.findByProps({ testID: 'product-filters-sheet' })).toBeDefined();
+
+  act(() => {
+    renderer.root
+      .findByProps({ testID: 'product-filter-option-stock-in-stock' })
+      .props.onPress();
+    renderer.root
+      .findByProps({ testID: 'products-apply-filters' })
+      .props.onPress();
+  });
+
+  await act(async () => {
+    await new Promise<void>(resolve => setTimeout(resolve, 300));
+  });
+  expect(mockGet).toHaveBeenLastCalledWith('/products/mine', {
+    params: expect.objectContaining({ stockStatus: 'in-stock' }),
+  });
+});
