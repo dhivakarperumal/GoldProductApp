@@ -277,11 +277,7 @@ export default function AdminTabBar({
             styles.centerPosition,
             { transform: [{ translateX: -28.5 }, { scale: centerScale }] },
           ]}
-          className={
-            isOrdersActive
-              ? 'absolute rounded-full p-[3.5px]'
-              : 'absolute rounded-full bg-[#F8F7F2] p-[3.5px]'
-          }
+          className="absolute rounded-full bg-[#F8F7F2] p-[3.5px]"
         >
           <Pressable
             accessibilityRole="button"

@@ -164,6 +164,11 @@ test('keeps the active Orders button yellow without a border', async () => {
     backgroundColor: 'transparent',
   });
   expect(ordersBackground.props.style.borderWidth).toBeUndefined();
+  expect(
+    renderer.root.findByProps({
+      className: 'absolute rounded-full bg-[#F8F7F2] p-[3.5px]',
+    }),
+  ).toBeDefined();
 
   const ordersButton = renderer.root.findByProps({
     accessibilityLabel: 'Orders',
