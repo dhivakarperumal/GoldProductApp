@@ -306,9 +306,12 @@ export default function AllProducts({ onNavigate }: Props) {
 
   if (loading && products.length === 0) {
     return (
-      <View className="flex-1 p-4">
-        <AdminLoadingSkeleton variant="grid" count={6} />
-      </View>
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="p-4 pb-28"
+        showsVerticalScrollIndicator={false}>
+        <AdminLoadingSkeleton variant="products" count={3} />
+      </ScrollView>
     );
   }
 
