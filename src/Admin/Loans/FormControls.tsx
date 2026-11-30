@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   Platform,
@@ -93,111 +94,120 @@ export function CustomDropdown({
         <ChevronDown size={18} color={isGlass ? '#F5C451' : '#6B7E76'} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View
-          style={isGlass ? glassStyles.modalBackdrop : undefined}
-          className={isGlass ? 'flex-1 justify-end' : 'flex-1 justify-end bg-black/40'}>
-          <Pressable accessibilityLabel="Close options" onPress={() => setOpen(false)} className="flex-1" />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          className="flex-1"
+        >
           <View
-            style={[
-              isGlass ? glassStyles.modalSheet : undefined,
-              { paddingBottom: Math.max(insets.bottom, 32) },
-            ]}
-            className={isGlass ? 'max-h-[70%]' : 'max-h-[70%] rounded-t-3xl bg-white'}>
-            {isGlass ? (
-              <>
-                <View pointerEvents="none" style={glassStyles.modalSheen} />
-                <View pointerEvents="none" style={glassStyles.modalGlowGold} />
-              </>
-            ) : null}
+            style={isGlass ? glassStyles.modalBackdrop : undefined}
+            className={isGlass ? 'flex-1 justify-end' : 'flex-1 justify-end bg-black/40'}>
+            <Pressable accessibilityLabel="Close options" onPress={() => setOpen(false)} className="flex-1" />
             <View
-              style={isGlass ? glassStyles.modalHeader : undefined}
-              className={
-                isGlass
-                  ? 'flex-row items-center justify-between px-5 py-4'
-                  : 'flex-row items-center justify-between rounded-t-3xl bg-[#173F35] px-5 py-4'
-              }>
-              <Text className="text-base font-extrabold text-white">Select {label}</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close dropdown"
-                onPress={() => setOpen(false)}
-                style={isGlass ? glassStyles.closeButton : undefined}
-                className={isGlass ? 'h-9 w-9 items-center justify-center rounded-full' : undefined}>
-                <X size={isGlass ? 18 : 20} color={isGlass ? '#F5C451' : '#EAD78A'} />
-              </Pressable>
-            </View>
-            {searchable ? (
-              <TextInput
-                accessibilityLabel={`Search ${label}`}
-                value={search}
-                onChangeText={setSearch}
-                placeholder={`Search ${label.toLowerCase()}`}
-                placeholderTextColor={isGlass ? 'rgba(220, 236, 228, 0.65)' : '#9AA6A1'}
-                selectionColor={isGlass ? '#F5C451' : undefined}
-                style={isGlass ? glassStyles.searchInput : undefined}
+              style={[
+                isGlass ? glassStyles.modalSheet : undefined,
+                { paddingBottom: Math.max(insets.bottom, 32) },
+              ]}
+              className={isGlass ? 'max-h-[70%]' : 'max-h-[70%] rounded-t-3xl bg-white'}>
+              {isGlass ? (
+                <>
+                  <View pointerEvents="none" style={glassStyles.modalSheen} />
+                  <View pointerEvents="none" style={glassStyles.modalGlowGold} />
+                </>
+              ) : null}
+              <View
+                style={isGlass ? glassStyles.modalHeader : undefined}
                 className={
                   isGlass
-                    ? 'mx-4 my-3 min-h-11 rounded-2xl px-4 text-sm font-medium'
-                    : 'mx-4 my-3 min-h-11 rounded-2xl border border-[#E8D596] bg-white px-4 text-sm text-[#173F35]'
-                }
-              />
-            ) : null}
-            <ScrollView keyboardShouldPersistTaps="handled">
-              {filteredOptions.map(option => {
-                const isSelected = option.value === value;
-                return (
-                  <Pressable
-                    key={option.value}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
-                    onPress={() => {
-                      onSelect(option.value);
-                      setOpen(false);
-                      setSearch('');
-                    }}
-                    style={
-                      isGlass
-                        ? isSelected
-                          ? glassStyles.optionSelected
-                          : glassStyles.optionIdle
-                        : undefined
-                    }
-                    className={
-                      isGlass
-                        ? 'flex-row items-center justify-between px-5 py-4'
-                        : `border-b border-[#F1E7C8] px-5 py-4 ${isSelected ? 'bg-[#FFF8E7]' : 'bg-white'}`
-                    }>
-                    <Text
+                    ? 'flex-row items-center justify-between px-5 py-4'
+                    : 'flex-row items-center justify-between rounded-t-3xl bg-[#173F35] px-5 py-4'
+                }>
+                <Text className="text-base font-extrabold text-white">Select {label}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close dropdown"
+                  onPress={() => setOpen(false)}
+                  style={isGlass ? glassStyles.closeButton : undefined}
+                  className={isGlass ? 'h-9 w-9 items-center justify-center rounded-full' : undefined}>
+                  <X size={isGlass ? 18 : 20} color={isGlass ? '#F5C451' : '#EAD78A'} />
+                </Pressable>
+              </View>
+              {searchable ? (
+                <TextInput
+                  accessibilityLabel={`Search ${label}`}
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder={`Search ${label.toLowerCase()}`}
+                  placeholderTextColor={isGlass ? 'rgba(220, 236, 228, 0.65)' : '#9AA6A1'}
+                  selectionColor={isGlass ? '#F5C451' : undefined}
+                  style={isGlass ? glassStyles.searchInput : undefined}
+                  className={
+                    isGlass
+                      ? 'mx-4 my-3 min-h-11 rounded-2xl px-4 text-sm font-medium'
+                      : 'mx-4 my-3 min-h-11 rounded-2xl border border-[#E8D596] bg-white px-4 text-sm text-[#173F35]'
+                  }
+                />
+              ) : null}
+              <ScrollView
+                className="shrink"
+                keyboardShouldPersistTaps="handled"
+                automaticallyAdjustKeyboardInsets
+              >
+                {filteredOptions.map(option => {
+                  const isSelected = option.value === value;
+                  return (
+                    <Pressable
+                      key={option.value}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => {
+                        onSelect(option.value);
+                        setOpen(false);
+                        setSearch('');
+                      }}
                       style={
                         isGlass
                           ? isSelected
-                            ? glassStyles.optionTextSelected
-                            : glassStyles.optionTextIdle
+                            ? glassStyles.optionSelected
+                            : glassStyles.optionIdle
                           : undefined
                       }
                       className={
                         isGlass
-                          ? isSelected
-                            ? 'text-sm font-bold'
-                            : 'text-sm font-medium'
-                          : `text-sm ${isSelected ? 'font-bold text-[#8A5A00]' : 'text-[#173F35]'}`
+                          ? 'flex-row items-center justify-between px-5 py-4'
+                          : `border-b border-[#F1E7C8] px-5 py-4 ${isSelected ? 'bg-[#FFF8E7]' : 'bg-white'}`
                       }>
-                      {option.label}
-                    </Text>
-                    {isGlass && isSelected ? <View style={glassStyles.selectedDot} /> : null}
-                  </Pressable>
-                );
-              })}
-              {filteredOptions.length === 0 ? (
-                <Text
-                  style={isGlass ? glassStyles.emptyText : undefined}
-                  className={isGlass ? 'px-5 py-4 text-sm' : 'px-5 py-4 text-sm text-[#6B7E76]'}>
-                  No matching options.
-                </Text>
-              ) : null}
-            </ScrollView>
+                      <Text
+                        style={
+                          isGlass
+                            ? isSelected
+                              ? glassStyles.optionTextSelected
+                              : glassStyles.optionTextIdle
+                            : undefined
+                        }
+                        className={
+                          isGlass
+                            ? isSelected
+                              ? 'text-sm font-bold'
+                              : 'text-sm font-medium'
+                            : `text-sm ${isSelected ? 'font-bold text-[#8A5A00]' : 'text-[#173F35]'}`
+                        }>
+                        {option.label}
+                      </Text>
+                      {isGlass && isSelected ? <View style={glassStyles.selectedDot} /> : null}
+                    </Pressable>
+                  );
+                })}
+                {filteredOptions.length === 0 ? (
+                  <Text
+                    style={isGlass ? glassStyles.emptyText : undefined}
+                    className={isGlass ? 'px-5 py-4 text-sm' : 'px-5 py-4 text-sm text-[#6B7E76]'}>
+                    No matching options.
+                  </Text>
+                ) : null}
+              </ScrollView>
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
