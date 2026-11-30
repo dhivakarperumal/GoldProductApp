@@ -318,3 +318,71 @@ test(
   },
   15000,
 );
+
+test(
+  'shows the green payment sheet header and safe-area-aware keyboard form',
+  async () => {
+    mockGet.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/billings'
+          ? {
+              data: [{
+                id: 8,
+                invoice_no: 'INV-008',
+                customers: [{ name: 'Customer', phone: '9876543210' }],
+                products: [],
+                exchanges: [],
+                payment_type: 'FULL_PAYMENT',
+                sub_total: 100,
+                discount_amount: 0,
+                gst_amount: 0,
+                gst_rate: 0,
+                tax_mode: 'Tax Exclusive',
+                total_amount: 100,
+                paid_amount: 40,
+                balance_due: 60,
+                payment_status: 'PARTIAL',
+                payment_count: 1,
+                created_at: '2026-11-30T10:00:00.000Z',
+              }],
+            }
+          : { data: [] },
+      ),
+    );
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CustomAlertProvider>
+          <OrdersManagement requestedSection="billing" />
+        </CustomAlertProvider>,
+      );
+      await new Promise<void>(resolve => setImmediate(resolve));
+    });
+
+    act(() => {
+      renderer.root.findByProps({ testID: 'collect-bill-8' }).props.onPress();
+    });
+    expect(
+      renderer.root.findByProps({ testID: 'bill-payment-modal-header' })
+        .props.className,
+    ).toContain('bg-[#07564B]');
+    expect(
+      renderer.root.findByProps({ testID: 'bill-payment-keyboard-avoiding-view' })
+        .props.behavior,
+    ).toBeDefined();
+    expect(
+      renderer.root.findByProps({ testID: 'bill-payment-form-scroll' }).props,
+    ).toEqual(
+      expect.objectContaining({
+        automaticallyAdjustKeyboardInsets: true,
+        keyboardShouldPersistTaps: 'handled',
+      }),
+    );
+    expect(
+      renderer.root.findByProps({ testID: 'bill-payment-modal-footer' }).props
+        .style,
+    ).toEqual({ paddingBottom: 24 });
+  },
+  15000,
+);

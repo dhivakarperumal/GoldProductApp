@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
   type TextInputProps,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -523,6 +524,7 @@ function InputField({
   labelClassName = 'text-[#52645F]',
   value,
   onChangeText,
+  onFocusInput,
   placeholder,
   keyboardType = 'default',
   multiline = false,
@@ -532,20 +534,27 @@ function InputField({
   labelClassName?: string;
   value: string;
   onChangeText: (value: string) => void;
+  onFocusInput?: (input: TextInputInstance) => void;
   placeholder?: string;
   keyboardType?: TextInputProps['keyboardType'];
   multiline?: boolean;
   editable?: boolean;
 }) {
+  const inputRef = useRef<TextInputInstance>(null);
+
   return (
     <View className="mb-3">
       <Text className={`mb-1.5 text-xs font-bold uppercase tracking-wide ${labelClassName}`}>
         {label}
       </Text>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
+        onFocus={() => {
+          if (inputRef.current) onFocusInput?.(inputRef.current);
+        }}
         placeholder={placeholder}
         placeholderTextColor="#9AA6A1"
         keyboardType={keyboardType}
@@ -597,7 +606,12 @@ export default function OrdersManagement({
 }: OrdersManagementProps) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
-  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
+  const {
+    scrollViewRef,
+    onInputFocus,
+    onScroll,
+    isKeyboardVisible,
+  } = useKeyboardScroll();
   const [section, setSection] = useState<Section>(requestedSection ?? 'billing');
   const [ordersPage, setOrdersPage] = useState<'list' | 'create'>('list');
   const [orderFormStep, setOrderFormStep] = useState<'products' | 'details'>('products');
@@ -1686,13 +1700,23 @@ export default function OrdersManagement({
                 </Text>
               </Pressable>
               {Number(bill.balance_due) > 0 ? (
-                <Pressable accessibilityRole="button" onPress={() => startBillPayment(bill)} className="min-h-10 flex-row items-center rounded-lg bg-emerald-700 px-3">
+                <Pressable
+                  testID={`collect-bill-${String(bill.id)}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Collect payment for ${bill.invoice_no}`}
+                  onPress={() => startBillPayment(bill)}
+                  className="min-h-10 flex-row items-center rounded-lg bg-emerald-700 px-3">
                   <CreditCard size={14} color="white" />
                   <Text className="ml-1.5 text-xs font-bold text-white">Collect</Text>
                 </Pressable>
               ) : null}
               {Number(bill.paid_amount) > 0 ? (
-                <Pressable accessibilityRole="button" onPress={() => startBillPayment(bill, 'REFUND')} className="min-h-10 flex-row items-center rounded-lg bg-rose-50 px-3">
+                <Pressable
+                  testID={`refund-bill-${String(bill.id)}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Refund payment for ${bill.invoice_no}`}
+                  onPress={() => startBillPayment(bill, 'REFUND')}
+                  className="min-h-10 flex-row items-center rounded-lg bg-rose-50 px-3">
                   <RefreshCw size={14} color="#B42332" />
                   <Text className="ml-1.5 text-xs font-bold text-rose-700">Refund</Text>
                 </Pressable>
@@ -3174,39 +3198,99 @@ export default function OrdersManagement({
         <View className="flex-1 justify-end bg-black/40">
           <Pressable accessibilityLabel="Close payment form" onPress={() => setPaymentDraft(null)} className="flex-1" />
           {paymentDraft ? (
-            <ScrollView keyboardShouldPersistTaps="handled" className="max-h-[85%] rounded-t-3xl bg-[#F8F7F2] p-4">
-              <View className="mb-3 flex-row items-center justify-between">
-                <View>
-                  <Text className={`text-[10px] font-extrabold uppercase tracking-wider ${paymentDraft.paymentKind === 'PAYMENT' ? 'text-emerald-700' : 'text-rose-700'}`}>
-                    {paymentDraft.paymentKind === 'PAYMENT' ? 'Billing collection' : 'Bill refund'}
-                  </Text>
-                  <Text className="mt-1 text-lg font-black text-[#173F35]">{paymentDraft.bill.invoice_no}</Text>
+            <KeyboardAvoidingView
+              testID="bill-payment-keyboard-avoiding-view"
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+              className="max-h-[88%] shrink rounded-t-3xl bg-[#F8F7F2]">
+              <View
+                testID="bill-payment-modal-header"
+                className="rounded-t-3xl bg-[#07564B] px-5 pb-4 pt-3">
+                <View className="mb-3 h-1 w-10 self-center rounded-full bg-white/40" />
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1 pr-3">
+                    <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#D7EAE1]">
+                      {paymentDraft.paymentKind === 'PAYMENT' ? 'Billing collection' : 'Bill refund'}
+                    </Text>
+                    <Text className="mt-1 text-lg font-black text-white">
+                      {paymentDraft.paymentKind === 'PAYMENT' ? 'Collect payment' : 'Refund payment'}
+                    </Text>
+                    <Text className="mt-0.5 text-xs font-semibold text-white/80">
+                      {paymentDraft.bill.invoice_no}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close payment form"
+                    onPress={() => setPaymentDraft(null)}
+                    className="h-10 w-10 items-center justify-center rounded-full bg-white">
+                    <X size={19} color="#07564B" />
+                  </Pressable>
                 </View>
-                <Pressable accessibilityRole="button" onPress={() => setPaymentDraft(null)} className="h-10 w-10 items-center justify-center rounded-xl bg-white">
-                  <X size={19} color="#52645F" />
+              </View>
+              <ScrollView
+                ref={scrollViewRef}
+                testID="bill-payment-form-scroll"
+                className="shrink"
+                contentContainerClassName="px-4 pb-4 pt-3"
+                contentContainerStyle={
+                  isKeyboardVisible
+                    ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                    : undefined
+                }
+                keyboardShouldPersistTaps="handled"
+                automaticallyAdjustKeyboardInsets
+                onScroll={onScroll}
+                scrollEventThrottle={16}>
+                <View className="mb-3 rounded-2xl bg-white p-4">
+                  <Text className="mb-3 text-xs text-[#6B7E76]">
+                    Paid {currency(paymentDraft.bill.paid_amount)} · Due {currency(paymentDraft.bill.balance_due)}
+                  </Text>
+                  <InputField
+                    label="Amount (₹) *"
+                    value={paymentDraft.amount}
+                    onChangeText={value => setPaymentDraft(current => current ? { ...current, amount: value } : current)}
+                    onFocusInput={onInputFocus}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                  <CustomDropdown
+                    label="Payment method"
+                    value={paymentDraft.paymentMethod}
+                    options={PAYMENT_METHODS.map(method => ({ value: method, label: method }))}
+                    onSelect={value => setPaymentDraft(current => current ? { ...current, paymentMethod: value as PaymentMethod } : current)}
+                  />
+                  <InputField
+                    label="Date and time *"
+                    value={paymentDraft.paymentDate}
+                    onChangeText={value => setPaymentDraft(current => current ? { ...current, paymentDate: value } : current)}
+                    onFocusInput={onInputFocus}
+                    placeholder="YYYY-MM-DDTHH:mm"
+                  />
+                  <InputField
+                    label="Reference number / transaction ID"
+                    value={paymentDraft.referenceNumber}
+                    onChangeText={value => setPaymentDraft(current => current ? { ...current, referenceNumber: value } : current)}
+                    onFocusInput={onInputFocus}
+                    placeholder="Optional"
+                  />
+              </View>
+            </ScrollView>
+              <View
+                testID="bill-payment-modal-footer"
+                style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+                className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={billSaving}
+                  onPress={() => void saveBillPayment()}
+                  className={`min-h-12 flex-row items-center justify-center rounded-xl ${paymentDraft.paymentKind === 'PAYMENT' ? 'bg-emerald-700' : 'bg-rose-700'}`}>
+                  {billSaving ? <ActivityIndicator color="white" /> : <Check size={18} color="white" />}
+                  <Text className="ml-2 text-sm font-extrabold text-white">
+                    {billSaving ? 'Saving…' : paymentDraft.paymentKind === 'PAYMENT' ? 'Confirm collection' : 'Confirm refund'}
+                  </Text>
                 </Pressable>
               </View>
-              <View className="mb-3 rounded-2xl bg-white p-4">
-                <Text className="mb-3 text-xs text-[#6B7E76]">
-                  Paid {currency(paymentDraft.bill.paid_amount)} · Due {currency(paymentDraft.bill.balance_due)}
-                </Text>
-                <InputField label="Amount (₹) *" value={paymentDraft.amount} onChangeText={value => setPaymentDraft(current => current ? { ...current, amount: value } : current)} keyboardType="decimal-pad" placeholder="0.00" />
-                <CustomDropdown
-                  label="Payment method"
-                  value={paymentDraft.paymentMethod}
-                  options={PAYMENT_METHODS.map(method => ({ value: method, label: method }))}
-                  onSelect={value => setPaymentDraft(current => current ? { ...current, paymentMethod: value as PaymentMethod } : current)}
-                />
-                <InputField label="Date and time *" value={paymentDraft.paymentDate} onChangeText={value => setPaymentDraft(current => current ? { ...current, paymentDate: value } : current)} placeholder="YYYY-MM-DDTHH:mm" />
-                <InputField label="Reference number / transaction ID" value={paymentDraft.referenceNumber} onChangeText={value => setPaymentDraft(current => current ? { ...current, referenceNumber: value } : current)} placeholder="Optional" />
-              </View>
-              <Pressable disabled={billSaving} onPress={() => void saveBillPayment()} className={`mb-4 min-h-12 flex-row items-center justify-center rounded-xl ${paymentDraft.paymentKind === 'PAYMENT' ? 'bg-emerald-700' : 'bg-rose-700'}`}>
-                {billSaving ? <ActivityIndicator color="white" /> : <Check size={18} color="white" />}
-                <Text className="ml-2 text-sm font-extrabold text-white">
-                  {billSaving ? 'Saving…' : paymentDraft.paymentKind === 'PAYMENT' ? 'Confirm collection' : 'Confirm refund'}
-                </Text>
-              </Pressable>
-            </ScrollView>
+            </KeyboardAvoidingView>
           ) : null}
         </View>
       </Modal>
