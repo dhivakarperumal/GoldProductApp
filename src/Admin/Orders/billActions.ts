@@ -131,6 +131,13 @@ function date(value?: string): string {
       });
 }
 
+function receiptLogoUrl(value: string): string | undefined {
+      if (!value) return undefined;
+      return value.startsWith('data:') || /^https?:\/\//i.test(value)
+        ? value
+        : mediaUrl(value);
+}
+
 function readReceiptSettings(value: unknown): ReceiptSettings {
   if (
     !isRecord(value) ||
@@ -144,7 +151,7 @@ function readReceiptSettings(value: unknown): ReceiptSettings {
 
 function receiptHtml(bill: BillReceipt, settings: ReceiptSettings): string {
   const customer = bill.customers[0];
-  const logo = settings.logoUrl ? mediaUrl(settings.logoUrl) : undefined;
+  const logo = receiptLogoUrl(settings.logoUrl);
   const productRows = bill.products.map(item => {
     const total = Number(item.total_price) || Number(item.price) * item.quantity;
     return `
@@ -255,7 +262,7 @@ function receiptHtml(bill: BillReceipt, settings: ReceiptSettings): string {
 }
 
 function takeOrderHtml(order: TakeOrderReceipt, settings: ReceiptSettings): string {
-  const logo = settings.logoUrl ? mediaUrl(settings.logoUrl) : undefined;
+  const logo = receiptLogoUrl(settings.logoUrl);
   const customerAddress = [
     order.customer.address,
     order.customer.city,

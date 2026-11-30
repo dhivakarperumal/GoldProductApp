@@ -131,6 +131,11 @@ test('creates a receipt PDF with invoice, exchange, totals, and shop settings', 
   };
   expect(generated.fileName).toBe('bill-INV-008');
   expect(generated.html).toContain('Sri Golds');
+  expect(generated.html).toContain('src="https://images.example.test/logo.png"');
+  expect(generated.html).toContain('Tirupattur');
+  expect(generated.html).toContain('GSTIN: GST-123');
+  expect(generated.html).toContain('04179-12345 · shop@example.test');
+  expect(generated.html).toContain('Thank you for shopping with us.');
   expect(generated.html).toContain('A &amp; B Jewellers');
   expect(generated.html).toContain('Gold Jewellery · Gold · 916');
   expect(generated.html).toContain('−₹40,500.00');
@@ -150,6 +155,25 @@ test('reports when the generated receipt PDF is missing', async () => {
   expect(mockPrint).not.toHaveBeenCalled();
 });
 
+test('uses an uploaded data URI logo from receipt settings', async () => {
+  mockGet.mockResolvedValueOnce({
+    data: {
+      shopName: 'Sri Golds',
+      logoUrl: 'data:image/png;base64,c2FtcGxl',
+      address: 'Tirupattur',
+      gstNumber: 'GST-123',
+      phone: '04179-12345',
+      email: 'shop@example.test',
+      footerMessage: 'Thank you for shopping with us.',
+    },
+  });
+
+  await printBillReceipt(bill);
+
+  const generated = mockGeneratePDF.mock.calls[0][0] as { html: string };
+  expect(generated.html).toContain('src="data:image/png;base64,c2FtcGxl"');
+});
+
 test('creates a take-order PDF with customer, items, status, and payment details', async () => {
   mockGeneratePDF.mockResolvedValueOnce({
     filePath: '/documents/take-order-TO-009.pdf',
@@ -164,6 +188,10 @@ test('creates a take-order PDF with customer, items, status, and payment details
   };
   expect(generated.fileName).toBe('take-order-TO-009');
   expect(generated.html).toContain('Take Order');
+  expect(generated.html).toContain('Sri Golds');
+  expect(generated.html).toContain('GSTIN: GST-123');
+  expect(generated.html).toContain('04179-12345 · shop@example.test');
+  expect(generated.html).toContain('Thank you for shopping with us.');
   expect(generated.html).toContain('A &amp; B Jewellers');
   expect(generated.html).toContain('Yellow · M · 20 g');
   expect(generated.html).toContain('Status: Ready');
