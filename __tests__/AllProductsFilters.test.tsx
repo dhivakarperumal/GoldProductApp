@@ -47,7 +47,6 @@ test(
       await new Promise<void>(resolve => setTimeout(resolve, 300));
     });
 
-    mockGet.mockClear();
     act(() => {
       renderer.root
         .findByProps({ testID: 'products-filter-button' })
@@ -61,11 +60,17 @@ test(
       renderer.root
         .findByProps({ testID: 'product-filter-option-stock-in-stock' })
         .props.onPress();
+    });
+    act(() => {
       renderer.root
         .findByProps({ testID: 'products-apply-filters' })
         .props.onPress();
     });
-
+    expect(
+      renderer.root.findByProps({
+        testID: 'products-filter-button',
+      }).props.accessibilityLabel,
+    ).toBe('Open product filters, 1 active');
     await act(async () => {
       await new Promise<void>(resolve => setTimeout(resolve, 300));
     });
