@@ -2497,30 +2497,36 @@ export default function OrdersManagement({
                   </Text>
                 </View>
               </View>
-              <Pressable
-                testID={`print-take-order-${String(order.id)}`}
-                accessibilityRole="button"
-                accessibilityLabel={`Print take order ${order.order_no}`}
-                disabled={printingOrderId !== null}
-                onPress={() => void printTakeOrder(order)}
-                className="min-h-11 flex-row items-center justify-center rounded-xl border border-[#B8D7C8] bg-[#EAF3EF] disabled:opacity-50">
-                {printingOrderId === String(order.id) ? (
-                  <ActivityIndicator size="small" color="#07564B" />
-                ) : (
-                  <Printer size={16} color="#07564B" />
-                )}
-                <Text className="ml-2 text-sm font-extrabold text-[#07564B]">
-                  {printingOrderId === String(order.id) ? 'Preparing…' : 'Print order'}
-                </Text>
-              </Pressable>
-              {status !== 'Completed' ? (
-                <CustomDropdown
-                  label="Update order status"
-                  value={ORDER_STATUS_OPTIONS.some(option => option.value === status) ? status : 'Order Placed'}
-                  options={ORDER_STATUS_OPTIONS}
-                  onSelect={value => void updateTackOrderStatus(order, value)}
-                />
-              ) : null}
+              <View
+                testID={`take-order-print-status-row-${String(order.id)}`}
+                className={`mt-2 flex-row items-center ${status === 'Completed' ? '' : 'gap-2'}`}>
+                <Pressable
+                  testID={`print-take-order-${String(order.id)}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Print take order ${order.order_no}`}
+                  disabled={printingOrderId !== null}
+                  onPress={() => void printTakeOrder(order)}
+                  className={`min-h-11 ${status === 'Completed' ? 'w-full' : 'flex-1'} flex-row items-center justify-center rounded-xl border border-[#B8D7C8] bg-[#EAF3EF] disabled:opacity-50`}>
+                  {printingOrderId === String(order.id) ? (
+                    <ActivityIndicator size="small" color="#07564B" />
+                  ) : (
+                    <Printer size={16} color="#07564B" />
+                  )}
+                  <Text className="ml-2 text-sm font-extrabold text-[#07564B]">
+                    {printingOrderId === String(order.id) ? 'Preparing…' : 'Print order'}
+                  </Text>
+                </Pressable>
+                {status !== 'Completed' ? (
+                  <View className="flex-1">
+                    <CustomDropdown
+                      label="Update order status"
+                      value={ORDER_STATUS_OPTIONS.some(option => option.value === status) ? status : 'Order Placed'}
+                      options={ORDER_STATUS_OPTIONS}
+                      onSelect={value => void updateTackOrderStatus(order, value)}
+                    />
+                  </View>
+                ) : null}
+              </View>
               {status === 'Ready' ? (
                 <Pressable
                   accessibilityRole="button"

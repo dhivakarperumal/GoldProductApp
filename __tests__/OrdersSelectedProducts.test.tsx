@@ -350,6 +350,13 @@ test(
       renderer.root.findByProps({ testID: 'print-take-order-21' }).props
         .accessibilityLabel,
     ).toBe('Print take order TO-021');
+    const printStatusRow = renderer.root.findByProps({
+      testID: 'take-order-print-status-row-21',
+    });
+    expect(printStatusRow.props.className).toContain('flex-row');
+    expect(
+      printStatusRow.findByProps({ accessibilityLabel: 'Update order status' }),
+    ).toBeDefined();
   },
   15000,
 );
