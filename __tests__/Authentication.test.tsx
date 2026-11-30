@@ -333,7 +333,7 @@ test('adds scrollable space below the login form while the keyboard is open', as
     );
     expect(scrollContentStyle).toMatchObject({
       justifyContent: 'flex-start',
-      paddingBottom: 192,
+      paddingBottom: 320,
     });
   } finally {
     if (renderer) {

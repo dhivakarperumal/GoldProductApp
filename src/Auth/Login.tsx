@@ -287,7 +287,7 @@ export default function Login({
               isKeyboardVisible ? styles.scrollContentKeyboard : undefined,
               {
                 paddingBottom: isKeyboardVisible
-                  ? Math.max(insets.bottom + 176, 192)
+                ? Math.max(insets.bottom + 280, 320)
                   : Math.max(insets.bottom + 24, 32),
               },
             ]}
