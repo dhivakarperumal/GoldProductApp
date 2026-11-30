@@ -34,6 +34,12 @@ const OPTIONS: Array<{
   icon: typeof CircleDollarSign;
 }> = [
   {
+    screen: 'profile',
+    title: 'Admin Profile',
+    description: 'View your account details.',
+    icon: UserRound,
+  },
+  {
     screen: 'funds',
     title: 'Fund Management',
     description: 'View balances, ledger entries, and record a fund transaction.',
@@ -86,12 +92,6 @@ const OPTIONS: Array<{
     title: 'Reports',
     description: 'Review sales trends, customers, inventory, and loan activity.',
     icon: ChartNoAxesColumnIncreasing,
-  },
-  {
-    screen: 'profile',
-    title: 'Admin Profile',
-    description: 'View your account details.',
-    icon: UserRound,
   },
 ];
 
