@@ -166,6 +166,17 @@ test('opens a new bill from the Orders Billing shortcut and keeps Next Details',
   expect(
     renderer.root.findByProps({ testID: 'billing-next-button' }).props.disabled,
   ).toBe(false);
+  const billingProductActions = renderer.root.findByProps({
+    testID: 'billing-product-actions',
+  });
+  expect(billingProductActions.props.className).toContain('flex-row');
+  for (const testID of [
+    'billing-view-selected-products',
+    'billing-view-cards',
+    'billing-next-button',
+  ]) {
+    expect(billingProductActions.findByProps({ testID })).toBeDefined();
+  }
   await act(async () => {
     renderer.root.findByProps({ testID: 'billing-next-button' }).props.onPress();
   });
