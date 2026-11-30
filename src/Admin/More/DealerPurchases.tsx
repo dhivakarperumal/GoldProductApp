@@ -31,6 +31,7 @@ import { CustomDropdown, DatePicker, Field } from '../Loans/FormControls';
 import { currency, inventoryError } from '../Products/inventory';
 import { shareCsvFile } from '../../utils/shareCsv';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 
 type Props = { onBack: () => void };
 type Dealer = {
@@ -177,6 +178,7 @@ function displayDate(value?: string | null) {
 export default function DealerPurchases({ onBack }: Props) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [dealers, setDealers] = useState<Dealer[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
@@ -963,7 +965,7 @@ export default function DealerPurchases({ onBack }: Props) {
       >
         <KeyboardAvoidingView
           className="flex-1 bg-[#F8F7F2]"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <View
             style={{ paddingTop: insets.top + 10 }}
@@ -988,10 +990,18 @@ export default function DealerPurchases({ onBack }: Props) {
             </Pressable>
           </View>
           <ScrollView
+            ref={scrollViewRef}
             className="flex-1"
             contentContainerClassName="p-4 pb-4"
+            contentContainerStyle={
+              isKeyboardVisible
+                ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                : undefined
+            }
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
+            onScroll={onScroll}
+            scrollEventThrottle={16}
           >
             {formMode === 'purchase' ? (
               <>

@@ -43,6 +43,7 @@ import {
   SubmitButton,
 } from '../Loans/FormControls';
 import { inventoryError } from '../Products/inventory';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 
 type Props = { onBack: () => void };
 const styles = StyleSheet.create({
@@ -274,6 +275,7 @@ export function TimePickerField({
 export default function FundManagement({ onBack }: Props) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [summary, setSummary] = useState<FundSummary | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [total, setTotal] = useState(0);
@@ -861,7 +863,7 @@ export default function FundManagement({ onBack }: Props) {
       >
         <KeyboardAvoidingView
           className="flex-1 bg-[#F8F7F2]"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <View className="flex-row items-center justify-between bg-[#173F35] px-5 pb-4 pt-12">
             <View>
@@ -882,10 +884,18 @@ export default function FundManagement({ onBack }: Props) {
             </Pressable>
           </View>
           <ScrollView
+            ref={scrollViewRef}
             className="flex-1"
             contentContainerClassName="p-4 pb-4"
+            contentContainerStyle={
+              isKeyboardVisible
+                ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                : undefined
+            }
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
+            onScroll={onScroll}
+            scrollEventThrottle={16}
           >
             <View className="rounded-2xl bg-white p-4">
               <Text className="mb-4 text-sm text-[#6B7E76]">
