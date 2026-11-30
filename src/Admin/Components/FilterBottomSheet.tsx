@@ -144,12 +144,14 @@ export default function FilterBottomSheet({
           testID="filter-bottom-sheet"
           className="max-h-[85%] rounded-t-3xl bg-[#F8F7F2] px-4 pt-3">
           <View className="mb-3 h-1 w-10 self-center rounded-full bg-[#D5DDD8]" />
-          <View className="mb-2 flex-row items-center justify-between">
+          <View
+            testID="filter-sheet-header"
+            className="-mx-4 mb-3 flex-row items-center justify-between bg-[#07564B] px-4 py-4">
             <View className="flex-1 pr-3">
-              <Text className="text-lg font-extrabold text-[#173F35]">
+              <Text className="text-lg font-extrabold text-white">
                 {title}
               </Text>
-              <Text className="mt-0.5 text-xs text-[#6B7E76]">
+              <Text className="mt-0.5 text-xs text-[#D7EAE1]">
                 {description}
               </Text>
             </View>
@@ -158,7 +160,7 @@ export default function FilterBottomSheet({
               accessibilityLabel="Close filters"
               onPress={onClose}
               className="h-10 w-10 items-center justify-center rounded-full bg-white">
-              <X size={18} color="#52645F" />
+              <X size={18} color="#07564B" />
             </Pressable>
           </View>
           <ScrollView
@@ -170,19 +172,19 @@ export default function FilterBottomSheet({
           <View
             testID="filter-sheet-actions"
             style={{ paddingBottom: Math.max(insets.bottom, 12) }}
-            className="-mx-4 mt-2 flex-row gap-3 border-t border-[#176B5F] bg-[#07564B] px-4 pb-3 pt-3">
+            className="-mx-4 mt-2 flex-row gap-3 border-t border-[#E5E1D6] bg-[#F8F7F2] px-4 pb-3 pt-3">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Reset filters"
               onPress={onReset}
-              className="min-h-12 flex-1 items-center justify-center rounded-xl border border-white/40 bg-white/10">
-              <Text className="text-sm font-bold text-white">Reset</Text>
+              className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white">
+              <Text className="text-sm font-bold text-[#07564B]">Reset</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Apply filters"
               onPress={onApply}
-              className="min-h-12 flex-[2] items-center justify-center rounded-xl bg-white">
+              className="min-h-12 flex-[2] items-center justify-center rounded-xl border border-[#DDE6E0] bg-white">
               <Text className="text-sm font-extrabold text-[#07564B]">
                 Apply filters
               </Text>

@@ -64,6 +64,13 @@ test('opens the filter sheet with safe-area-aware reset and apply actions', () =
 
   expect(renderer.root.findByProps({ testID: 'filter-bottom-sheet' })).toBeDefined();
   expect(
+    renderer.root.findByProps({ testID: 'filter-sheet-header' }).props.className,
+  ).toContain('bg-[#07564B]');
+  expect(
+    renderer.root.findByProps({ testID: 'filter-sheet-actions' }).props.className,
+  )
+    .toContain('bg-[#F8F7F2]');
+  expect(
     renderer.root.findByProps({ testID: 'filter-sheet-actions' }).props.style,
   ).toEqual({ paddingBottom: 24 });
 
