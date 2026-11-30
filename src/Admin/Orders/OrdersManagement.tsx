@@ -1578,6 +1578,9 @@ export default function OrdersManagement({
 
   const renderBillList = () => (
     <>
+    <View testID="billing-page-heading" className="px-4 pb-2 pt-3">
+      <Text className="text-xl font-black text-[#173F35]">Billing</Text>
+    </View>
     <ScrollView
         className="flex-1"
         keyboardShouldPersistTaps="handled"
@@ -2333,6 +2336,9 @@ export default function OrdersManagement({
 
   const renderOrderList = () => (
     <>
+    <View testID="take-orders-page-heading" className="px-4 pb-2 pt-3">
+      <Text className="text-xl font-black text-[#173F35]">Take Orders</Text>
+    </View>
     <ScrollView
         className="flex-1"
         keyboardShouldPersistTaps="handled"

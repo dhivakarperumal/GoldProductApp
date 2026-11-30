@@ -230,6 +230,9 @@ test(
       );
       await new Promise<void>(resolve => setImmediate(resolve));
     });
+    expect(
+      renderer.root.findByProps({ testID: 'billing-page-heading' }),
+    ).toBeDefined();
     act(() => {
       renderer.root
         .findByProps({ testID: 'billing-filter-button' })
@@ -251,6 +254,9 @@ test(
       );
       await new Promise<void>(resolve => setImmediate(resolve));
     });
+    expect(
+      renderer.root.findByProps({ testID: 'take-orders-page-heading' }),
+    ).toBeDefined();
     act(() => {
       renderer.root
         .findByProps({ testID: 'take-orders-filter-button' })
