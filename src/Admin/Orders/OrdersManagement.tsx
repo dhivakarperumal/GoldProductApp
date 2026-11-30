@@ -1725,7 +1725,11 @@ export default function OrdersManagement({
                   <Text className="ml-1.5 text-xs font-bold text-rose-700">Refund</Text>
                 </Pressable>
               ) : null}
-              <Pressable accessibilityRole="button" onPress={() => setViewingBill(bill)} className="min-h-10 flex-row items-center rounded-lg bg-[#EAF3EF] px-3">
+              <Pressable
+                testID={`view-bill-${String(bill.id)}`}
+                accessibilityRole="button"
+                onPress={() => setViewingBill(bill)}
+                className="min-h-10 flex-row items-center rounded-lg bg-[#EAF3EF] px-3">
                 <FileText size={14} color="#07564B" />
                 <Text className="ml-1.5 text-xs font-bold text-[#07564B]">View</Text>
               </Pressable>
@@ -3011,17 +3015,23 @@ export default function OrdersManagement({
         <View className="flex-1 justify-end bg-black/40">
           <Pressable accessibilityLabel="Close bill details" onPress={() => setViewingBill(null)} className="flex-1" />
           {viewingBill ? (
-            <View className="max-h-[80%] rounded-t-3xl bg-[#F8F7F2] p-4">
-              <View className="mb-3 flex-row items-center justify-between">
+            <View
+              testID="bill-details-sheet"
+              className="max-h-[85%] overflow-hidden rounded-t-3xl bg-[#F8F7F2]">
+              <View
+                testID="bill-details-header"
+                className="flex-row items-center justify-between rounded-t-3xl bg-[#07564B] px-4 pb-4 pt-3">
                 <View>
-                  <Text className="text-[10px] font-bold uppercase tracking-wider text-[#6B7E76]">Bill details</Text>
-                  <Text className="mt-1 text-lg font-black text-[#173F35]">{viewingBill.invoice_no}</Text>
+                  <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#D7EAE1]">Bill details</Text>
+                  <Text className="mt-1 text-lg font-black text-white">{viewingBill.invoice_no}</Text>
                 </View>
-                <Pressable accessibilityRole="button" onPress={() => setViewingBill(null)} className="h-10 w-10 items-center justify-center rounded-xl bg-white">
-                  <X size={19} color="#52645F" />
+                <Pressable accessibilityRole="button" accessibilityLabel="Close bill details" onPress={() => setViewingBill(null)} className="h-10 w-10 items-center justify-center rounded-full bg-white">
+                  <X size={19} color="#07564B" />
                 </Pressable>
               </View>
-              <ScrollView>
+              <ScrollView
+                className="shrink"
+                contentContainerClassName="px-4 pt-4 pb-3">
                 <View className="mb-3 rounded-2xl bg-white p-4">
                   <Text className="text-xs font-extrabold text-[#173F35]">Customer</Text>
                   {viewingBill.customers.map((customer, index) => (
@@ -3047,19 +3057,22 @@ export default function OrdersManagement({
                   <View className="flex-row justify-between border-t border-[#E6E9E3] pt-2"><Text className="text-sm font-extrabold">Total</Text><Text className="text-sm font-black">{currency(viewingBill.total_amount)}</Text></View>
                   <View className="mt-2 flex-row justify-between"><Text className="text-xs font-bold text-emerald-700">Paid {currency(viewingBill.paid_amount)}</Text><Text className="text-xs font-bold text-rose-700">Due {currency(viewingBill.balance_due)}</Text></View>
                 </View>
-                <View className="mb-3 flex-row gap-2">
-                  {Number(viewingBill.balance_due) > 0 ? (
-                    <Pressable onPress={() => startBillPayment(viewingBill)} className="min-h-11 flex-1 items-center justify-center rounded-xl bg-emerald-700">
-                      <Text className="text-xs font-extrabold text-white">Collect payment</Text>
-                    </Pressable>
-                  ) : null}
-                  {Number(viewingBill.paid_amount) > 0 ? (
-                    <Pressable onPress={() => startBillPayment(viewingBill, 'REFUND')} className="min-h-11 flex-1 items-center justify-center rounded-xl bg-rose-700">
-                      <Text className="text-xs font-extrabold text-white">Refund</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
               </ScrollView>
+              <View
+                testID="bill-details-action-footer"
+                style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+                className="flex-row gap-2 border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
+                {Number(viewingBill.balance_due) > 0 ? (
+                  <Pressable onPress={() => startBillPayment(viewingBill)} className="min-h-11 flex-1 items-center justify-center rounded-xl bg-emerald-700">
+                    <Text className="text-xs font-extrabold text-white">Collect payment</Text>
+                  </Pressable>
+                ) : null}
+                {Number(viewingBill.paid_amount) > 0 ? (
+                  <Pressable onPress={() => startBillPayment(viewingBill, 'REFUND')} className="min-h-11 flex-1 items-center justify-center rounded-xl bg-rose-700">
+                    <Text className="text-xs font-extrabold text-white">Refund</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
           ) : null}
         </View>

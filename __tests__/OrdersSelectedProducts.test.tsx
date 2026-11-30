@@ -245,6 +245,59 @@ test('opens the billing cards list from the bill product selection screen', asyn
   expect(onFormVisibilityChange).toHaveBeenLastCalledWith(false);
 });
 
+test('shows a green bill details header and keeps actions above the safe area', async () => {
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/billings'
+        ? {
+            data: [{
+              id: 8,
+              invoice_no: 'BILL-008',
+              customers: [{ name: 'Customer', phone: '9876543210' }],
+              products: [{ product_name: 'Anklets', quantity: 1, price: 39520 }],
+              exchanges: [],
+              payment_type: 'FULL_PAYMENT',
+              sub_total: 39520,
+              discount_amount: 0,
+              gst_amount: 0,
+              gst_rate: 0,
+              tax_mode: 'Tax Exclusive',
+              total_amount: 39520,
+              paid_amount: 25000,
+              balance_due: 14520,
+              payment_count: 1,
+            }],
+          }
+        : { data: [] },
+    ),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement requestedSection="billing" />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'view-bill-8' }).props.onPress();
+  });
+
+  expect(
+    renderer.root.findByProps({ testID: 'bill-details-header' }).props.className,
+  ).toContain('bg-[#07564B]');
+  expect(
+    renderer.root.findByProps({ testID: 'bill-details-action-footer' }).props
+      .style,
+  ).toEqual({ paddingBottom: 24 });
+  act(() => renderer.unmount());
+}, 15000);
+
 test(
   'opens pinned filter sheets on billing and take-order lists',
   async () => {
