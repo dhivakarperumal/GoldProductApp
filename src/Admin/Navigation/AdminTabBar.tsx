@@ -96,6 +96,13 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
+  centerButtonActive: {
+    elevation: 12,
+    shadowColor: '#D4AF37',
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 5 },
+  },
   tabBackgroundActive: {
     borderRadius: 12,
     borderWidth: 1,
@@ -296,19 +303,21 @@ export default function AdminTabBar({
             }}
             onPress={openOrdersSheet}
             style={({ pressed }) => [
-              isOrdersActive ? undefined : styles.centerButtonIdle,
+              isOrdersActive
+                ? styles.centerButtonActive
+                : styles.centerButtonIdle,
               { opacity: pressed ? 0.85 : 1 },
             ]}
             className={`h-[50px] w-[50px] items-center justify-center rounded-full ${
               isOrdersActive
-                ? ''
+                ? 'bg-[#F4C95D]'
                 : 'border-[1.5px] border-[#F4C95D]/85 bg-[#173F35]'
             }`}
           >
             <Plus
               size={25}
-              color="#F4C95D"
-              strokeWidth={2.3}
+              color={isOrdersActive ? '#153B35' : '#F4C95D'}
+              strokeWidth={isOrdersActive ? 2.6 : 2.3}
             />
           </Pressable>
         </Animated.View>

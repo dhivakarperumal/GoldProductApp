@@ -140,7 +140,7 @@ test('switches side tabs directly and opens bottom sheet on plus tap for Billing
   expectOnlyActive('Home');
 });
 
-test('shows only a yellow plus for the active Orders tab', async () => {
+test('keeps the active Orders button yellow without a border', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
   await act(async () => {
@@ -162,9 +162,9 @@ test('shows only a yellow plus for the active Orders tab', async () => {
   const ordersButton = renderer.root.findByProps({
     accessibilityLabel: 'Orders',
   });
+  expect(ordersButton.props.className).toContain('bg-[#F4C95D]');
   expect(ordersButton.props.className).not.toContain('border-');
-  expect(ordersButton.props.className).not.toContain('bg-');
 
   const plusIcon = renderer.root.findByProps({ size: 25 });
-  expect(plusIcon.props.color).toBe('#F4C95D');
+  expect(plusIcon.props.color).toBe('#153B35');
 });
