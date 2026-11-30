@@ -259,18 +259,7 @@ export default function AdminTabBar({
               testID="admin-tab-background-Orders"
               style={styles.ordersTabBackground}
               className="h-full w-[76px] items-center justify-end pb-[7px]"
-            >
-              <Text
-                numberOfLines={1}
-                className={`text-[10.5px] tracking-[0.2px] ${
-                  isOrdersActive
-                    ? 'font-extrabold text-[#F4C95D]'
-                    : 'font-semibold text-[#DCE8E4]'
-                }`}
-              >
-                Orders
-              </Text>
-            </Pressable>
+            />
 
             {rightTabs.map(item => (
               <SideTabButton
