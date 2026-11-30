@@ -82,6 +82,16 @@ test('edits take-order net weight in the selected products sheet and keeps its f
       .findByProps({ accessibilityLabel: 'Add Necklace to take order' })
       .props.onPress();
   });
+  const takeOrderProductActions = renderer.root.findByProps({
+    testID: 'take-order-product-actions',
+  });
+  expect(takeOrderProductActions.props.className).toContain('flex-row');
+  for (const testID of [
+    'take-order-view-selected-products',
+    'take-order-next-button',
+  ]) {
+    expect(takeOrderProductActions.findByProps({ testID })).toBeDefined();
+  }
   expect(
     renderer.root.findByProps({ testID: 'take-order-form-action-footer' }).props
       .style,

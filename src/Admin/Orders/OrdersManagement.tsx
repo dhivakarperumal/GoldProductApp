@@ -2902,23 +2902,30 @@ export default function OrdersManagement({
         style={screenStyles.formActionFooter}
         className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
         {orderFormStep === 'products' ? (
-          <>
+          <View
+            testID="take-order-product-actions"
+            className="flex-row items-stretch gap-2">
             {orderDraft.items.length > 0 ? (
               <Pressable
                 testID="take-order-view-selected-products"
                 accessibilityRole="button"
                 accessibilityLabel={`View ${orderDraft.items.length} selected take order products`}
                 onPress={() => setSelectedProductsModal('orders')}
-                className="mb-2 min-h-11 flex-row items-center justify-center rounded-xl border border-[#B8D7C8] bg-[#EAF3EF] px-3">
-                <Eye size={16} color="#07564B" />
-                <Text className="ml-2 text-xs font-extrabold text-[#07564B]">
-                  View selected products
-                </Text>
-                <View className="ml-2 rounded-full bg-white px-2 py-1">
-                  <Text className="text-[10px] font-bold text-[#07564B]">
-                    {orderDraft.items.length}
+                className="min-h-14 flex-1 items-center justify-center rounded-xl border border-[#B8D7C8] bg-[#EAF3EF] px-1">
+                <View className="flex-row items-center">
+                  <Eye size={14} color="#07564B" />
+                  <Text className="ml-1 text-[10px] font-extrabold text-[#07564B]">
+                    Selected
                   </Text>
+                  <View className="ml-1 rounded-full bg-white px-1.5 py-0.5">
+                    <Text className="text-[10px] font-bold text-[#07564B]">
+                      {orderDraft.items.length}
+                    </Text>
+                  </View>
                 </View>
+                <Text className="mt-0.5 text-[10px] font-extrabold text-[#07564B]">
+                  Products
+                </Text>
               </Pressable>
             ) : null}
             <Pressable
@@ -2929,23 +2936,23 @@ export default function OrdersManagement({
               style={orderDraft.items.length === 0
                 ? screenStyles.stepButtonDisabled
                 : screenStyles.stepButtonEnabled}
-              className="min-h-12 flex-row items-center justify-center rounded-xl">
+              className="min-h-14 flex-1 flex-row items-center justify-center rounded-xl px-1">
               <Text
                 style={orderDraft.items.length === 0
                   ? screenStyles.stepButtonLabelDisabled
                   : screenStyles.stepButtonLabelEnabled}
-                className="text-sm font-extrabold">
+                className="text-center text-[10px] font-extrabold">
                 Next Details
               </Text>
               <Text
                 style={orderDraft.items.length === 0
                   ? screenStyles.stepButtonLabelDisabled
                   : screenStyles.stepButtonLabelEnabled}
-                className="ml-2 text-lg font-bold">
+                className="ml-1 text-base font-bold">
                 ›
               </Text>
             </Pressable>
-          </>
+          </View>
         ) : (
           <View className="flex-row gap-3">
             <Pressable
