@@ -8,11 +8,13 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ImagePlus, X } from 'lucide-react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { isErrorWithCode, pick, types } from '@react-native-documents/picker';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import InnerHeader from '../../Components/InnerHeader';
 import {
@@ -290,6 +292,8 @@ function readProduct(product: Product): ProductFormState {
 }
 
 export default function AddProduct({ productId, onBack, onSaved }: Props) {
+  const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const [form, setForm] = useState<ProductFormState>(EMPTY_PRODUCT);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -627,13 +631,21 @@ export default function AddProduct({ productId, onBack, onSaved }: Props) {
   return (
     <KeyboardAvoidingView
       className="flex-1 bg-[#F8F7F2]"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <InnerHeader title={productId ? 'Edit Product' : 'Add Product'} sectionLabel="Shop Inventory" onBack={onBack} />
       <ScrollView
+        ref={scrollViewRef}
         className="flex-1"
         contentContainerClassName="p-4 pb-[42px]"
+        contentContainerStyle={
+          isKeyboardVisible
+            ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+            : undefined
+        }
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets>
+        automaticallyAdjustKeyboardInsets
+        onScroll={onScroll}
+        scrollEventThrottle={16}>
         <Section title="1. Basic Information">
           <Field label="Product Name" value={form.name} onChangeText={value => setField('name', value)} placeholder="e.g. Classic Gold Chain" required />
           <Field label="SKU / Product Code (Auto-generated)" value={form.product_code} onChangeText={() => {}} placeholder="Generating..." required readOnly />

@@ -966,7 +966,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
         onRequestClose={closeDeactivationModal}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           className="flex-1 justify-center bg-black/60 px-5"
         >
           <View className="rounded-2xl bg-white p-5">

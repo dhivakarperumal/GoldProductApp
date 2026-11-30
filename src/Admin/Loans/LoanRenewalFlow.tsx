@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   Text,
   View,
@@ -9,6 +11,7 @@ import {
 import { X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import api from '../../api';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import {
@@ -150,6 +153,7 @@ export default function LoanRenewalFlow({
   allowReview = false,
 }: LoanRenewalFlowProps) {
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const [details, setDetails] = useState<RenewalData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -392,9 +396,10 @@ export default function LoanRenewalFlow({
           }}
           className="flex-1"
         />
-        <View
+        <KeyboardAvoidingView
           style={{ paddingBottom: Math.max(insets.bottom, 16) }}
           className="max-h-[90%] rounded-t-3xl bg-[#F8F7F2]"
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <View className="flex-row items-center justify-between rounded-t-3xl bg-[#173F35] px-5 py-4">
             <View className="flex-1 pr-3">
@@ -432,8 +437,17 @@ export default function LoanRenewalFlow({
             </View>
           ) : (
             <ScrollView
+              ref={scrollViewRef}
               keyboardShouldPersistTaps="handled"
               contentContainerClassName="p-4"
+              contentContainerStyle={
+                isKeyboardVisible
+                  ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                  : undefined
+              }
+              automaticallyAdjustKeyboardInsets
+              onScroll={onScroll}
+              scrollEventThrottle={16}
               className="shrink"
             >
               {manualReviewDue && allowReview ? (
@@ -723,7 +737,7 @@ export default function LoanRenewalFlow({
               ) : null}
             </View>
           ) : null}
-        </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );

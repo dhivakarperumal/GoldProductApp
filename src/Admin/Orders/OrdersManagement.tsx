@@ -35,6 +35,7 @@ import {
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import api from '../../api';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { mediaUrl, parseArray as parseImageArray } from '../Products/inventory';
@@ -592,6 +593,7 @@ export default function OrdersManagement({
 }: OrdersManagementProps) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [section, setSection] = useState<Section>(requestedSection ?? 'billing');
   const [ordersPage, setOrdersPage] = useState<'list' | 'create'>('list');
   const [orderFormStep, setOrderFormStep] = useState<'products' | 'details'>('products');
@@ -1730,13 +1732,23 @@ export default function OrdersManagement({
   };
 
   const renderBillForm = () => (
-    <View className="flex-1">
+    <KeyboardAvoidingView
+      className="flex-1"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <ScrollView
+        ref={scrollViewRef}
         testID="billing-form-scroll"
         className="flex-1"
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+        contentContainerStyle={
+          isKeyboardVisible
+            ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+            : { paddingBottom: Math.max(insets.bottom, 24) }
+        }
+        onScroll={onScroll}
+        scrollEventThrottle={16}>
         <View className="p-4">
           <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
             <View>
@@ -2242,7 +2254,7 @@ export default function OrdersManagement({
           </View>
         )}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 
   const renderOrderList = () => (
@@ -2452,14 +2464,21 @@ export default function OrdersManagement({
     <KeyboardAvoidingView
       testID="take-order-form"
       className="flex-1"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View className="flex-1">
         <ScrollView
+          ref={scrollViewRef}
           testID="take-order-form-scroll"
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
-          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}>
+          contentContainerStyle={
+            isKeyboardVisible
+              ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+              : { paddingBottom: Math.max(insets.bottom, 24) }
+          }
+          onScroll={onScroll}
+          scrollEventThrottle={16}>
           <View className="p-4">
             <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
               <View>

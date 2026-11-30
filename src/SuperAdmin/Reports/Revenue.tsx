@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
   Text,
@@ -35,6 +37,7 @@ import {
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 
 type DatePreset =
   | 'all'
@@ -557,6 +560,7 @@ function Pager({
 
 export default function Revenue() {
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { width: screenWidth } = useWindowDimensions();
   const isWideLayout = screenWidth >= 760;
   const [overview, setOverview] = useState<RevenueOverviewData>({});
@@ -1480,11 +1484,23 @@ export default function Revenue() {
 
   return (
     <View className="flex-1 bg-[#F8F7F2]">
-      <ScrollView
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+       <ScrollView
+        ref={scrollViewRef}
         className="flex-1"
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="gap-4 px-4 py-4 pb-8"
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) }}
+        contentContainerStyle={
+          isKeyboardVisible
+            ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+            : { paddingBottom: Math.max(insets.bottom, 24) }
+        }
+        automaticallyAdjustKeyboardInsets
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -1689,6 +1705,7 @@ export default function Revenue() {
           ? renderPaymentList()
           : null}
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <Modal
         visible={selectedShopId != null}

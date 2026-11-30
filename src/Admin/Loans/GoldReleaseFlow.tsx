@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   Text,
   View,
@@ -16,6 +18,7 @@ import { Check, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { Field, errorMessage } from './FormControls';
 
@@ -121,6 +124,7 @@ export default function GoldReleaseFlow({
   onReleased,
 }: GoldReleaseFlowProps) {
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const [details, setDetails] = useState<ReleaseDetails | null>(null);
   const [recipient, setRecipient] = useState(loanRow.customer_name || '');
@@ -318,9 +322,10 @@ export default function GoldReleaseFlow({
           onPress={onClose}
           className="flex-1"
         />
-        <View
+        <KeyboardAvoidingView
           style={{ paddingBottom: Math.max(insets.bottom, 16) }}
           className="max-h-[92%] rounded-t-3xl bg-[#F8F7F2]"
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <View className="flex-row items-center justify-between rounded-t-3xl bg-[#173F35] px-5 py-4">
             <View className="flex-1 pr-3">
@@ -358,8 +363,17 @@ export default function GoldReleaseFlow({
             </View>
           ) : (
             <ScrollView
+              ref={scrollViewRef}
               keyboardShouldPersistTaps="handled"
               contentContainerClassName="p-4 pb-6"
+              contentContainerStyle={
+                isKeyboardVisible
+                  ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                  : undefined
+              }
+              automaticallyAdjustKeyboardInsets
+              onScroll={onScroll}
+              scrollEventThrottle={16}
               className="shrink"
             >
               <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
@@ -551,7 +565,7 @@ export default function GoldReleaseFlow({
               </Pressable>
             </View>
           ) : null}
-        </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );

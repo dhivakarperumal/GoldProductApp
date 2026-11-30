@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
   Switch,
@@ -26,6 +28,8 @@ import {
 } from 'lucide-react-native';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import api from '../../api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 
 type ProfileData = {
   user_id?: string;
@@ -68,6 +72,8 @@ function dateLabel(value: string | undefined) {
 }
 
 export default function MyProfile({ onLogout }: { onLogout: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const [profile, setProfile] = useState<ProfileData>({
     notification_preferences: { email: true, orders: true },
@@ -341,20 +347,34 @@ export default function MyProfile({ onLogout }: { onLogout: () => void }) {
   };
 
   return (
-    <ScrollView
-      testID="super-admin-profile"
+    <KeyboardAvoidingView
       className="flex-1 bg-[#F8F7F2]"
-      contentContainerClassName="px-4 py-5"
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => {
-            setRefreshing(true);
-            void loadProfile();
-          }}
-        />
-      }
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      <ScrollView
+        ref={scrollViewRef}
+        testID="super-admin-profile"
+        className="flex-1 bg-[#F8F7F2]"
+        contentContainerClassName="px-4 py-5"
+        contentContainerStyle={
+          isKeyboardVisible
+            ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+            : undefined
+        }
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void loadProfile();
+            }}
+          />
+        }
+      >
       <View className="mt-4 rounded-2xl border border-[#ECE7D8] bg-white p-4">
         <View className="flex-row items-center">
           <View className="h-16 w-16 items-center justify-center rounded-full bg-[#173F35]">
@@ -683,6 +703,7 @@ export default function MyProfile({ onLogout }: { onLogout: () => void }) {
           <Text className="ml-2 text-sm font-bold text-[#B91C1C]">Log Out</Text>
         </Pressable>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

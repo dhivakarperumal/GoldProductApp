@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -37,6 +38,7 @@ import {
 } from 'react-native-safe-area-context';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import api from '../../api';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 
 const PAGE_SIZE = 8;
 const DATE_RANGE_OPTIONS = [
@@ -237,6 +239,7 @@ function StatCard({
 
 export default function UsersManegement({ onBack }: UsersManagementProps) {
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const floatingButtonPosition = useMemo(
     () => ({ bottom: insets.bottom + 16 }),
@@ -1074,7 +1077,10 @@ export default function UsersManegement({ onBack }: UsersManagementProps) {
         onRequestClose={() => setIsModalOpen(false)}
         statusBarTranslucent
       >
-        <KeyboardAvoidingView behavior="padding" className="flex-1 justify-end">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          className="flex-1 justify-end"
+        >
           <View className="flex-1 justify-end bg-black/50">
             <View className="max-h-[92%] overflow-hidden rounded-t-3xl bg-[#F8F7F2]">
               <View className="rounded-t-3xl bg-[#153B35] px-5 pb-4 pt-3">
@@ -1110,9 +1116,18 @@ export default function UsersManegement({ onBack }: UsersManagementProps) {
               </View>
 
               <ScrollView
+                ref={scrollViewRef}
                 className="shrink"
                 keyboardShouldPersistTaps="handled"
                 contentContainerClassName="gap-4 px-4 py-4"
+                contentContainerStyle={
+                  isKeyboardVisible
+                    ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                    : undefined
+                }
+                automaticallyAdjustKeyboardInsets
+                onScroll={onScroll}
+                scrollEventThrottle={16}
               >
                 <View className="rounded-2xl border border-[#ECE7D8] bg-white p-4">
                   <Text className="text-xs font-extrabold uppercase tracking-wider text-[#173F35]">

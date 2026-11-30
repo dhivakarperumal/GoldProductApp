@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Image,
   Modal,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -25,6 +27,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api, { API_BASE_URL } from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { errorMessage } from './FormControls';
 import LoanListFilters from './LoanListFilters';
@@ -142,6 +145,7 @@ function getDocumentUrl(documentId: number | string) {
 
 export default function KycReview() {
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const [applications, setApplications] = useState<Application[]>([]);
   const [stats, setStats] = useState<KycStats | null>(null);
@@ -598,7 +602,10 @@ export default function KycReview() {
             onPress={closeApplication}
             className="flex-1"
           />
-          <View className="max-h-[92%] flex-1 rounded-t-3xl bg-[#F8F7F2]">
+          <KeyboardAvoidingView
+            className="max-h-[92%] flex-1 rounded-t-3xl bg-[#F8F7F2]"
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
             <View className="flex-row items-center justify-between rounded-t-3xl bg-[#064A41] px-4 py-4">
               {viewingDocument ? (
                 <Pressable
@@ -698,8 +705,17 @@ export default function KycReview() {
               </View>
             ) : selected ? (
               <ScrollView
+                ref={scrollViewRef}
                 keyboardShouldPersistTaps="handled"
                 contentContainerClassName="p-4"
+                contentContainerStyle={
+                  isKeyboardVisible
+                    ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                    : undefined
+                }
+                automaticallyAdjustKeyboardInsets
+                onScroll={onScroll}
+                scrollEventThrottle={16}
                 className="shrink"
               >
                 <View className="mb-4 rounded-2xl border border-[#ECE7D8] bg-white p-4">
@@ -883,7 +899,7 @@ export default function KycReview() {
                 </Text>
               </ScrollView>
             ) : null}
-          </View>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
     </View>

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react-native';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import InnerHeader from '../../Components/InnerHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,6 +87,7 @@ function firstProductImage(product: Product): string | undefined {
 export default function StockDetails({ onBack }: Props) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [query, setQuery] = useState('');
   const [stockFilter, setStockFilter] = useState('all');
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
@@ -380,7 +382,7 @@ export default function StockDetails({ onBack }: Props) {
             className="flex-1"
           />
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             style={{ paddingBottom: Math.max(insets.bottom, 16) }}
             className="max-h-[88%] shrink rounded-t-3xl bg-[#F8F7F2]">
             <View className="flex-row items-center justify-between rounded-t-3xl bg-[#173F35] px-5 py-4">
@@ -405,10 +407,18 @@ export default function StockDetails({ onBack }: Props) {
               <AdminLoadingSkeleton variant="detail" className="p-4" />
             ) : selected ? (
               <ScrollView
+                ref={scrollViewRef}
                 className="shrink"
                 contentContainerClassName="p-4 pb-6"
+                contentContainerStyle={
+                  isKeyboardVisible
+                    ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                    : undefined
+                }
                 keyboardShouldPersistTaps="handled"
-                automaticallyAdjustKeyboardInsets>
+                automaticallyAdjustKeyboardInsets
+                onScroll={onScroll}
+                scrollEventThrottle={16}>
                 <View className="mb-4 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-white p-4">
                   {mediaUrl(firstProductImage(selected)) ? (
                     <Image source={{ uri: mediaUrl(firstProductImage(selected)) }} className="h-16 w-16 rounded-xl bg-[#F3F4F1]" />

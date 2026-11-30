@@ -15,6 +15,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import { CustomDropdown, Field } from '../Loans/FormControls';
 import { inventoryError, mediaUrl, type Metal } from './inventory';
 
@@ -30,6 +31,7 @@ type LocalImage = { uri: string; name: string; type: string; size?: number };
 export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [name, setName] = useState('');
   const [purity, setPurity] = useState('');
   const [description, setDescription] = useState('');
@@ -119,7 +121,7 @@ export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         className="flex-1 bg-[#F8F7F2]"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={{ paddingTop: insets.top + 10 }} className="flex-row items-center justify-between bg-[#173F35] px-5 pb-4">
           <View>
             <Text className="text-xs font-bold uppercase tracking-wide text-[#EAD78A]">Shop Inventory</Text>
@@ -130,10 +132,18 @@ export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
           </Pressable>
         </View>
         <ScrollView
+          ref={scrollViewRef}
           className="flex-1"
           contentContainerClassName="p-[18px] pb-6"
+          contentContainerStyle={
+            isKeyboardVisible
+              ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+              : undefined
+          }
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets>
+          automaticallyAdjustKeyboardInsets
+          onScroll={onScroll}
+          scrollEventThrottle={16}>
           <View className="mb-4 rounded-2xl bg-white p-4">
             <Text className="mb-3 text-base font-extrabold text-[#173F35]">Metal information</Text>
             <Field label="Metal name" value={name} onChangeText={setName} required />

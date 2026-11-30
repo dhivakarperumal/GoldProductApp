@@ -37,6 +37,7 @@ import {
 } from 'react-native-safe-area-context';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import api from '../../api';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 
 type PaymentStatus =
   | 'paid'
@@ -283,6 +284,7 @@ function FilterSelect({
 
 export default function PaymentManagement({ onBack }: PaymentManagementProps) {
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const [overview, setOverview] = useState<PaymentOverviewData>(EMPTY_OVERVIEW);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
@@ -1149,12 +1151,21 @@ export default function PaymentManagement({ onBack }: PaymentManagementProps) {
       >
         <KeyboardAvoidingView
           className="flex-1 justify-end bg-black/50"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
+            ref={scrollViewRef}
             className="max-h-[92%]"
             keyboardShouldPersistTaps="handled"
             contentContainerClassName="flex-grow justify-end"
+            contentContainerStyle={
+              isKeyboardVisible
+                ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                : undefined
+            }
+            automaticallyAdjustKeyboardInsets
+            onScroll={onScroll}
+            scrollEventThrottle={16}
           >
             <View
               className="rounded-t-3xl bg-white px-5 pt-4"
@@ -1285,11 +1296,20 @@ export default function PaymentManagement({ onBack }: PaymentManagementProps) {
       >
         <KeyboardAvoidingView
           className="flex-1 justify-end bg-black/50"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
+            ref={scrollViewRef}
             keyboardShouldPersistTaps="handled"
             contentContainerClassName="flex-grow justify-end"
+            contentContainerStyle={
+              isKeyboardVisible
+                ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                : undefined
+            }
+            automaticallyAdjustKeyboardInsets
+            onScroll={onScroll}
+            scrollEventThrottle={16}
           >
             <View className="rounded-t-3xl bg-white p-5">
               <View className="flex-row items-center justify-between">
@@ -1350,11 +1370,20 @@ export default function PaymentManagement({ onBack }: PaymentManagementProps) {
       >
         <KeyboardAvoidingView
           className="flex-1 justify-end bg-black/50"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <ScrollView
+            ref={scrollViewRef}
             keyboardShouldPersistTaps="handled"
             contentContainerClassName="flex-grow justify-end"
+            contentContainerStyle={
+              isKeyboardVisible
+                ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                : undefined
+            }
+            automaticallyAdjustKeyboardInsets
+            onScroll={onScroll}
+            scrollEventThrottle={16}
           >
             <View className="rounded-t-3xl bg-white p-5">
               <View className="flex-row items-center justify-between">

@@ -28,9 +28,13 @@ import {
   Store,
   UserRound,
 } from 'lucide-react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import api from '../../api';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import type { SubscriptionPlan } from '../Subscription/AddSubscriptionPlan';
 
 type Duration = 'monthly' | 'quarterly' | 'half_yearly' | 'yearly';
@@ -394,6 +398,8 @@ export default function AddShops({
   onCancel,
   onSuccess,
 }: AddShopsProps = {}) {
+  const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const isEditing = mode === 'edit' && Boolean(initialShop);
   const formSteps = isEditing ? STEPS.slice(0, 2) : STEPS;
@@ -1098,7 +1104,7 @@ export default function AddShops({
       <StatusBar barStyle="light-content" />
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View className="flex-1">
           <SafeAreaView edges={['top']} className="bg-[#153B35]">
@@ -1124,7 +1130,16 @@ export default function AddShops({
             </View>
           </SafeAreaView>
           <ScrollView
+            ref={scrollViewRef}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            contentContainerStyle={
+              isKeyboardVisible
+                ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                : undefined
+            }
             refreshControl={
               <RefreshControl
                 refreshing={plansLoading}
@@ -1196,7 +1211,10 @@ export default function AddShops({
             </View>
           </ScrollView>
 
-          <View className="flex-row gap-3 border-t border-[#E8ECE9] bg-white px-4 py-3">
+          <View
+            className="flex-row gap-3 border-t border-[#E8ECE9] bg-white px-4 pt-3"
+            style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+          >
             {step > 0 ? (
               <Pressable
                 accessibilityRole="button"

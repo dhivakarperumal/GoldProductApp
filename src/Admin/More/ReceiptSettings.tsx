@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
   Text,
@@ -13,6 +15,8 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { Field } from '../Loans/FormControls';
 import { inventoryError, mediaUrl } from '../Products/inventory';
@@ -61,6 +65,8 @@ function isReceiptSettings(value: unknown): value is ReceiptSettingsData {
 }
 
 export default function ReceiptSettings({ onBack }: Props) {
+  const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const [settings, setSettings] = useState<ReceiptSettingsData>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
@@ -187,12 +193,24 @@ export default function ReceiptSettings({ onBack }: Props) {
     : mediaUrl(settings.logoUrl);
 
   return (
-    <View className="flex-1 bg-[#F8F7F2]">
+    <KeyboardAvoidingView
+      className="flex-1 bg-[#F8F7F2]"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <InnerHeader title="Receipt Settings" sectionLabel="More · Settings" onBack={onBack} />
       <ScrollView
+        ref={scrollViewRef}
         className="flex-1"
         contentContainerClassName="p-4 pb-8"
+        contentContainerStyle={
+          isKeyboardVisible
+            ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+            : undefined
+        }
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -357,6 +375,6 @@ export default function ReceiptSettings({ onBack }: Props) {
           </>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

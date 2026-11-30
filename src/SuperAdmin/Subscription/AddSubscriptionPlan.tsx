@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StatusBar,
@@ -9,8 +11,9 @@ import {
   View,
 } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 
 const FEATURE_OPTIONS = [
   ['goldInventory', 'Gold Inventory'],
@@ -213,6 +216,8 @@ export default function AddSubscriptionPlan({
   onCancel,
   onSubmit,
 }: PlanFormProps) {
+  const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const { showAlert } = useCustomAlert();
   const [form, setForm] = useState(() => toFormValues(initialPlan));
 
@@ -274,7 +279,10 @@ export default function AddSubscriptionPlan({
   ] as const;
 
   return (
-    <View className="flex-1 bg-[#F8F7F2]">
+    <KeyboardAvoidingView
+      className="flex-1 bg-[#F8F7F2]"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <StatusBar barStyle="light-content" />
       <SafeAreaView edges={['top']} className="bg-[#153B35]">
         <View className="w-full flex-row items-center bg-[#153B35] px-5 py-4">
@@ -301,9 +309,18 @@ export default function AddSubscriptionPlan({
 
       <SafeAreaView edges={['bottom']} className="flex-1 bg-[#F8F7F2]">
         <ScrollView
+          ref={scrollViewRef}
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="px-4 pb-8 pt-4"
+          contentContainerStyle={
+            isKeyboardVisible
+              ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+              : undefined
+          }
+          automaticallyAdjustKeyboardInsets
+          onScroll={onScroll}
+          scrollEventThrottle={16}
         >
           <View className="mb-4 rounded-2xl bg-white p-4">
             <Text className="mb-4 text-base font-extrabold text-[#173F35]">
@@ -437,6 +454,6 @@ export default function AddSubscriptionPlan({
           </View>
         </ScrollView>
       </SafeAreaView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

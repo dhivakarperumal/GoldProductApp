@@ -24,6 +24,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import InnerHeader from '../../Components/InnerHeader';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { CustomDropdown, DatePicker, Field } from '../Loans/FormControls';
@@ -305,6 +306,7 @@ function nextAvailableRateDate(batches: RateBatch[]) {
 export default function DailyGoldRate({ onBack }: Props) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [current, setCurrent] = useState<RateBatch | null>(null);
   const [batches, setBatches] = useState<RateBatch[]>([]);
   const [history, setHistory] = useState<RateHistoryItem[]>([]);
@@ -939,7 +941,7 @@ export default function DailyGoldRate({ onBack }: Props) {
       >
         <KeyboardAvoidingView
           className="flex-1 bg-[#F8F7F2]"
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <View
             style={{ paddingTop: insets.top + 10 }}
@@ -963,10 +965,18 @@ export default function DailyGoldRate({ onBack }: Props) {
             </Pressable>
           </View>
           <ScrollView
+            ref={scrollViewRef}
             className="flex-1"
             contentContainerClassName="p-4 pb-4"
+            contentContainerStyle={
+              isKeyboardVisible
+                ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                : undefined
+            }
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
+            onScroll={onScroll}
+            scrollEventThrottle={16}
           >
             <View className="mb-4 rounded-2xl bg-white p-4">
               <Text className="mb-1 text-base font-extrabold text-[#173F35]">

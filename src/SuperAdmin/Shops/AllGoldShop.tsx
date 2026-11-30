@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CheckCircle2,
   ChevronDown,
@@ -27,6 +30,7 @@ import {
 } from 'lucide-react-native';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import api from '../../api';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import AddShops from './AddShops';
 import GoldShopDetails from './GoldshopDetails';
 
@@ -288,6 +292,8 @@ export default function AllGoldShop({
   onFullScreenShopPageChange,
 }: AllGoldShopProps) {
   const { showAlert } = useCustomAlert();
+  const insets = useSafeAreaInsets();
+  const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [shops, setShops] = useState<Shop[]>([]);
   const [summary, setSummary] = useState<Summary>({});
   const [pagination, setPagination] = useState({
@@ -1301,7 +1307,10 @@ export default function AllGoldShop({
           if (!paymentSubmitting) setPendingPayment(null);
         }}
       >
-        <View className="flex-1 items-center justify-center bg-black/50 px-4">
+        <KeyboardAvoidingView
+          className="flex-1 items-center justify-center bg-black/50 px-4"
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View className="max-h-[88%] w-full rounded-2xl bg-[#FBFAF7]">
             <View className="flex-row items-center justify-between rounded-t-2xl bg-[#173F35] px-4 py-4">
               <View className="flex-1">
@@ -1324,8 +1333,18 @@ export default function AllGoldShop({
             </View>
 
             <ScrollView
+              ref={scrollViewRef}
               className="flex-grow-0"
               contentContainerClassName="gap-4 p-4"
+              contentContainerStyle={
+                isKeyboardVisible
+                  ? { paddingBottom: Math.max(insets.bottom + 280, 320) }
+                  : undefined
+              }
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              onScroll={onScroll}
+              scrollEventThrottle={16}
             >
               <View className="rounded-xl border border-[#F0DDA9] bg-[#FFF8E1] p-4">
                 <Text className="text-[10px] font-bold uppercase text-[#A16207]">
@@ -1547,7 +1566,7 @@ export default function AllGoldShop({
               </Pressable>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
