@@ -96,13 +96,6 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
-  centerButtonActive: {
-    elevation: 12,
-    shadowColor: '#D4AF37',
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 5 },
-  },
   tabBackgroundActive: {
     borderRadius: 12,
     borderWidth: 1,
@@ -113,6 +106,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'transparent',
+    backgroundColor: 'transparent',
+  },
+  ordersTabBackground: {
     backgroundColor: 'transparent',
   },
   tabIndicator: {
@@ -254,11 +250,7 @@ export default function AdminTabBar({
               accessible={false}
               onPress={openOrdersSheet}
               testID="admin-tab-background-Orders"
-              style={
-                isOrdersActive
-                  ? styles.tabBackgroundActive
-                  : styles.tabBackgroundInactive
-              }
+              style={styles.ordersTabBackground}
               className="h-full w-[76px] items-center justify-end pb-[7px]"
             >
               <Text
@@ -289,7 +281,11 @@ export default function AdminTabBar({
             styles.centerPosition,
             { transform: [{ translateX: -28.5 }, { scale: centerScale }] },
           ]}
-          className="absolute rounded-full bg-[#F8F7F2] p-[3.5px]"
+          className={
+            isOrdersActive
+              ? 'absolute rounded-full p-[3.5px]'
+              : 'absolute rounded-full bg-[#F8F7F2] p-[3.5px]'
+          }
         >
           <Pressable
             accessibilityRole="button"
@@ -300,21 +296,19 @@ export default function AdminTabBar({
             }}
             onPress={openOrdersSheet}
             style={({ pressed }) => [
-              isOrdersActive
-                ? styles.centerButtonActive
-                : styles.centerButtonIdle,
+              isOrdersActive ? undefined : styles.centerButtonIdle,
               { opacity: pressed ? 0.85 : 1 },
             ]}
-            className={`h-[50px] w-[50px] items-center justify-center rounded-full border-[1.5px] ${
+            className={`h-[50px] w-[50px] items-center justify-center rounded-full ${
               isOrdersActive
-                ? 'border-[#FFF3C4] bg-[#F4C95D]'
-                : 'border-[#F4C95D]/85 bg-[#173F35]'
+                ? ''
+                : 'border-[1.5px] border-[#F4C95D]/85 bg-[#173F35]'
             }`}
           >
             <Plus
               size={25}
-              color={isOrdersActive ? '#153B35' : '#F4C95D'}
-              strokeWidth={isOrdersActive ? 2.6 : 2.3}
+              color="#F4C95D"
+              strokeWidth={2.3}
             />
           </Pressable>
         </Animated.View>

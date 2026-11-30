@@ -139,3 +139,32 @@ test('switches side tabs directly and opens bottom sheet on plus tap for Billing
   });
   expectOnlyActive('Home');
 });
+
+test('shows only a yellow plus for the active Orders tab', async () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <SafeAreaProvider>
+        <AdminTabBar activeTab="Orders" onTabPress={jest.fn()} />
+      </SafeAreaProvider>,
+    );
+  });
+
+  const ordersBackground = renderer.root.findByProps({
+    testID: 'admin-tab-background-Orders',
+  });
+  expect(ordersBackground.props.style).toEqual({
+    backgroundColor: 'transparent',
+  });
+  expect(ordersBackground.props.style.borderWidth).toBeUndefined();
+
+  const ordersButton = renderer.root.findByProps({
+    accessibilityLabel: 'Orders',
+  });
+  expect(ordersButton.props.className).not.toContain('border-');
+  expect(ordersButton.props.className).not.toContain('bg-');
+
+  const plusIcon = renderer.root.findByProps({ size: 25 });
+  expect(plusIcon.props.color).toBe('#F4C95D');
+});
