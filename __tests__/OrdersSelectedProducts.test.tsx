@@ -69,7 +69,7 @@ test('edits take-order net weight in the selected products sheet and keeps its f
       </CustomAlertProvider>,
     );
     await new Promise<void>(resolve => setImmediate(resolve));
-  }, 15000);
+  });
   await act(async () => {
     renderer.root.findByProps({ testID: 'tack-new-button' }).props.onPress();
     await new Promise<void>(resolve => setImmediate(resolve));
@@ -135,7 +135,7 @@ test('edits take-order net weight in the selected products sheet and keeps its f
   expect(
     renderer.root.findByProps({ testID: 'take-order-customer-details' }),
   ).toBeDefined();
-});
+}, 15000);
 
 test('opens a new bill from the Orders Billing shortcut and keeps Next Details', async () => {
   mockGet.mockImplementation((path: string) =>
@@ -309,7 +309,7 @@ test('shows a green bill details header and keeps actions above the safe area', 
       .style,
   ).toEqual({ paddingBottom: 24 });
   act(() => renderer.unmount());
-}, 15000);
+});
 
 test(
   'opens pinned filter sheets on billing and take-order lists',
