@@ -18,6 +18,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type SelectOption = { value: string; label: string };
 
+const dropdownOptionsStyles = StyleSheet.create({
+  list: { flexShrink: 1 },
+});
+
 export function CustomDropdown({
   label,
   value,
@@ -48,8 +52,15 @@ export function CustomDropdown({
   const filteredOptions = searchable
     ? options.filter(option => option.label.toLowerCase().includes(search.trim().toLowerCase()))
     : options;
+  const optionsContentStyle = {
+    paddingBottom: keyboardHeight > 0 ? keyboardHeight + 16 : 12,
+  };
 
   useEffect(() => {
+    if (!open || !searchable) {
+      return;
+    }
+
     const showSubscription = Keyboard.addListener('keyboardDidShow', event => {
       setKeyboardHeight(event.endCoordinates.height);
     });
@@ -61,7 +72,7 @@ export function CustomDropdown({
       showSubscription.remove();
       hideSubscription.remove();
     };
-  }, []);
+  }, [open, searchable]);
 
   return (
     <View className="mb-4">
@@ -84,6 +95,7 @@ export function CustomDropdown({
         style={isGlass ? glassStyles.trigger : undefined}
         onPress={() => {
           setSearch('');
+          setKeyboardHeight(0);
           setOpen(true);
         }}
         className={`min-h-12 flex-row items-center justify-between py-3 ${
@@ -166,10 +178,8 @@ export function CustomDropdown({
               ) : null}
               <ScrollView
                 className="shrink"
-                style={{ flexShrink: 1 }}
-                contentContainerStyle={{
-                  paddingBottom: keyboardHeight > 0 ? keyboardHeight + 16 : 12,
-                }}
+                style={dropdownOptionsStyles.list}
+                contentContainerStyle={optionsContentStyle}
                 keyboardShouldPersistTaps="handled"
                 automaticallyAdjustKeyboardInsets
               >
