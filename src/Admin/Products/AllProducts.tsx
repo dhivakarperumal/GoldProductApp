@@ -609,11 +609,11 @@ export default function AllProducts({ onNavigate }: Props) {
               />
             </ScrollView>
             <View
+              testID="products-filter-actions"
               style={{
-                marginHorizontal: -16,
                 paddingBottom: Math.max(insets.bottom, 12),
               }}
-              className="mt-2 flex-row gap-3 border-t border-[#176B5F] bg-[#07564B] px-4 pb-3 pt-3">
+              className="-mx-4 mt-2 flex-row gap-3 border-t border-[#176B5F] bg-[#07564B] px-4 pb-3 pt-3">
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setDraftFilters(DEFAULT_FILTERS)}

@@ -17,6 +17,10 @@ jest.mock('../src/Admin/Components/DashboardMetricGrid', () => ({
   default: () => null,
 }));
 
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 24, left: 0 }),
+}));
+
 test(
   'opens product filters from search and applies selected filter chips',
   async () => {
@@ -55,6 +59,10 @@ test(
     expect(
       renderer.root.findByProps({ testID: 'product-filters-sheet' }),
     ).toBeDefined();
+    expect(
+      renderer.root.findByProps({ testID: 'products-filter-actions' }).props
+        .style,
+    ).toEqual({ paddingBottom: 24 });
 
     act(() => {
       renderer.root
