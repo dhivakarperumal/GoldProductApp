@@ -1,7 +1,7 @@
 const mockGet = jest.fn();
 const mockGeneratePDF = jest.fn();
 const mockExists = jest.fn();
-const mockChooser = jest.fn();
+const mockPrint = jest.fn();
 
 jest.mock('react-native-html-to-pdf', () => ({
   generatePDF: (...args: unknown[]) => mockGeneratePDF(...args),
@@ -9,7 +9,11 @@ jest.mock('react-native-html-to-pdf', () => ({
 
 jest.mock('react-native-blob-util', () => ({
   fs: { exists: (...args: unknown[]) => mockExists(...args) },
-  open: { chooser: (...args: unknown[]) => mockChooser(...args) },
+}));
+
+jest.mock('react-native-print', () => ({
+  __esModule: true,
+  default: { print: (...args: unknown[]) => mockPrint(...args) },
 }));
 
 jest.mock('../src/api', () => ({
@@ -113,6 +117,7 @@ beforeEach(() => {
   });
   mockGeneratePDF.mockResolvedValue({ filePath: '/documents/bill-INV-008.pdf' });
   mockExists.mockResolvedValue(true);
+  mockPrint.mockResolvedValue('bill-INV-008');
 });
 
 test('creates a receipt PDF with invoice, exchange, totals, and shop settings', async () => {
@@ -130,10 +135,10 @@ test('creates a receipt PDF with invoice, exchange, totals, and shop settings', 
   expect(generated.html).toContain('Gold Jewellery · Gold · 916');
   expect(generated.html).toContain('−₹40,500.00');
   expect(generated.html).toContain('Balance due');
-  expect(mockChooser).toHaveBeenCalledWith(
-    '/documents/bill-INV-008.pdf',
-    expect.objectContaining({ mime: 'application/pdf' }),
-  );
+  expect(mockPrint).toHaveBeenCalledWith({
+    filePath: '/documents/bill-INV-008.pdf',
+    jobName: 'INV-008',
+  });
 });
 
 test('reports when the generated receipt PDF is missing', async () => {
@@ -142,7 +147,7 @@ test('reports when the generated receipt PDF is missing', async () => {
   await expect(printBillReceipt(bill)).rejects.toThrow(
     'The bill PDF could not be generated.',
   );
-  expect(mockChooser).not.toHaveBeenCalled();
+  expect(mockPrint).not.toHaveBeenCalled();
 });
 
 test('creates a take-order PDF with customer, items, status, and payment details', async () => {
@@ -163,8 +168,8 @@ test('creates a take-order PDF with customer, items, status, and payment details
   expect(generated.html).toContain('Yellow · M · 20 g');
   expect(generated.html).toContain('Status: Ready');
   expect(generated.html).toContain('Balance due');
-  expect(mockChooser).toHaveBeenCalledWith(
-    '/documents/take-order-TO-009.pdf',
-    expect.objectContaining({ title: 'Print take order PDF' }),
-  );
+  expect(mockPrint).toHaveBeenCalledWith({
+    filePath: '/documents/take-order-TO-009.pdf',
+    jobName: 'TO-009',
+  });
 });

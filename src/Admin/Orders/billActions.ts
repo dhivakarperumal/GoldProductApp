@@ -1,5 +1,6 @@
-import { fs, open } from 'react-native-blob-util';
+import { fs } from 'react-native-blob-util';
 import { generatePDF } from 'react-native-html-to-pdf';
+import RNPrint from 'react-native-print';
 import api from '../../api';
 import { mediaUrl } from '../Products/inventory';
 
@@ -379,9 +380,9 @@ export async function printBillReceipt(bill: BillReceipt): Promise<string> {
   if (!pdf.filePath || !(await fs.exists(pdf.filePath))) {
     throw new Error('The bill PDF could not be generated.');
   }
-  await open.chooser(pdf.filePath, {
-    mime: 'application/pdf',
-    title: 'Print bill PDF',
+  await RNPrint.print({
+    filePath: pdf.filePath,
+    jobName: bill.invoice_no,
   });
   return pdf.filePath;
 }
@@ -399,9 +400,9 @@ export async function printTakeOrderReceipt(order: TakeOrderReceipt): Promise<st
   if (!pdf.filePath || !(await fs.exists(pdf.filePath))) {
     throw new Error('The take order PDF could not be generated.');
   }
-  await open.chooser(pdf.filePath, {
-    mime: 'application/pdf',
-    title: 'Print take order PDF',
+  await RNPrint.print({
+    filePath: pdf.filePath,
+    jobName: order.order_no,
   });
   return pdf.filePath;
 }

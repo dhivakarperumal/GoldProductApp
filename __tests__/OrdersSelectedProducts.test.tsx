@@ -27,6 +27,11 @@ jest.mock('react-native-blob-util', () => ({
   open: jest.fn(),
 }));
 
+jest.mock('react-native-print', () => ({
+  __esModule: true,
+  default: { print: jest.fn() },
+}));
+
 jest.mock('react-native-html-to-pdf', () => ({
   generatePDF: jest.fn(),
 }));
