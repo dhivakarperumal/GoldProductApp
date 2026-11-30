@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
   type ScrollViewInstance,
@@ -11,6 +11,7 @@ export default function useKeyboardScroll() {
   const focusedInput = useRef<TextInputInstance | null>(null);
   const scrollOffset = useRef(0);
   const keyboardTop = useRef<number | null>(null);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   const scrollFocusedInputIntoView = useCallback((input: TextInputInstance) => {
     const scrollView = scrollViewRef.current;
@@ -52,6 +53,7 @@ export default function useKeyboardScroll() {
   useEffect(() => {
     const showSubscription = Keyboard.addListener('keyboardDidShow', event => {
       keyboardTop.current = event.endCoordinates.screenY;
+      setIsKeyboardVisible(true);
       if (focusedInput.current !== null) {
         scrollFocusedInputIntoView(focusedInput.current);
       }
@@ -59,6 +61,7 @@ export default function useKeyboardScroll() {
     const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
       keyboardTop.current = null;
       focusedInput.current = null;
+      setIsKeyboardVisible(false);
     });
 
     return () => {
@@ -67,5 +70,5 @@ export default function useKeyboardScroll() {
     };
   }, [scrollFocusedInputIntoView]);
 
-  return { scrollViewRef, onInputFocus, onScroll };
+  return { scrollViewRef, onInputFocus, onScroll, isKeyboardVisible };
 }

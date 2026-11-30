@@ -131,7 +131,12 @@ export default function Login({
   const [subscriptionActionMessage, setSubscriptionActionMessage] = useState('');
   const identifierInputRef = useRef<TextInputInstance>(null);
   const passwordInputRef = useRef<TextInputInstance>(null);
-  const { scrollViewRef, onInputFocus, onScroll } = useKeyboardScroll();
+  const {
+    scrollViewRef,
+    onInputFocus,
+    onScroll,
+    isKeyboardVisible,
+  } = useKeyboardScroll();
 
   const handleSubmit = async () => {
     const trimmedIdentifier = identifier.trim();
@@ -278,7 +283,11 @@ export default function Login({
             className="flex-1"
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: Math.max(insets.bottom + 64, 72) },
+              {
+                paddingBottom: isKeyboardVisible
+                  ? Math.max(insets.bottom + 64, 72)
+                  : Math.max(insets.bottom + 24, 32),
+              },
             ]}
             automaticallyAdjustKeyboardInsets
             keyboardShouldPersistTaps="handled"

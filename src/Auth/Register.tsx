@@ -400,7 +400,12 @@ export default function Register({ onBack, onSubmitted }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [fetchingLocation, setFetchingLocation] = useState(false);
   const [currentLocation, setCurrentLocation] = useState('');
-  const { scrollViewRef, onInputFocus, onScroll } = useKeyboardScroll();
+  const {
+    scrollViewRef,
+    onInputFocus,
+    onScroll,
+    isKeyboardVisible,
+  } = useKeyboardScroll();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -757,7 +762,11 @@ export default function Register({ onBack, onSubmitted }: Props) {
           <View
             style={[
               styles.pageContainer,
-              { paddingBottom: Math.max(insets.bottom + 24, 32) },
+              {
+                paddingBottom: isKeyboardVisible
+                  ? Math.max(insets.bottom + 24, 32)
+                  : Math.max(insets.bottom + 12, 16),
+              },
             ]}
             className="flex-1 px-5 pt-3">
             <View className="w-full max-w-md flex-1 self-center">
@@ -835,7 +844,11 @@ export default function Register({ onBack, onSubmitted }: Props) {
                 <ScrollView
                   ref={scrollViewRef}
                   className="flex-1"
-                  contentContainerStyle={styles.formScrollContent}
+                  contentContainerStyle={
+                    isKeyboardVisible
+                      ? styles.formScrollContentKeyboard
+                      : styles.formScrollContent
+                  }
                   automaticallyAdjustKeyboardInsets
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
@@ -1420,6 +1433,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   formScrollContent: {
+    flexGrow: 1,
+  },
+  formScrollContentKeyboard: {
     flexGrow: 1,
     paddingBottom: 32,
   },
