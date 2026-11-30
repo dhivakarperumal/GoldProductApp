@@ -757,7 +757,7 @@ export default function Register({ onBack, onSubmitted }: Props) {
           <View
             style={[
               styles.pageContainer,
-              { paddingBottom: Math.max(insets.bottom + 12, 16) },
+              { paddingBottom: Math.max(insets.bottom + 24, 32) },
             ]}
             className="flex-1 px-5 pt-3">
             <View className="w-full max-w-md flex-1 self-center">
@@ -835,7 +835,7 @@ export default function Register({ onBack, onSubmitted }: Props) {
                 <ScrollView
                   ref={scrollViewRef}
                   className="flex-1"
-                  contentContainerClassName="flex-grow"
+                  contentContainerStyle={styles.formScrollContent}
                   automaticallyAdjustKeyboardInsets
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
@@ -1319,63 +1319,64 @@ export default function Register({ onBack, onSubmitted }: Props) {
                       </Text>
                     </View>
                   )}
-                </ScrollView>
-
-                <View className="mt-4 flex-row justify-between gap-3">
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={activeStep === 0 || submitting}
-                    onPress={() => setActiveStep(step => Math.max(step - 1, 0))}
-                    style={styles.previousButton}
-                    className="min-h-12 min-w-[118px] flex-row items-center justify-center rounded-2xl px-4 disabled:opacity-40">
-                    <ArrowLeft size={16} color="#F5E6B8" />
-                    <Text
-                      style={styles.previousButtonText}
-                      className="ml-2 text-sm font-bold">
-                      Previous
-                    </Text>
-                  </Pressable>
-                  {activeStep < STEPS.length - 1 ? (
+                  <View className="mt-4 flex-row justify-between gap-3">
                     <Pressable
                       accessibilityRole="button"
-                      onPress={goNext}
-                      style={styles.primaryButton}
-                      className="min-h-12 flex-1 flex-row items-center justify-center rounded-2xl px-5 active:opacity-90">
-                      <Text className="mr-2 text-sm font-bold text-white">
-                        Save &amp; Next
-                      </Text>
-                      <ArrowRight size={17} color="#FFFFFF" />
-                    </Pressable>
-                  ) : (
-                    <Pressable
-                      testID="register-submit"
-                      accessibilityRole="button"
-                      accessibilityState={{
-                        disabled:
-                          submitting || plansLoading || plans.length === 0,
-                      }}
-                      disabled={
-                        submitting || plansLoading || plans.length === 0
+                      disabled={activeStep === 0 || submitting}
+                      onPress={() =>
+                        setActiveStep(step => Math.max(step - 1, 0))
                       }
-                      onPress={submitRegistration}
-                      style={[
-                        styles.primaryButton,
-                        submitting || plansLoading || plans.length === 0
-                          ? styles.primaryButtonDisabled
-                          : null,
-                      ]}
-                      className="min-h-12 flex-1 flex-row items-center justify-center rounded-2xl px-5 active:opacity-90">
-                      {submitting ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <CheckCircle2 size={17} color="#FFFFFF" />
-                      )}
-                      <Text className="ml-2 text-sm font-bold text-white">
-                        {submitting ? 'Submitting...' : 'Save Gold Shop'}
+                      style={styles.previousButton}
+                      className="min-h-12 min-w-[118px] flex-row items-center justify-center rounded-2xl px-4 disabled:opacity-40">
+                      <ArrowLeft size={16} color="#F5E6B8" />
+                      <Text
+                        style={styles.previousButtonText}
+                        className="ml-2 text-sm font-bold">
+                        Previous
                       </Text>
                     </Pressable>
-                  )}
-                </View>
+                    {activeStep < STEPS.length - 1 ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={goNext}
+                        style={styles.primaryButton}
+                        className="min-h-12 flex-1 flex-row items-center justify-center rounded-2xl px-5 active:opacity-90">
+                        <Text className="mr-2 text-sm font-bold text-white">
+                          Save &amp; Next
+                        </Text>
+                        <ArrowRight size={17} color="#FFFFFF" />
+                      </Pressable>
+                    ) : (
+                      <Pressable
+                        testID="register-submit"
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          disabled:
+                            submitting || plansLoading || plans.length === 0,
+                        }}
+                        disabled={
+                          submitting || plansLoading || plans.length === 0
+                        }
+                        onPress={submitRegistration}
+                        style={[
+                          styles.primaryButton,
+                          submitting || plansLoading || plans.length === 0
+                            ? styles.primaryButtonDisabled
+                            : null,
+                        ]}
+                        className="min-h-12 flex-1 flex-row items-center justify-center rounded-2xl px-5 active:opacity-90">
+                        {submitting ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <CheckCircle2 size={17} color="#FFFFFF" />
+                        )}
+                        <Text className="ml-2 text-sm font-bold text-white">
+                          {submitting ? 'Submitting...' : 'Save Gold Shop'}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </ScrollView>
               </View>
 
               <Pressable
@@ -1417,6 +1418,10 @@ const styles = StyleSheet.create({
   },
   pageContainer: {
     flex: 1,
+  },
+  formScrollContent: {
+    flexGrow: 1,
+    paddingBottom: 32,
   },
   logoHalo: {
     backgroundColor: '#073327',

@@ -278,7 +278,7 @@ export default function Login({
             className="flex-1"
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: Math.max(insets.bottom + 24, 32) },
+              { paddingBottom: Math.max(insets.bottom + 64, 72) },
             ]}
             automaticallyAdjustKeyboardInsets
             keyboardShouldPersistTaps="handled"
