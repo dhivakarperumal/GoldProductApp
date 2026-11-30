@@ -42,6 +42,10 @@ import { mediaUrl, parseArray as parseImageArray } from '../Products/inventory';
 import DashboardMetricCard, {
   dashboardMetricPalettes,
 } from '../Components/DashboardMetricCard';
+import FilterBottomSheet, {
+  FilterChipGroup,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
 import { CustomDropdown, DatePicker } from '../Loans/FormControls';
 import { INDIAN_STATES_AND_UTS } from '../Loans/loanOptions';
 import type { Category, Metal } from '../Products/inventory';
@@ -640,9 +644,16 @@ export default function OrdersManagement({
   const [billEndDate, setBillEndDate] = useState('');
   const [billSearch, setBillSearch] = useState('');
   const [billTypeFilter, setBillTypeFilter] = useState('ALL');
+  const [billFiltersVisible, setBillFiltersVisible] = useState(false);
+  const [billDraftStartDate, setBillDraftStartDate] = useState('');
+  const [billDraftEndDate, setBillDraftEndDate] = useState('');
+  const [billDraftTypeFilter, setBillDraftTypeFilter] = useState('ALL');
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
   const [orderPaymentFilter, setOrderPaymentFilter] = useState('ALL');
+  const [orderFiltersVisible, setOrderFiltersVisible] = useState(false);
+  const [orderDraftStatusFilter, setOrderDraftStatusFilter] = useState('ALL');
+  const [orderDraftPaymentFilter, setOrderDraftPaymentFilter] = useState('ALL');
   const [orderDraft, setOrderDraft] = useState<OrderDraft>(emptyOrderDraft);
   const [billDraft, setBillDraft] = useState<BillDraft>(emptyBillDraft);
   const [orderSearchCatalog, setOrderSearchCatalog] = useState('');
@@ -1552,48 +1563,24 @@ export default function OrdersManagement({
           <SummaryCard id="billing-invoice-count" label="Total invoices" value={String(bills.length)} icon={FileText} palette="total_customers" />
         </View>
 
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-3">
-          <View className="mb-2 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
-            <Search size={17} color="#7B8A83" />
-            <TextInput
-              accessibilityLabel="Search bills"
-              value={billSearch}
-              onChangeText={setBillSearch}
-              placeholder="Invoice, customer or phone"
-              placeholderTextColor="#9AA6A1"
-              className="min-h-11 flex-1 px-2 text-sm text-[#173F35]"
-            />
-            {billSearch ? (
-              <Pressable accessibilityLabel="Clear bill search" onPress={() => setBillSearch('')}>
-                <X size={17} color="#7B8A83" />
-              </Pressable>
-            ) : null}
-          </View>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <DatePicker
-                label="From"
-                value={billStartDate}
-                onChange={setBillStartDate}
-                maximumDate={billEndDate ? new Date(`${billEndDate}T00:00:00`) : undefined}
-              />
-            </View>
-            <View className="flex-1">
-              <DatePicker
-                label="To"
-                value={billEndDate}
-                onChange={setBillEndDate}
-                minimumDate={billStartDate ? new Date(`${billStartDate}T00:00:00`) : undefined}
-              />
-            </View>
-          </View>
-          <CustomDropdown
-            label="Bill type"
-            value={billTypeFilter}
-            options={BILL_TYPE_OPTIONS}
-            onSelect={setBillTypeFilter}
-          />
-        </View>
+        <FilterSearchBar
+          search={billSearch}
+          onSearchChange={setBillSearch}
+          searchAccessibilityLabel="Search bills"
+          searchPlaceholder="Invoice, customer or phone"
+          onOpenFilters={() => {
+            setBillDraftStartDate(billStartDate);
+            setBillDraftEndDate(billEndDate);
+            setBillDraftTypeFilter(billTypeFilter);
+            setBillFiltersVisible(true);
+          }}
+          activeFilterCount={
+            Number(Boolean(billStartDate)) +
+            Number(Boolean(billEndDate)) +
+            Number(billTypeFilter !== 'ALL')
+          }
+          testIDPrefix="billing"
+        />
 
         <View className="mb-2 flex-row items-center justify-between">
           <View>
@@ -1715,6 +1702,54 @@ export default function OrdersManagement({
         ))}
       </View>
     </ScrollView>
+    <FilterBottomSheet
+      visible={billFiltersVisible}
+      title="Billing filters"
+      onClose={() => setBillFiltersVisible(false)}
+      onReset={() => {
+        setBillDraftStartDate('');
+        setBillDraftEndDate('');
+        setBillDraftTypeFilter('ALL');
+      }}
+      onApply={() => {
+        setBillStartDate(billDraftStartDate);
+        setBillEndDate(billDraftEndDate);
+        setBillTypeFilter(billDraftTypeFilter);
+        setBillFiltersVisible(false);
+      }}>
+      <View className="mb-4 flex-row gap-2">
+        <View className="flex-1">
+          <DatePicker
+            label="From"
+            value={billDraftStartDate}
+            onChange={setBillDraftStartDate}
+            maximumDate={
+              billDraftEndDate
+                ? new Date(`${billDraftEndDate}T00:00:00`)
+                : undefined
+            }
+          />
+        </View>
+        <View className="flex-1">
+          <DatePicker
+            label="To"
+            value={billDraftEndDate}
+            onChange={setBillDraftEndDate}
+            minimumDate={
+              billDraftStartDate
+                ? new Date(`${billDraftStartDate}T00:00:00`)
+                : undefined
+            }
+          />
+        </View>
+      </View>
+      <FilterChipGroup
+        label="Bill type"
+        value={billDraftTypeFilter}
+        options={BILL_TYPE_OPTIONS}
+        onSelect={setBillDraftTypeFilter}
+      />
+    </FilterBottomSheet>
     <Pressable
         testID="billing-new-button"
         accessibilityRole="button"
@@ -2273,36 +2308,22 @@ export default function OrdersManagement({
           <SummaryCard id="orders-outstanding" label="Outstanding" value={currency(orderOutstanding)} icon={CreditCard} palette="low_stock_products" />
         </View>
 
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-3">
-          <View className="mb-2 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
-            <Search size={17} color="#7B8A83" />
-            <TextInput
-              accessibilityLabel="Search take orders"
-              value={orderSearch}
-              onChangeText={setOrderSearch}
-              placeholder="Search order, customer or phone"
-              placeholderTextColor="#9AA6A1"
-              className="min-h-11 flex-1 px-2 text-sm text-[#173F35]"
-            />
-            {orderSearch ? (
-              <Pressable accessibilityLabel="Clear order search" onPress={() => setOrderSearch('')}>
-                <X size={17} color="#7B8A83" />
-              </Pressable>
-            ) : null}
-          </View>
-          <CustomDropdown
-            label="Order status"
-            value={orderStatusFilter}
-            options={ORDER_STATUS_FILTERS}
-            onSelect={setOrderStatusFilter}
-          />
-          <CustomDropdown
-            label="Payment status"
-            value={orderPaymentFilter}
-            options={PAYMENT_STATUS_FILTERS}
-            onSelect={setOrderPaymentFilter}
-          />
-        </View>
+        <FilterSearchBar
+          search={orderSearch}
+          onSearchChange={setOrderSearch}
+          searchAccessibilityLabel="Search take orders"
+          searchPlaceholder="Search order, customer or phone"
+          onOpenFilters={() => {
+            setOrderDraftStatusFilter(orderStatusFilter);
+            setOrderDraftPaymentFilter(orderPaymentFilter);
+            setOrderFiltersVisible(true);
+          }}
+          activeFilterCount={
+            Number(orderStatusFilter !== 'ALL') +
+            Number(orderPaymentFilter !== 'ALL')
+          }
+          testIDPrefix="take-orders"
+        />
 
         <View className="mb-2 flex-row items-center justify-between">
           <View>
@@ -2449,6 +2470,32 @@ export default function OrdersManagement({
         })}
       </View>
     </ScrollView>
+    <FilterBottomSheet
+      visible={orderFiltersVisible}
+      title="Take order filters"
+      onClose={() => setOrderFiltersVisible(false)}
+      onReset={() => {
+        setOrderDraftStatusFilter('ALL');
+        setOrderDraftPaymentFilter('ALL');
+      }}
+      onApply={() => {
+        setOrderStatusFilter(orderDraftStatusFilter);
+        setOrderPaymentFilter(orderDraftPaymentFilter);
+        setOrderFiltersVisible(false);
+      }}>
+      <FilterChipGroup
+        label="Order status"
+        value={orderDraftStatusFilter}
+        options={ORDER_STATUS_FILTERS}
+        onSelect={setOrderDraftStatusFilter}
+      />
+      <FilterChipGroup
+        label="Payment status"
+        value={orderDraftPaymentFilter}
+        options={PAYMENT_STATUS_FILTERS}
+        onSelect={setOrderDraftPaymentFilter}
+      />
+    </FilterBottomSheet>
     <Pressable
         testID="tack-new-button"
         accessibilityRole="button"

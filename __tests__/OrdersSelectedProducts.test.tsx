@@ -210,3 +210,53 @@ test('opens the billing cards list from the bill product selection screen', asyn
   expect(renderer.root.findByProps({ testID: 'billing-new-button' })).toBeDefined();
   expect(onFormVisibilityChange).toHaveBeenLastCalledWith(false);
 });
+
+test(
+  'opens pinned filter sheets on billing and take-order lists',
+  async () => {
+    mockGet.mockResolvedValue({ data: [] });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CustomAlertProvider>
+          <OrdersManagement requestedSection="billing" />
+        </CustomAlertProvider>,
+      );
+      await new Promise<void>(resolve => setImmediate(resolve));
+    });
+    act(() => {
+      renderer.root
+        .findByProps({ testID: 'billing-filter-button' })
+        .props.onPress();
+    });
+    expect(
+      renderer.root.findAll(node => node.props.visible === true).length,
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findByProps({ testID: 'filter-sheet-actions' }).props.style,
+    ).toEqual({ paddingBottom: 24 });
+    act(() => renderer.unmount());
+
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CustomAlertProvider>
+          <OrdersManagement requestedSection="orders" />
+        </CustomAlertProvider>,
+      );
+      await new Promise<void>(resolve => setImmediate(resolve));
+    });
+    act(() => {
+      renderer.root
+        .findByProps({ testID: 'take-orders-filter-button' })
+        .props.onPress();
+    });
+    expect(
+      renderer.root.findAll(node => node.props.visible === true).length,
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findByProps({ testID: 'filter-sheet-actions' }).props.style,
+    ).toEqual({ paddingBottom: 24 });
+  },
+  15000,
+);
