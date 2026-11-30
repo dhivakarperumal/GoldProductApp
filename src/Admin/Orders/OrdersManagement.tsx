@@ -1811,7 +1811,7 @@ export default function OrdersManagement({
   const billProductActionFooterStyle = {
     paddingBottom:
       billFormStep === 'products' && !billDraft.tackOrder
-        ? 0
+      ? 12
         : Math.max(insets.bottom, 12),
   };
 

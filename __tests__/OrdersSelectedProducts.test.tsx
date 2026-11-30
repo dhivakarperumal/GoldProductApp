@@ -173,7 +173,7 @@ test('opens a new bill from the Orders Billing shortcut and keeps Next Details',
   expect(
     renderer.root.findByProps({ testID: 'billing-product-action-footer' }).props
       .style,
-  ).toEqual({ paddingBottom: 0 });
+  ).toEqual({ paddingBottom: 12 });
   for (const testID of [
     'billing-view-selected-products',
     'billing-view-cards',
