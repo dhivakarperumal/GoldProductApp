@@ -19,3 +19,11 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+subprojects { subproject ->
+    if (subproject.name == "react-native-print") {
+        subproject.afterEvaluate {
+            subproject.android.compileSdkVersion rootProject.ext.compileSdkVersion
+        }
+    }
+}
