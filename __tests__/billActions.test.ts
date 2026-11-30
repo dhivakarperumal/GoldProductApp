@@ -17,7 +17,10 @@ jest.mock('../src/api', () => ({
   default: { get: (...args: unknown[]) => mockGet(...args) },
 }));
 
-import { printBillReceipt } from '../src/Admin/Orders/billActions';
+import {
+  printBillReceipt,
+  printTakeOrderReceipt,
+} from '../src/Admin/Orders/billActions';
 
 const bill = {
   id: 8,
@@ -54,6 +57,44 @@ const bill = {
   total_amount: 9265,
   paid_amount: 1000,
   balance_due: 8265,
+  created_at: '2026-11-27T09:00:00.000Z',
+};
+
+const takeOrder = {
+  order_no: 'TO-009',
+  order_status: 'Ready',
+  payment_status: 'PARTIAL',
+  customer: {
+    name: 'A & B Jewellers',
+    phone: '9876543210',
+    email: '',
+    address: 'Main Street',
+    city: 'Tirupattur',
+    district: 'Vellore',
+    state: 'Tamil Nadu',
+    pincode: '635601',
+  },
+  items: [{
+    product_name: 'Gold Necklace',
+    category: 'Necklace',
+    purity: '22K / 916',
+    variant_color: 'Yellow',
+    variant_size: 'M',
+    quantity: 2,
+    price: 25000,
+    total_price: 50000,
+    net_gold_weight: 20,
+  }],
+  sub_total: 50000,
+  gst_included: false,
+  gst_rate: 3,
+  gst_amount: 1500,
+  discount_type: 'Fixed',
+  discount_value: 1000,
+  discount_amount: 1000,
+  total_amount: 50500,
+  advance_amount: 10000,
+  balance_due: 40500,
   created_at: '2026-11-27T09:00:00.000Z',
 };
 
@@ -102,4 +143,28 @@ test('reports when the generated receipt PDF is missing', async () => {
     'The bill PDF could not be generated.',
   );
   expect(mockChooser).not.toHaveBeenCalled();
+});
+
+test('creates a take-order PDF with customer, items, status, and payment details', async () => {
+  mockGeneratePDF.mockResolvedValueOnce({
+    filePath: '/documents/take-order-TO-009.pdf',
+  });
+  const filePath = await printTakeOrderReceipt(takeOrder);
+
+  expect(filePath).toBe('/documents/take-order-TO-009.pdf');
+  expect(mockGet).toHaveBeenCalledWith('/receipt-settings');
+  const generated = mockGeneratePDF.mock.calls[0][0] as {
+    html: string;
+    fileName: string;
+  };
+  expect(generated.fileName).toBe('take-order-TO-009');
+  expect(generated.html).toContain('Take Order');
+  expect(generated.html).toContain('A &amp; B Jewellers');
+  expect(generated.html).toContain('Yellow · M · 20 g');
+  expect(generated.html).toContain('Status: Ready');
+  expect(generated.html).toContain('Balance due');
+  expect(mockChooser).toHaveBeenCalledWith(
+    '/documents/take-order-TO-009.pdf',
+    expect.objectContaining({ title: 'Print take order PDF' }),
+  );
 });

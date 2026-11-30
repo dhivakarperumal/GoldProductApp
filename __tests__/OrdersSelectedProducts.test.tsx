@@ -260,3 +260,56 @@ test(
   },
   15000,
 );
+
+test(
+  'shows a print action for take orders',
+  async () => {
+    mockGet.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/tack-orders'
+          ? {
+              data: [{
+                id: 21,
+                order_no: 'TO-021',
+                order_status: 'Ready',
+                payment_status: 'PARTIAL',
+                customer: { name: 'Customer', phone: '9876543210' },
+                items: [{
+                  product_id: 14,
+                  product_name: 'Necklace',
+                  quantity: 1,
+                  price: 25000,
+                }],
+                sub_total: 25000,
+                gst_included: false,
+                gst_rate: 0,
+                gst_amount: 0,
+                discount_type: 'Percent',
+                discount_value: 0,
+                discount_amount: 0,
+                total_amount: 25000,
+                advance_amount: 5000,
+                balance_due: 20000,
+              }],
+            }
+          : { data: [] },
+      ),
+    );
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CustomAlertProvider>
+          <OrdersManagement requestedSection="orders" />
+        </CustomAlertProvider>,
+      );
+      await new Promise<void>(resolve => setImmediate(resolve));
+    });
+
+    expect(
+      renderer.root.findByProps({ testID: 'print-take-order-21' }).props
+        .accessibilityLabel,
+    ).toBe('Print take order TO-021');
+  },
+  15000,
+);

@@ -51,7 +51,7 @@ import { INDIAN_STATES_AND_UTS } from '../Loans/loanOptions';
 import type { Category, Metal } from '../Products/inventory';
 import CreateBillScreen from './CreateBillScreen';
 import CreateTackOrderScreen from './CreateTackOrderScreen';
-import { printBillReceipt } from './billActions';
+import { printBillReceipt, printTakeOrderReceipt } from './billActions';
 
 type Section = 'billing' | 'orders';
 type PaymentType = 'FULL_PAYMENT' | 'EXCHANGE_GOLD';
@@ -661,6 +661,7 @@ export default function OrdersManagement({
   const [orderSaving, setOrderSaving] = useState(false);
   const [billSaving, setBillSaving] = useState(false);
   const [printingBillId, setPrintingBillId] = useState<string | null>(null);
+  const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [editingBillId, setEditingBillId] = useState<number | string | null>(null);
   const [viewingBill, setViewingBill] = useState<Bill | null>(null);
@@ -1461,6 +1462,20 @@ export default function OrdersManagement({
       console.error('[Billing] Could not print bill:', error);
     } finally {
       setPrintingBillId(null);
+    }
+  };
+
+  const printTakeOrder = async (order: TackOrder) => {
+    if (printingOrderId) return;
+    setPrintingOrderId(String(order.id));
+    try {
+      await printTakeOrderReceipt(order);
+    } catch (error) {
+      const message = errorText(error, 'Could not prepare the take order PDF.');
+      showAlert('Could not print take order', message, { variant: 'error' });
+      console.error('[Orders] Could not print take order:', error);
+    } finally {
+      setPrintingOrderId(null);
     }
   };
 
@@ -2441,6 +2456,22 @@ export default function OrdersManagement({
                   </Text>
                 </View>
               </View>
+              <Pressable
+                testID={`print-take-order-${String(order.id)}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Print take order ${order.order_no}`}
+                disabled={printingOrderId !== null}
+                onPress={() => void printTakeOrder(order)}
+                className="min-h-11 flex-row items-center justify-center rounded-xl border border-[#B8D7C8] bg-[#EAF3EF] disabled:opacity-50">
+                {printingOrderId === String(order.id) ? (
+                  <ActivityIndicator size="small" color="#07564B" />
+                ) : (
+                  <Printer size={16} color="#07564B" />
+                )}
+                <Text className="ml-2 text-sm font-extrabold text-[#07564B]">
+                  {printingOrderId === String(order.id) ? 'Preparing…' : 'Print order'}
+                </Text>
+              </Pressable>
               {status !== 'Completed' ? (
                 <CustomDropdown
                   label="Update order status"

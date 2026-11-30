@@ -47,6 +47,44 @@ type BillReceipt = {
   created_at?: string;
 };
 
+type TakeOrderReceipt = {
+  order_no: string;
+  order_status: string;
+  payment_status: string;
+  customer: {
+    name: string;
+    phone: string;
+    email?: string;
+    address: string;
+    city?: string;
+    district?: string;
+    state?: string;
+    pincode?: string;
+  };
+  items: Array<{
+    product_name: string;
+    category?: string;
+    purity?: string;
+    variant_color?: string;
+    variant_size?: string;
+    quantity: number;
+    price: number | string;
+    total_price?: number | string;
+    net_gold_weight?: number | string;
+  }>;
+  sub_total: number | string;
+  gst_included: boolean;
+  gst_rate: number | string;
+  gst_amount: number | string;
+  discount_type: string;
+  discount_value: number | string;
+  discount_amount: number | string;
+  total_amount: number | string;
+  advance_amount: number | string;
+  balance_due: number | string;
+  created_at?: string;
+};
+
 type ReceiptSettings = {
   shopName: string;
   logoUrl: string;
@@ -215,6 +253,119 @@ function receiptHtml(bill: BillReceipt, settings: ReceiptSettings): string {
     </html>`;
 }
 
+function takeOrderHtml(order: TakeOrderReceipt, settings: ReceiptSettings): string {
+  const logo = settings.logoUrl ? mediaUrl(settings.logoUrl) : undefined;
+  const customerAddress = [
+    order.customer.address,
+    order.customer.city,
+    order.customer.district,
+    order.customer.state,
+    order.customer.pincode,
+  ].filter(Boolean).join(', ');
+  const customerContact = [
+    order.customer.phone,
+    order.customer.email,
+  ].filter(Boolean).join(' · ');
+  const contactDetails = [settings.phone, settings.email].filter(Boolean).join(' · ');
+  const productRows = order.items.map(item => {
+    const total = Number(item.total_price) || Number(item.price) * item.quantity;
+    const details = [
+      item.category,
+      item.purity,
+      item.variant_color,
+      item.variant_size,
+      item.net_gold_weight ? `${item.net_gold_weight} g` : '',
+    ].filter(Boolean).join(' · ');
+    return `
+      <tr>
+        <td>${escapeHtml(item.product_name)}${details ? `<small>${escapeHtml(details)}</small>` : ''}</td>
+        <td class="number">${item.quantity}</td>
+        <td class="number">${currency(item.price)}</td>
+        <td class="number">${currency(total)}</td>
+      </tr>`;
+  }).join('');
+  const discountLabel = order.discount_type === 'Percent'
+    ? `Discount (${escapeHtml(order.discount_value)}%)`
+    : `Discount (${currency(order.discount_value)})`;
+
+  return `<!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style>
+          * { box-sizing: border-box; }
+          body { margin: 0; padding: 18px; color: #173F35; font-family: Arial, sans-serif; font-size: 12px; }
+          .receipt { max-width: 760px; margin: 0 auto; }
+          header { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 16px; border-bottom: 2px solid #07564B; }
+          .brand { display: flex; align-items: flex-start; gap: 12px; }
+          .logo { width: 58px; height: 58px; object-fit: contain; }
+          h1 { margin: 0 0 5px; font-size: 20px; }
+          h2 { margin: 0 0 5px; font-size: 18px; text-align: right; }
+          p { margin: 3px 0; color: #52645F; }
+          .order-meta { text-align: right; }
+          .customer { margin: 18px 0; padding: 12px; border: 1px solid #DDE6E0; border-radius: 8px; }
+          .customer strong { display: block; margin-bottom: 5px; }
+          h3 { margin: 20px 0 8px; font-size: 13px; }
+          table { width: 100%; border-collapse: collapse; }
+          th, td { padding: 9px 7px; border-bottom: 1px solid #E6E9E3; text-align: left; vertical-align: top; }
+          th { background: #EAF3EF; color: #173F35; font-size: 10px; text-transform: uppercase; }
+          .number { text-align: right; white-space: nowrap; }
+          small { display: block; margin-top: 3px; color: #6B7E76; font-size: 10px; }
+          .totals { width: 320px; max-width: 100%; margin: 16px 0 0 auto; }
+          .totals td { padding: 6px; border: 0; }
+          .grand-total td { padding-top: 10px; border-top: 2px solid #07564B; color: #07564B; font-size: 15px; font-weight: bold; }
+          .footer { margin-top: 26px; padding-top: 12px; border-top: 1px solid #DDE6E0; text-align: center; }
+          @page { size: A4 portrait; margin: 12mm; }
+          @media print { body { padding: 0; } }
+        </style>
+      </head>
+      <body>
+        <article class="receipt">
+          <header>
+            <div class="brand">
+              ${logo ? `<img class="logo" src="${escapeHtml(logo)}" alt="" />` : ''}
+              <div>
+                <h1>${escapeHtml(settings.shopName)}</h1>
+                <p>${escapeHtml(settings.address)}</p>
+                ${contactDetails ? `<p>${escapeHtml(contactDetails)}</p>` : ''}
+                ${settings.gstNumber ? `<p>GSTIN: ${escapeHtml(settings.gstNumber)}</p>` : ''}
+              </div>
+            </div>
+            <div class="order-meta">
+              <h2>Take Order</h2>
+              <p><strong>${escapeHtml(order.order_no)}</strong></p>
+              <p>Date: ${escapeHtml(date(order.created_at))}</p>
+              <p>Status: ${escapeHtml(order.order_status)}</p>
+              <p>Payment: ${escapeHtml(order.payment_status)}</p>
+            </div>
+          </header>
+          <section class="customer">
+            <strong>Customer: ${escapeHtml(order.customer.name || 'Customer')}</strong>
+            ${customerContact ? `<p>${escapeHtml(customerContact)}</p>` : ''}
+            ${customerAddress ? `<p>${escapeHtml(customerAddress)}</p>` : ''}
+          </section>
+          <h3>Products</h3>
+          <table>
+            <thead><tr><th>Product</th><th class="number">Qty</th><th class="number">Unit price</th><th class="number">Amount</th></tr></thead>
+            <tbody>${productRows}</tbody>
+          </table>
+          <table class="totals">
+            <tbody>
+              <tr><td>Subtotal</td><td class="number">${currency(order.sub_total)}</td></tr>
+              <tr><td>${discountLabel}</td><td class="number">−${currency(order.discount_amount)}</td></tr>
+              <tr><td>GST (${escapeHtml(order.gst_rate)}%)${order.gst_included ? ' · included' : ''}</td><td class="number">${currency(order.gst_amount)}</td></tr>
+              <tr class="grand-total"><td>Total</td><td class="number">${currency(order.total_amount)}</td></tr>
+              <tr><td>Advance paid</td><td class="number">${currency(order.advance_amount)}</td></tr>
+              <tr><td>Balance due</td><td class="number">${currency(order.balance_due)}</td></tr>
+            </tbody>
+          </table>
+          <p class="footer">${escapeHtml(settings.footerMessage)}</p>
+        </article>
+      </body>
+    </html>`;
+}
+
 export async function printBillReceipt(bill: BillReceipt): Promise<string> {
   const settingsResponse = await api.get<unknown>('/receipt-settings');
   const settings = readReceiptSettings(settingsResponse.data);
@@ -231,6 +382,26 @@ export async function printBillReceipt(bill: BillReceipt): Promise<string> {
   await open.chooser(pdf.filePath, {
     mime: 'application/pdf',
     title: 'Print bill PDF',
+  });
+  return pdf.filePath;
+}
+
+export async function printTakeOrderReceipt(order: TakeOrderReceipt): Promise<string> {
+  const settingsResponse = await api.get<unknown>('/receipt-settings');
+  const settings = readReceiptSettings(settingsResponse.data);
+  const fileName = `take-order-${String(order.order_no).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const pdf = await generatePDF({
+    html: takeOrderHtml(order, settings),
+    fileName,
+    directory: 'Documents',
+    shouldPrintBackgrounds: true,
+  });
+  if (!pdf.filePath || !(await fs.exists(pdf.filePath))) {
+    throw new Error('The take order PDF could not be generated.');
+  }
+  await open.chooser(pdf.filePath, {
+    mime: 'application/pdf',
+    title: 'Print take order PDF',
   });
   return pdf.filePath;
 }
