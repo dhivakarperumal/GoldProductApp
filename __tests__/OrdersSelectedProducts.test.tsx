@@ -168,3 +168,45 @@ test('opens a new bill from the Orders Billing shortcut and keeps Next Details',
     renderer.root.findByProps({ testID: 'billing-customer-details' }),
   ).toBeDefined();
 });
+
+test('opens the billing cards list from the bill product selection screen', async () => {
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/products/mine'
+        ? {
+            data: {
+              products: [],
+              pagination: { totalPages: 1 },
+            },
+          }
+        : { data: [] },
+    ),
+  );
+  const onFormVisibilityChange = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement
+          requestedSection="billing"
+          sectionRequestKey={1}
+          onFormVisibilityChange={onFormVisibilityChange}
+        />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(
+    renderer.root.findByProps({ testID: 'billing-view-cards' }),
+  ).toBeDefined();
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'billing-view-cards' }).props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(renderer.root.findAllByProps({ testID: 'create-bill-screen' })).toHaveLength(0);
+  expect(renderer.root.findByProps({ testID: 'billing-new-button' })).toBeDefined();
+  expect(onFormVisibilityChange).toHaveBeenLastCalledWith(false);
+});

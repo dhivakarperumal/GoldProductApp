@@ -1724,6 +1724,11 @@ export default function OrdersManagement({
     </>
   );
 
+  const returnToBillsList = () => {
+    onFormVisibilityChange?.(false);
+    setBillPage('list');
+  };
+
   const renderBillForm = () => (
     <View className="flex-1">
       <ScrollView
@@ -2178,6 +2183,16 @@ export default function OrdersManagement({
                 </View>
               </Pressable>
             ) : null}
+            <Pressable
+              testID="billing-view-cards"
+              accessibilityRole="button"
+              accessibilityLabel="View billing cards"
+              onPress={returnToBillsList}
+              className="mb-2 min-h-11 items-center justify-center rounded-xl border border-[#07564B] bg-white">
+              <Text className="text-xs font-extrabold text-[#07564B]">
+                View billing cards
+              </Text>
+            </Pressable>
             <Pressable
               testID="billing-next-button"
               accessibilityRole="button"
@@ -2824,10 +2839,7 @@ export default function OrdersManagement({
             : (
                 <CreateBillScreen
                   title={editingBillId ? 'Edit bill' : 'Create a new bill'}
-                  onBack={() => {
-                    onFormVisibilityChange?.(false);
-                    setBillPage('list');
-                  }}>
+                  onBack={returnToBillsList}>
                   {renderBillForm()}
                 </CreateBillScreen>
               )
