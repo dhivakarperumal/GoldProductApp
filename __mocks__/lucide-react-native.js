@@ -13,6 +13,7 @@ module.exports = {
   ArrowUpRight: MockIcon,
   Bell: MockIcon,
   Building2: MockIcon,
+  Camera: MockIcon,
   CalendarDays: MockIcon,
   ChartNoAxesColumn: MockIcon,
   ChartNoAxesColumnIncreasing: MockIcon,

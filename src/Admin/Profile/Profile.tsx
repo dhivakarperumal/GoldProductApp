@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,6 +12,7 @@ import {
   Switch,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -31,9 +32,10 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import api, { API_BASE_URL } from '../../api';
+import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 
 type ProfileData = {
@@ -116,6 +118,9 @@ function getProfileImageUri(path: string | undefined) {
 
 export default function Profile({ onLogout }: { onLogout: () => void }) {
   const { showAlert } = useCustomAlert();
+  const insets = useSafeAreaInsets();
+  const { scrollViewRef, onInputFocus, onScroll, isKeyboardVisible } =
+    useKeyboardScroll();
   const [profile, setProfile] = useState<ProfileData>({
     notification_preferences: { email: true, orders: true },
   });
@@ -144,6 +149,12 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
   const [showDeactivationPassword, setShowDeactivationPassword] =
     useState(false);
   const [deactivating, setDeactivating] = useState(false);
+  const profileInputRefs = useRef<
+    Partial<Record<EditableField, TextInputInstance | null>>
+  >({});
+  const passwordInputRefs = useRef<
+    Partial<Record<'current' | 'next' | 'confirm', TextInputInstance | null>>
+  >({});
 
   const loadProfile = useCallback(async () => {
     try {
@@ -472,11 +483,24 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
 
   return (
     <>
-      <View className="flex-1 bg-[#F8F7F2]">
+      <KeyboardAvoidingView
+        className="flex-1 bg-[#F8F7F2]"
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <ScrollView
           testID="admin-profile"
+          ref={scrollViewRef}
           className="flex-1 bg-[#F8F7F2]"
           contentContainerClassName="px-4 py-5"
+          contentContainerStyle={
+            isKeyboardVisible
+              ? { paddingBottom: Math.max(insets.bottom + 176, 192) }
+              : undefined
+          }
+          automaticallyAdjustKeyboardInsets
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          scrollEventThrottle={16}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -596,6 +620,13 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
                       {label}
                     </Text>
                     <TextInput
+                      ref={input => {
+                        profileInputRefs.current[field] = input;
+                      }}
+                      onFocus={() => {
+                        const input = profileInputRefs.current[field];
+                        if (input) onInputFocus(input);
+                      }}
                       value={profile[field] || ''}
                       onChangeText={value => updateField(field, value)}
                       placeholder={
@@ -709,6 +740,13 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
                   </Text>
                   <View className="flex-row items-center rounded-xl border border-[#E5E7EB] pr-3">
                     <TextInput
+                      ref={input => {
+                        passwordInputRefs.current[key] = input;
+                      }}
+                      onFocus={() => {
+                        const input = passwordInputRefs.current[key];
+                        if (input) onInputFocus(input);
+                      }}
                       value={passwords[key]}
                       onChangeText={value =>
                         setPasswords(current => ({ ...current, [key]: value }))
@@ -919,7 +957,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
             </View>
           ) : null}
         </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
 
       <Modal
         visible={showDeactivationModal}
