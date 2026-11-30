@@ -23,6 +23,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
@@ -145,6 +146,7 @@ function stockStatusClasses(status?: string) {
 
 export default function AllProducts({ onNavigate }: Props) {
   const { showAlert } = useCustomAlert();
+  const insets = useSafeAreaInsets();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [purities, setPurities] = useState<string[]>([]);
@@ -529,7 +531,7 @@ export default function AllProducts({ onNavigate }: Props) {
           />
           <View
             testID="product-filters-sheet"
-            className="max-h-[85%] rounded-t-3xl bg-[#F8F7F2] px-4 pb-6 pt-3">
+            className="max-h-[85%] rounded-t-3xl bg-[#F8F7F2] px-4 pt-3">
             <View className="mb-3 h-1 w-10 self-center rounded-full bg-[#D5DDD8]" />
             <View className="mb-2 flex-row items-center justify-between">
               <View>
@@ -606,12 +608,17 @@ export default function AllProducts({ onNavigate }: Props) {
                 onSelect={value => updateDraftFilter('sortBy', value)}
               />
             </ScrollView>
-            <View className="mt-2 flex-row gap-3 border-t border-[#E6E9E3] pt-3">
+            <View
+              style={{
+                marginHorizontal: -16,
+                paddingBottom: Math.max(insets.bottom, 12),
+              }}
+              className="mt-2 flex-row gap-3 border-t border-[#176B5F] bg-[#07564B] px-4 pb-3 pt-3">
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setDraftFilters(DEFAULT_FILTERS)}
-                className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#DDE6E0] bg-white">
-                <Text className="text-sm font-bold text-[#52645F]">
+                className="min-h-12 flex-1 items-center justify-center rounded-xl border border-white/40 bg-white/10">
+                <Text className="text-sm font-bold text-white">
                   Reset
                 </Text>
               </Pressable>
@@ -619,8 +626,8 @@ export default function AllProducts({ onNavigate }: Props) {
                 testID="products-apply-filters"
                 accessibilityRole="button"
                 onPress={applyFilters}
-                className="min-h-12 flex-[2] items-center justify-center rounded-xl bg-[#07564B]">
-                <Text className="text-sm font-extrabold text-white">
+                className="min-h-12 flex-[2] items-center justify-center rounded-xl bg-white">
+                <Text className="text-sm font-extrabold text-[#07564B]">
                   Apply filters
                 </Text>
               </Pressable>
