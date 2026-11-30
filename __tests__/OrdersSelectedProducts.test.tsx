@@ -1,0 +1,106 @@
+import React from 'react';
+import ReactTestRenderer, { act } from 'react-test-renderer';
+import OrdersManagement from '../src/Admin/Orders/OrdersManagement';
+import { CustomAlertProvider } from '../src/Components/CustomAlert';
+
+const mockGet = jest.fn();
+
+jest.mock('../src/api', () => ({
+  __esModule: true,
+  default: {
+    get: (...args: unknown[]) => mockGet(...args),
+  },
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 24, left: 0 }),
+}));
+
+jest.mock('@react-native-community/datetimepicker', () => ({
+  __esModule: true,
+  default: () => null,
+  DateTimePickerAndroid: { open: jest.fn() },
+}));
+
+jest.mock('react-native-blob-util', () => ({
+  fs: {},
+  open: jest.fn(),
+}));
+
+jest.mock('react-native-html-to-pdf', () => ({
+  generatePDF: jest.fn(),
+}));
+
+test('edits take-order net weight in the selected products sheet and keeps its footer above the safe area', async () => {
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/products/mine'
+        ? {
+            data: {
+              products: [
+                {
+                  id: 14,
+                  name: 'Necklace',
+                  product_code: 'GO-14',
+                  category: 'Necklace',
+                  metal_type: 'Gold',
+                  purity: '22K',
+                  net_weight: '20',
+                  status: 'Active',
+                },
+              ],
+              pagination: { totalPages: 1 },
+            },
+          }
+        : { data: [] },
+    ),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement requestedSection="orders" />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'tack-new-button' }).props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Add Necklace to take order' })
+      .props.onPress();
+  });
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'take-order-view-selected-products' })
+      .props.onPress();
+  });
+
+  const weightInput = renderer.root.findByProps({
+    accessibilityLabel: 'Net weight in selected products for Necklace',
+  });
+  expect(weightInput.props.value).toBe('20');
+  expect(
+    renderer.root.findByProps({ testID: 'selected-products-modal-header' })
+      .props.className,
+  ).toContain('bg-[#07564B]');
+  expect(
+    renderer.root.findByProps({ testID: 'selected-products-modal-footer' })
+      .props.style,
+  ).toEqual({ paddingBottom: 24 });
+
+  await act(async () => {
+    weightInput.props.onChangeText('25.5');
+  });
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Net weight for Necklace' })
+      .props.value,
+  ).toBe('25.5');
+});

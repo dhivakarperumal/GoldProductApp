@@ -2904,15 +2904,17 @@ export default function OrdersManagement({
           />
           <View
             testID="selected-products-modal"
-            className="max-h-[78%] rounded-t-3xl bg-[#F8F7F2] p-4">
-            <View className="mb-3 flex-row items-center justify-between">
+            className="max-h-[85%] rounded-t-3xl bg-[#F8F7F2] px-4 pt-4">
+            <View
+              testID="selected-products-modal-header"
+              className="-mx-4 -mt-4 mb-3 flex-row items-center justify-between rounded-t-3xl bg-[#07564B] px-4 pb-4 pt-5">
               <View>
-                <Text className="text-[10px] font-bold uppercase tracking-wider text-[#6B7E76]">
+                <Text className="text-[10px] font-bold uppercase tracking-wider text-white/70">
                   {selectedProductsModal === 'billing'
                     ? 'Billing'
                     : 'Take order'}
                 </Text>
-                <Text className="mt-1 text-lg font-black text-[#173F35]">
+                <Text className="mt-1 text-lg font-black text-white">
                   Selected products
                 </Text>
               </View>
@@ -2921,11 +2923,14 @@ export default function OrdersManagement({
                 accessibilityRole="button"
                 accessibilityLabel="Close selected products"
                 onPress={() => setSelectedProductsModal(null)}
-                className="h-10 w-10 items-center justify-center rounded-xl bg-white">
-                <X size={19} color="#52645F" />
+                className="h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                <X size={19} color="#FFFFFF" />
               </Pressable>
             </View>
-            <ScrollView>
+            <ScrollView
+              className="shrink"
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
               {selectedProductsModal === 'billing' ? (
                 billDraft.items.length > 0 ? (
                   billDraft.items.map((item, index) => (
@@ -2961,31 +2966,63 @@ export default function OrdersManagement({
                   orderDraft.items.map(item => (
                     <View
                       key={item.key}
-                      className="mb-2 flex-row items-center rounded-xl bg-white p-3">
-                      {item.image ? (
-                        <Image
-                          source={{ uri: item.image }}
-                          className="mr-3 h-10 w-10 rounded-lg bg-[#EAF3EF]"
-                        />
-                      ) : (
-                        <View className="mr-3 h-10 w-10 items-center justify-center rounded-lg bg-[#EAF3EF]">
-                          <Package size={18} color="#07564B" />
+                      className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-3">
+                      <View className="flex-row items-center">
+                        {item.image ? (
+                          <Image
+                            source={{ uri: item.image }}
+                            className="mr-3 h-12 w-12 rounded-xl bg-[#EAF3EF]"
+                          />
+                        ) : (
+                          <View className="mr-3 h-12 w-12 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                            <Package size={18} color="#07564B" />
+                          </View>
+                        )}
+                        <View className="min-w-0 flex-1">
+                          <Text
+                            numberOfLines={1}
+                            className="text-sm font-extrabold text-[#173F35]">
+                            {item.product_name}
+                          </Text>
+                          <Text className="mt-0.5 text-[10px] text-[#6B7E76]">
+                            {item.variant_color || 'Default'} /{' '}
+                            {item.variant_size || 'Free size'}
+                          </Text>
+                          <Text className="mt-0.5 text-[10px] font-semibold text-[#52645F]">
+                            Qty {item.quantity}
+                          </Text>
                         </View>
-                      )}
-                      <View className="mr-2 flex-1">
-                        <Text
-                          numberOfLines={1}
-                          className="text-sm font-bold text-[#173F35]">
-                          {item.product_name}
-                        </Text>
-                        <Text className="mt-0.5 text-[10px] text-[#6B7E76]">
-                          Qty {item.quantity} · {item.variant_color || 'Default'}{' '}
-                          / {item.variant_size || 'Free size'}
+                        <Text className="ml-2 text-xs font-extrabold text-[#07564B]">
+                          {currency(item.price * item.quantity)}
                         </Text>
                       </View>
-                      <Text className="text-xs font-extrabold text-[#07564B]">
-                        {currency(item.price * item.quantity)}
-                      </Text>
+                      <View className="mt-3 flex-row items-center justify-between border-t border-[#E6E9E3] pt-3">
+                        <View className="flex-row items-center">
+                          <Text className="mr-2 text-[10px] font-bold text-[#52645F]">
+                            Net weight
+                          </Text>
+                          <TextInput
+                            testID={`selected-products-weight-${item.key}`}
+                            accessibilityLabel={`Net weight in selected products for ${item.product_name}`}
+                            value={String(item.net_gold_weight ?? '')}
+                            onChangeText={value =>
+                              updateOrderWeight(item.key, value)
+                            }
+                            keyboardType="decimal-pad"
+                            textAlignVertical="center"
+                            placeholder="0.000"
+                            placeholderTextColor="#9AA6A1"
+                            style={screenStyles.weightInput}
+                            className="h-10 w-24 rounded-lg border border-[#DDE6E0] bg-[#F8FAF8] px-2 text-xs font-bold text-[#173F35]"
+                          />
+                          <Text className="ml-1 text-[10px] font-semibold text-[#6B7E76]">
+                            g
+                          </Text>
+                        </View>
+                        <Text className="text-[10px] font-semibold text-[#6B7E76]">
+                          {currency(item.price)} each
+                        </Text>
+                      </View>
                     </View>
                   ))
                 ) : (
@@ -2995,13 +3032,14 @@ export default function OrdersManagement({
                 )
               ) : null}
             </ScrollView>
-            <View className="mt-3 flex-row items-center justify-between border-t border-[#E6E9E3] pt-3">
-              <Text className="text-sm font-bold text-[#52645F]">
-                {selectedProductsModal === 'billing'
-                  ? 'Bill total'
-                  : 'Order total'}
+            <View
+              testID="selected-products-modal-footer"
+              style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+              className="-mx-4 mt-2 flex-row items-center justify-between border-t border-[#176B5F] bg-[#07564B] px-4 pb-3 pt-3">
+              <Text className="text-sm font-bold text-white/80">
+                {selectedProductsModal === 'billing' ? 'Bill total' : 'Order total'}
               </Text>
-              <Text className="text-base font-black text-[#07564B]">
+              <Text className="text-base font-black text-white">
                 {currency(
                   selectedProductsModal === 'billing'
                     ? billTotals.total
