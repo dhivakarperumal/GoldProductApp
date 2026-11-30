@@ -1808,6 +1808,13 @@ export default function OrdersManagement({
     setBillPage('list');
   };
 
+  const billProductActionFooterStyle = {
+    paddingBottom:
+      billFormStep === 'products' && !billDraft.tackOrder
+        ? 0
+        : Math.max(insets.bottom, 12),
+  };
+
   const renderBillForm = () => (
     <KeyboardAvoidingView
       className="flex-1"
@@ -2250,7 +2257,8 @@ export default function OrdersManagement({
       </ScrollView>
 
       <View
-        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+        testID="billing-product-action-footer"
+        style={billProductActionFooterStyle}
         className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
         {billFormStep === 'products' && !billDraft.tackOrder ? (
           <View
