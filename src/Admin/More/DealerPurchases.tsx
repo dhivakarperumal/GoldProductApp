@@ -8,7 +8,6 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import {
@@ -17,7 +16,6 @@ import {
   Coins,
   List,
   Plus,
-  Search,
   Store,
   Wallet,
   X,
@@ -27,6 +25,9 @@ import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
+import FilterBottomSheet, {
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
 import { CustomDropdown, DatePicker, Field } from '../Loans/FormControls';
 import { currency, inventoryError } from '../Products/inventory';
 import { shareCsvFile } from '../../utils/shareCsv';
@@ -188,7 +189,7 @@ export default function DealerPurchases({ onBack }: Props) {
   const [rangeStart, setRangeStart] = useState('');
   const [rangeEnd, setRangeEnd] = useState('');
   const [dateRange, setDateRange] = useState({ startDate: '', endDate: '' });
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -312,9 +313,16 @@ export default function DealerPurchases({ onBack }: Props) {
       showAlert('Invalid date range', 'Choose a valid start and end date.', {
         variant: 'warning',
       });
-      return;
+      return false;
     }
     setDateRange({ startDate: rangeStart, endDate: rangeEnd });
+    return true;
+  };
+
+  const openFilterSheet = () => {
+    setRangeStart(dateRange.startDate);
+    setRangeEnd(dateRange.endDate);
+    setFilterSheetVisible(true);
   };
 
   const openNewPurchase = () => {
@@ -689,107 +697,23 @@ export default function DealerPurchases({ onBack }: Props) {
           )}
         />
 
-        <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4 shadow-sm">
-          <Search size={18} color="#A77B15" />
-          <TextInput
-            accessibilityLabel="Search purchase documents"
-            value={search}
-            onChangeText={value => setSearch(value.slice(0, 100))}
-            placeholder="Search document, dealer, or invoice"
-            placeholderTextColor="#9AA6A1"
-            className="min-h-12 flex-1 px-3 text-sm text-[#173F35]"
-          />
-          {search ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              onPress={() => setSearch('')}
-              hitSlop={8}
-            >
-              <X size={18} color="#6B7E76" />
-            </Pressable>
-          ) : null}
-        </View>
-        <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-[#52645F]">
-          Document date range
-        </Text>
-        <View className="flex-row gap-3">
-          <View className="min-w-0 flex-1">
-            <DatePicker
-              label="From"
-              value={rangeStart}
-              onChange={setRangeStart}
-              maximumDate={null}
-            />
-          </View>
-          <View className="min-w-0 flex-1">
-            <DatePicker
-              label="To"
-              value={rangeEnd}
-              onChange={setRangeEnd}
-              maximumDate={null}
-            />
-          </View>
-        </View>
-        <View className="mb-4 flex-row gap-3">
-          <Pressable
-            accessibilityRole="button"
-            onPress={applyDateRange}
-            className="min-h-11 flex-1 items-center justify-center rounded-xl bg-[#07564B]"
-          >
-            <Text className="text-sm font-bold text-white">
-              {dateRange.startDate || dateRange.endDate
-                ? 'Apply date range'
-                : 'Apply date filter'}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={exportCsv}
-            className="min-h-11 flex-1 items-center justify-center rounded-xl border border-[#DDBB57] bg-white"
-          >
-            <Text className="text-sm font-bold text-[#173F35]">Export CSV</Text>
-          </Pressable>
-        </View>
-        <View className="mb-4 flex-row items-center justify-between">
-          <Text className="text-sm font-bold text-[#52645F]">View</Text>
-          <View className="flex-row rounded-xl bg-[#F3F4F1] p-1">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Show purchases as a list"
-              accessibilityState={{ selected: viewMode === 'list' }}
-              onPress={() => setViewMode('list')}
-              className={`h-10 items-center justify-center rounded-lg px-4 ${
-                viewMode === 'list' ? 'bg-[#07564B]' : ''
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  viewMode === 'list' ? 'text-white' : 'text-[#6B7E76]'
-                }`}
-              >
-                List
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Show purchases as cards"
-              accessibilityState={{ selected: viewMode === 'grid' }}
-              onPress={() => setViewMode('grid')}
-              className={`h-10 items-center justify-center rounded-lg px-4 ${
-                viewMode === 'grid' ? 'bg-[#07564B]' : ''
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  viewMode === 'grid' ? 'text-white' : 'text-[#6B7E76]'
-                }`}
-              >
-                Cards
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+        <FilterSearchBar
+          search={search}
+          onSearchChange={value => setSearch(value.slice(0, 100))}
+          searchAccessibilityLabel="Search purchase documents"
+          searchPlaceholder="Search document, dealer, or invoice"
+          activeFilterCount={Number(Boolean(dateRange.startDate || dateRange.endDate))}
+          onOpenFilters={openFilterSheet}
+          testIDPrefix="dealer-purchases"
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Export dealer purchases CSV"
+          onPress={exportCsv}
+          className="mb-4 min-h-11 flex-row items-center justify-center rounded-xl border border-[#DDBB57] bg-white"
+        >
+          <Text className="text-sm font-bold text-[#173F35]">Export CSV</Text>
+        </Pressable>
         {loadError ? (
           <View className="mb-3 rounded-xl bg-[#FFF1F0] p-3">
             <Text className="text-sm text-[#B42332]">{loadError}</Text>
@@ -801,45 +725,12 @@ export default function DealerPurchases({ onBack }: Props) {
         {loading && purchases.length === 0 ? (
           <AdminLoadingSkeleton variant="list" />
         ) : visiblePurchases.length ? (
-          visiblePurchases.map((item, index) =>
-            viewMode === 'list' ? (
-              <View
-                key={String(item.id)}
-                className="mb-2 rounded-xl border border-[#E8D596] bg-white p-3 shadow-sm"
-              >
-                <View className="flex-row items-start justify-between gap-3">
-                  <View className="flex-1">
-                    <Text className="font-extrabold text-[#07564B]">
-                      {item.document_number}
-                    </Text>
-                    <Text className="mt-1 text-xs text-[#52645F]">
-                      {item.dealer_name || '—'} ·{' '}
-                      {displayDocType(item.document_type)}
-                    </Text>
-                    <Text className="mt-1 text-[10px] text-[#6B7E76]">
-                      {displayDate(item.document_date)} · Due{' '}
-                      {displayDate(item.due_date)}
-                    </Text>
-                  </View>
-                  <View className="items-end">
-                    <Text className="font-extrabold text-[#173F35]">
-                      {currency(item.outstanding)}
-                    </Text>
-                    <Text className="text-[10px] text-[#6B7E76]">
-                      Outstanding
-                    </Text>
-                  </View>
-                </View>
-                <Text className="mt-2 border-t border-[#F1F2EE] pt-2 text-xs text-[#6B7E76]">
-                  Invoice ref: {item.supplier_invoice_number || '—'} · Paid{' '}
-                  {currency(item.paid_amount)} of {currency(item.total)}
-                </Text>
-              </View>
-            ) : (
-              <View
-                key={String(item.id)}
-                className="mb-3 rounded-2xl border border-[#E8D596] bg-white p-4 shadow-sm"
-              >
+          visiblePurchases.map((item, index) => (
+            <View
+              key={String(item.id)}
+              testID={`dealer-purchase-card-${String(item.id)}`}
+              className="mb-3 rounded-2xl border border-[#E8D596] bg-white p-4 shadow-sm"
+            >
                 <View className="flex-row items-start justify-between gap-3">
                   <View className="flex-1">
                     <Text className="text-[10px] font-bold uppercase text-[#6B7E76]">
@@ -891,9 +782,8 @@ export default function DealerPurchases({ onBack }: Props) {
                     </Text>
                   </View>
                 </View>
-              </View>
-            ),
-          )
+            </View>
+          ))
         ) : !loadError ? (
           <View className="items-center rounded-2xl bg-white p-8">
             <Text className="font-bold text-[#173F35]">
@@ -907,6 +797,43 @@ export default function DealerPurchases({ onBack }: Props) {
           </View>
         ) : null}
       </ScrollView>
+
+      <FilterBottomSheet
+        visible={filterSheetVisible}
+        title="Purchase filters"
+        description="Filter supplier documents by their date."
+        onClose={() => setFilterSheetVisible(false)}
+        onReset={() => {
+          setRangeStart('');
+          setRangeEnd('');
+          setDateRange({ startDate: '', endDate: '' });
+        }}
+        onApply={() => {
+          if (applyDateRange()) setFilterSheetVisible(false);
+        }}
+      >
+        <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-[#52645F]">
+          Document date range
+        </Text>
+        <View className="flex-row gap-3">
+          <View className="min-w-0 flex-1">
+            <DatePicker
+              label="From"
+              value={rangeStart}
+              onChange={setRangeStart}
+              maximumDate={null}
+            />
+          </View>
+          <View className="min-w-0 flex-1">
+            <DatePicker
+              label="To"
+              value={rangeEnd}
+              onChange={setRangeEnd}
+              maximumDate={null}
+            />
+          </View>
+        </View>
+      </FilterBottomSheet>
 
       {showActions ? (
         <Pressable
