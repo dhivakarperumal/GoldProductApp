@@ -11,6 +11,7 @@ import {
   Alert,
   ActivityIndicator,
   BackHandler,
+  Image,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -18,7 +19,6 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
-import { Gem } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import api, { clearTokenCache, setTokenCache } from './src/api';
@@ -117,8 +117,13 @@ function LoadingScreen({ message }: { message: string }) {
       accessibilityLabel={`${message}. Sri GoldSuite is loading.`}
       className="flex-1 items-center justify-center bg-[#F7F5EF] px-8"
     >
-      <View className="mb-7 h-24 w-24 items-center justify-center rounded-[30px] border border-[#E8D596] bg-white shadow-lg">
-        <Gem size={42} color="#B8860B" strokeWidth={1.7} />
+      <View className="mb-7 h-24 w-24 overflow-hidden rounded-[30px] border border-[#E8D596] bg-white shadow-lg">
+        <Image
+          accessibilityLabel="Sri GoldSuite logo"
+          source={require('./src/Assert/Images/App icon.png')}
+          resizeMode="cover"
+          className="h-full w-full"
+        />
       </View>
       <Text className="text-center text-2xl font-bold text-[#173F35]">
         Sri GoldSuite
