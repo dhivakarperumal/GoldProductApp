@@ -82,6 +82,10 @@ test('edits take-order net weight in the selected products sheet and keeps its f
       .findByProps({ accessibilityLabel: 'Add Necklace to take order' })
       .props.onPress();
   });
+  expect(
+    renderer.root.findByProps({ testID: 'take-order-form-action-footer' }).props
+      .style,
+  ).toEqual({ paddingBottom: 12 });
   await act(async () => {
     renderer.root
       .findByProps({ testID: 'take-order-view-selected-products' })
@@ -171,7 +175,7 @@ test('opens a new bill from the Orders Billing shortcut and keeps Next Details',
   });
   expect(billingProductActions.props.className).toContain('flex-row');
   expect(
-    renderer.root.findByProps({ testID: 'billing-product-action-footer' }).props
+    renderer.root.findByProps({ testID: 'billing-form-action-footer' }).props
       .style,
   ).toEqual({ paddingBottom: 12 });
   for (const testID of [

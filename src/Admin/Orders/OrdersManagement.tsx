@@ -218,6 +218,7 @@ const screenStyles = StyleSheet.create({
   stepButtonDisabled: { backgroundColor: '#B7C7C0' },
   stepButtonLabelEnabled: { color: '#FFFFFF' },
   stepButtonLabelDisabled: { color: '#52645F' },
+  formActionFooter: { paddingBottom: 12 },
   weightInput: { paddingVertical: 0 },
 });
 const ORDER_STATUS_OPTIONS: Option[] = [
@@ -1808,13 +1809,6 @@ export default function OrdersManagement({
     setBillPage('list');
   };
 
-  const billProductActionFooterStyle = {
-    paddingBottom:
-      billFormStep === 'products' && !billDraft.tackOrder
-      ? 12
-        : Math.max(insets.bottom, 12),
-  };
-
   const renderBillForm = () => (
     <KeyboardAvoidingView
       className="flex-1"
@@ -2257,8 +2251,8 @@ export default function OrdersManagement({
       </ScrollView>
 
       <View
-        testID="billing-product-action-footer"
-        style={billProductActionFooterStyle}
+        testID="billing-form-action-footer"
+        style={screenStyles.formActionFooter}
         className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
         {billFormStep === 'products' && !billDraft.tackOrder ? (
           <View
@@ -2904,7 +2898,8 @@ export default function OrdersManagement({
       </View>
 
       <View
-        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+        testID="take-order-form-action-footer"
+        style={screenStyles.formActionFooter}
         className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
         {orderFormStep === 'products' ? (
           <>
