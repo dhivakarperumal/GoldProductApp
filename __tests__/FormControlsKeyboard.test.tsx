@@ -1,9 +1,12 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  StyleSheet,
+  type KeyboardEvent,
 } from 'react-native';
 import { CustomDropdown } from '../src/Admin/Loans/FormControls';
 
@@ -12,29 +15,57 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 test('keeps searchable dropdown results scrollable above the keyboard', async () => {
+  let onKeyboardShow: ((event: KeyboardEvent) => void) | undefined;
+  jest.spyOn(Keyboard, 'addListener').mockImplementation((eventName, listener) => {
+    if (eventName === 'keyboardDidShow') {
+      onKeyboardShow = listener;
+    }
+
+    return { remove: jest.fn() };
+  });
+
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
-  await act(async () => {
-    renderer = ReactTestRenderer.create(
-      <CustomDropdown
-        label="State"
-        value=""
-        options={[{ value: 'Tamil Nadu', label: 'Tamil Nadu' }]}
-        onSelect={jest.fn()}
-        searchable
-      />,
+  try {
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CustomDropdown
+          label="State"
+          value=""
+          options={[{ value: 'Tamil Nadu', label: 'Tamil Nadu' }]}
+          onSelect={jest.fn()}
+          searchable
+        />,
+      );
+    });
+
+    await act(async () => {
+      renderer.root.findByProps({ accessibilityLabel: 'State' }).props.onPress();
+    });
+
+    const scrollView = () => renderer.root.findByType(ScrollView);
+    expect(renderer.root.findByType(KeyboardAvoidingView).props.behavior).toBe(
+      Platform.OS === 'ios' ? 'padding' : 'height',
     );
-  });
+    expect(scrollView().props.className).toBe('shrink');
+    expect(scrollView().props.automaticallyAdjustKeyboardInsets).toBe(true);
 
-  await act(async () => {
-    renderer.root.findByProps({ accessibilityLabel: 'State' }).props.onPress();
-  });
+    await act(async () => {
+      onKeyboardShow?.({
+        duration: 0,
+        easing: 'keyboard',
+        endCoordinates: { width: 0, height: 300, screenX: 0, screenY: 500 },
+      });
+    });
 
-  expect(renderer.root.findByType(KeyboardAvoidingView).props.behavior).toBe(
-    Platform.OS === 'ios' ? 'padding' : 'height',
-  );
-  expect(renderer.root.findByType(ScrollView).props.className).toBe('shrink');
-  expect(
-    renderer.root.findByType(ScrollView).props.automaticallyAdjustKeyboardInsets,
-  ).toBe(true);
+    expect(scrollView().props.style).toMatchObject({ flexShrink: 1 });
+    expect(
+      StyleSheet.flatten(scrollView().props.contentContainerStyle),
+    ).toMatchObject({ paddingBottom: 316 });
+  } finally {
+    if (renderer) {
+      act(() => renderer.unmount());
+    }
+    jest.restoreAllMocks();
+  }
 });

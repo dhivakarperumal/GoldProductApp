@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -40,12 +41,28 @@ export function CustomDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const insets = useSafeAreaInsets();
   const isGlass = variant === 'glass';
   const selectedLabel = options.find(option => option.value === value)?.label;
   const filteredOptions = searchable
     ? options.filter(option => option.label.toLowerCase().includes(search.trim().toLowerCase()))
     : options;
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', event => {
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
   return (
     <View className="mb-4">
       <Text
@@ -149,6 +166,10 @@ export function CustomDropdown({
               ) : null}
               <ScrollView
                 className="shrink"
+                style={{ flexShrink: 1 }}
+                contentContainerStyle={{
+                  paddingBottom: keyboardHeight > 0 ? keyboardHeight + 16 : 12,
+                }}
                 keyboardShouldPersistTaps="handled"
                 automaticallyAdjustKeyboardInsets
               >
