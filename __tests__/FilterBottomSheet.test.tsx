@@ -69,7 +69,7 @@ test('opens the filter sheet with safe-area-aware reset and apply actions', () =
   expect(
     renderer.root.findByProps({ testID: 'filter-sheet-actions' }).props.className,
   )
-    .toContain('bg-[#F8F7F2]');
+    .toContain('bg-white');
   expect(
     renderer.root.findByProps({ testID: 'filter-sheet-actions' }).props.style,
   ).toEqual({ paddingBottom: 24 });

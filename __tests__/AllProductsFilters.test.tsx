@@ -60,6 +60,14 @@ test(
       renderer.root.findByProps({ testID: 'product-filters-sheet' }),
     ).toBeDefined();
     expect(
+      renderer.root.findByProps({ testID: 'products-filter-header' }).props
+        .className,
+    ).toContain('bg-[#07564B]');
+    expect(
+      renderer.root.findByProps({ testID: 'products-filter-actions' }).props
+        .className,
+    ).toContain('bg-white');
+    expect(
       renderer.root.findByProps({ testID: 'products-filter-actions' }).props
         .style,
     ).toEqual({ paddingBottom: 24 });

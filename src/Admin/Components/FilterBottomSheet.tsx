@@ -142,37 +142,39 @@ export default function FilterBottomSheet({
         />
         <View
           testID="filter-bottom-sheet"
-          className="max-h-[85%] rounded-t-3xl bg-[#F8F7F2] px-4 pt-3">
-          <View className="mb-3 h-1 w-10 self-center rounded-full bg-[#D5DDD8]" />
+          className="max-h-[85%] overflow-hidden rounded-t-3xl bg-[#F8F7F2]">
           <View
             testID="filter-sheet-header"
-            className="-mx-4 mb-3 flex-row items-center justify-between bg-[#07564B] px-4 py-4">
-            <View className="flex-1 pr-3">
-              <Text className="text-lg font-extrabold text-white">
-                {title}
-              </Text>
-              <Text className="mt-0.5 text-xs text-[#D7EAE1]">
-                {description}
-              </Text>
+            className="bg-[#07564B] px-4 pb-4 pt-3">
+            <View className="mb-3 h-1 w-10 self-center rounded-full bg-white/40" />
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 pr-3">
+                <Text className="text-lg font-extrabold text-white">
+                  {title}
+                </Text>
+                <Text className="mt-0.5 text-xs text-[#D7EAE1]">
+                  {description}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close filters"
+                onPress={onClose}
+                className="h-10 w-10 items-center justify-center rounded-full bg-white">
+                <X size={18} color="#07564B" />
+              </Pressable>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close filters"
-              onPress={onClose}
-              className="h-10 w-10 items-center justify-center rounded-full bg-white">
-              <X size={18} color="#07564B" />
-            </Pressable>
           </View>
           <ScrollView
             className="shrink"
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled">
-            {children}
+            <View className="px-4 pt-3">{children}</View>
           </ScrollView>
           <View
             testID="filter-sheet-actions"
             style={{ paddingBottom: Math.max(insets.bottom, 12) }}
-            className="-mx-4 mt-2 flex-row gap-3 border-t border-[#E5E1D6] bg-[#F8F7F2] px-4 pb-3 pt-3">
+            className="mt-2 flex-row gap-3 border-t border-[#E5E1D6] bg-white px-4 pb-3 pt-3">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Reset filters"

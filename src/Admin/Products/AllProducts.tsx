@@ -531,27 +531,32 @@ export default function AllProducts({ onNavigate }: Props) {
           />
           <View
             testID="product-filters-sheet"
-            className="max-h-[85%] rounded-t-3xl bg-[#F8F7F2] px-4 pt-3">
-            <View className="mb-3 h-1 w-10 self-center rounded-full bg-[#D5DDD8]" />
-            <View className="mb-2 flex-row items-center justify-between">
-              <View>
-                <Text className="text-lg font-extrabold text-[#173F35]">
-                  Product filters
-                </Text>
-                <Text className="mt-0.5 text-xs text-[#6B7E76]">
-                  Choose options, then apply to your products.
-                </Text>
+            className="max-h-[85%] overflow-hidden rounded-t-3xl bg-[#F8F7F2]">
+            <View
+              testID="products-filter-header"
+              className="bg-[#07564B] px-4 pb-4 pt-3">
+              <View className="mb-3 h-1 w-10 self-center rounded-full bg-white/40" />
+              <View className="flex-row items-center justify-between">
+                <View className="flex-1 pr-3">
+                  <Text className="text-lg font-extrabold text-white">
+                    Product filters
+                  </Text>
+                  <Text className="mt-0.5 text-xs text-[#D7EAE1]">
+                    Choose options, then apply to your products.
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close product filters"
+                  onPress={() => setFilterSheetVisible(false)}
+                  className="h-10 w-10 items-center justify-center rounded-full bg-white">
+                  <X size={18} color="#07564B" />
+                </Pressable>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close product filters"
-                onPress={() => setFilterSheetVisible(false)}
-                className="h-10 w-10 items-center justify-center rounded-full bg-white">
-                <X size={18} color="#52645F" />
-              </Pressable>
             </View>
             <ScrollView
               className="shrink"
+              contentContainerClassName="px-4 pt-3"
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled">
               <FilterChipGroup
@@ -613,12 +618,12 @@ export default function AllProducts({ onNavigate }: Props) {
               style={{
                 paddingBottom: Math.max(insets.bottom, 12),
               }}
-              className="-mx-4 mt-2 flex-row gap-3 border-t border-[#176B5F] bg-[#07564B] px-4 pb-3 pt-3">
+              className="mt-2 flex-row gap-3 border-t border-[#E5E1D6] bg-white px-4 pb-3 pt-3">
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setDraftFilters(DEFAULT_FILTERS)}
-                className="min-h-12 flex-1 items-center justify-center rounded-xl border border-white/40 bg-white/10">
-                <Text className="text-sm font-bold text-white">
+                className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white">
+                <Text className="text-sm font-bold text-[#07564B]">
                   Reset
                 </Text>
               </Pressable>
@@ -626,7 +631,7 @@ export default function AllProducts({ onNavigate }: Props) {
                 testID="products-apply-filters"
                 accessibilityRole="button"
                 onPress={applyFilters}
-                className="min-h-12 flex-[2] items-center justify-center rounded-xl bg-white">
+                className="min-h-12 flex-[2] items-center justify-center rounded-xl border border-[#DDE6E0] bg-white">
                 <Text className="text-sm font-extrabold text-[#07564B]">
                   Apply filters
                 </Text>
