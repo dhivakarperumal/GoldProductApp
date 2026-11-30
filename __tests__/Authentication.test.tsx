@@ -1,6 +1,11 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { TextInput } from 'react-native';
+import {
+  Keyboard,
+  StyleSheet,
+  TextInput,
+  type KeyboardEvent,
+} from 'react-native';
 import App from '../App';
 import AdminHome from '../src/Admin/Home/Home';
 import SubscriptionCheckoutModal from '../src/Admin/Components/SubscriptionCheckoutModal';
@@ -292,6 +297,50 @@ test('persists the token after a successful login', async () => {
     role: 'superadmin',
     name: 'Super Admin',
   });
+});
+
+test('adds scrollable space below the login form while the keyboard is open', async () => {
+  let onKeyboardShow: ((event: KeyboardEvent) => void) | undefined;
+  const addListenerSpy = jest
+    .spyOn(Keyboard, 'addListener')
+    .mockImplementation((eventName, listener) => {
+      if (eventName === 'keyboardDidShow') {
+        onKeyboardShow = listener;
+      }
+
+      return { remove: jest.fn() };
+    });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  try {
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <Login onLogin={jest.fn()} onWelcomePress={jest.fn()} />,
+      );
+    });
+
+    await act(async () => {
+      onKeyboardShow?.({
+        duration: 0,
+        easing: 'keyboard',
+        endCoordinates: { width: 0, height: 300, screenX: 0, screenY: 500 },
+      });
+    });
+
+    const scrollContentStyle = StyleSheet.flatten(
+      renderer.root.findByProps({ testID: 'login-scroll-view' }).props
+        .contentContainerStyle,
+    );
+    expect(scrollContentStyle).toMatchObject({
+      justifyContent: 'flex-start',
+      paddingBottom: 192,
+    });
+  } finally {
+    if (renderer) {
+      act(() => renderer.unmount());
+    }
+    addListenerSpy.mockRestore();
+  }
 });
 
 test('routes shop admins to the admin dashboard and its API', async () => {

@@ -279,13 +279,15 @@ export default function Login({
           className="flex-1"
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView
+            testID="login-scroll-view"
             ref={scrollViewRef}
             className="flex-1"
             contentContainerStyle={[
               styles.scrollContent,
+              isKeyboardVisible ? styles.scrollContentKeyboard : undefined,
               {
                 paddingBottom: isKeyboardVisible
-                  ? Math.max(insets.bottom + 64, 72)
+                  ? Math.max(insets.bottom + 176, 192)
                   : Math.max(insets.bottom + 24, 32),
               },
             ]}
@@ -712,6 +714,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
+  },
+  scrollContentKeyboard: {
+    justifyContent: 'flex-start',
   },
   logoHalo: {
     backgroundColor: '#073327',
