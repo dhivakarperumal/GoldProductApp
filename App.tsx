@@ -18,6 +18,7 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
+import { Gem } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import api, { clearTokenCache, setTokenCache } from './src/api';
@@ -102,6 +103,34 @@ function CachedScreen({
       style={active ? screenStyles.visible : screenStyles.hidden}
     >
       {children}
+    </View>
+  );
+}
+
+function LoadingScreen({ message }: { message: string }) {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`${message}. Sri GoldSuite is loading.`}
+      className="flex-1 items-center justify-center bg-[#F7F5EF] px-8"
+    >
+      <View className="mb-7 h-24 w-24 items-center justify-center rounded-[30px] border border-[#E8D596] bg-white shadow-lg">
+        <Gem size={42} color="#B8860B" strokeWidth={1.7} />
+      </View>
+      <Text className="text-center text-2xl font-bold text-[#173F35]">
+        Sri GoldSuite
+      </Text>
+      <Text className="mt-2 text-center text-sm text-[#6B7280]">
+        {message}
+      </Text>
+      <View className="mt-8 flex-row items-center">
+        <ActivityIndicator size="small" color="#B8860B" />
+        <Text className="ml-3 text-xs font-medium text-[#8A8067]">
+          Your gold business, all in one place
+        </Text>
+      </View>
+      <View className="mt-12 h-1 w-12 rounded-full bg-[#D4AF37]" />
     </View>
   );
 }
@@ -587,11 +616,7 @@ function AppContent() {
       );
     }
 
-    return (
-      <View className="flex-1 items-center justify-center bg-[#FFFDF8]">
-        <ActivityIndicator color="#B8860B" />
-      </View>
-    );
+    return <LoadingScreen message="Getting your experience ready" />;
   }
 
   if (!hasSeenWelcome || showWelcomeFromLogin) {
@@ -622,11 +647,7 @@ function AppContent() {
       );
     }
 
-    return (
-      <View className="flex-1 items-center justify-center bg-[#F8F7F2]">
-        <ActivityIndicator color="#B8860B" />
-      </View>
-    );
+    return <LoadingScreen message="Checking your sign-in" />;
   }
 
   if (!isAuthenticated) {
@@ -659,30 +680,28 @@ function AppContent() {
   }
 
   if (!accountRole) {
+    if (!sessionError) {
+      return <LoadingScreen message="Preparing your secure workspace" />;
+    }
+
     return (
       <View className="flex-1 items-center justify-center bg-[#F8F7F2] px-8">
-        {sessionError ? (
-          <>
-            <Text className="mb-2 text-center text-lg font-bold text-[#173F35]">
-              Unable to verify your account
-            </Text>
-            <Text className="mb-5 text-center text-sm text-[#6B7280]">
-              {sessionError}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setSessionError(null);
-                setSessionCheckAttempt(attempt => attempt + 1);
-              }}
-              className="rounded-xl bg-[#B8860B] px-6 py-3"
-            >
-              <Text className="font-bold text-white">Retry</Text>
-            </Pressable>
-          </>
-        ) : (
-          <ActivityIndicator color="#B8860B" />
-        )}
+        <Text className="mb-2 text-center text-lg font-bold text-[#173F35]">
+          Unable to verify your account
+        </Text>
+        <Text className="mb-5 text-center text-sm text-[#6B7280]">
+          {sessionError}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setSessionError(null);
+            setSessionCheckAttempt(attempt => attempt + 1);
+          }}
+          className="rounded-xl bg-[#B8860B] px-6 py-3"
+        >
+          <Text className="font-bold text-white">Retry</Text>
+        </Pressable>
       </View>
     );
   }
