@@ -47,13 +47,25 @@ test('retains the applied date preset after the filter sheet is reopened', () =>
     .findAllByType(Text)
     .find(text => text.props.children === 'Today');
   expect(todayLabel?.parent).toBeTruthy();
-  act(() => todayLabel?.parent?.props.onPress());
+  let todayButton = todayLabel?.parent;
+  while (todayButton && typeof todayButton.props.onPress !== 'function') {
+    todayButton = todayButton.parent;
+  }
+  expect(todayButton).toBeTruthy();
+  act(() => todayButton?.props.onPress());
   const selectedTodayLabel = renderer.root
     .findAllByType(Text)
     .find(text => text.props.children === 'Today');
-  expect(selectedTodayLabel?.parent?.props.accessibilityState.selected).toBe(
-    true,
-  );
+  let selectedTodayButton = selectedTodayLabel?.parent;
+  while (
+    selectedTodayButton &&
+    typeof selectedTodayButton.props.onPress !== 'function'
+  ) {
+    selectedTodayButton = selectedTodayButton.parent;
+  }
+  expect(
+    selectedTodayButton?.props.accessibilityState.selected,
+  ).toBe(true);
 
   act(() => {
     renderer.root
@@ -69,7 +81,14 @@ test('retains the applied date preset after the filter sheet is reopened', () =>
   const reopenedTodayLabel = renderer.root
     .findAllByType(Text)
     .find(text => text.props.children === 'Today');
+  let reopenedTodayButton = reopenedTodayLabel?.parent;
+  while (
+    reopenedTodayButton &&
+    typeof reopenedTodayButton.props.onPress !== 'function'
+  ) {
+    reopenedTodayButton = reopenedTodayButton.parent;
+  }
   expect(
-    reopenedTodayLabel?.parent?.props.accessibilityState.selected,
+    reopenedTodayButton?.props.accessibilityState.selected,
   ).toBe(true);
 });
