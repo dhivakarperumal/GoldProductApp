@@ -842,13 +842,19 @@ export default function Register({ onBack, onSubmitted }: Props) {
                 />
 
                 <ScrollView
+                  testID="register-form-scroll"
                   ref={scrollViewRef}
                   className="flex-1"
-                  contentContainerStyle={
+                  contentContainerStyle={[
                     isKeyboardVisible
                       ? styles.formScrollContentKeyboard
-                      : styles.formScrollContent
-                  }
+                      : styles.formScrollContent,
+                    isKeyboardVisible
+                      ? {
+                          paddingBottom: Math.max(insets.bottom + 176, 192),
+                        }
+                      : undefined,
+                  ]}
                   automaticallyAdjustKeyboardInsets
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
@@ -1437,7 +1443,6 @@ const styles = StyleSheet.create({
   },
   formScrollContentKeyboard: {
     flexGrow: 1,
-    paddingBottom: 32,
   },
   logoHalo: {
     backgroundColor: '#073327',

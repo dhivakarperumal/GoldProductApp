@@ -1,6 +1,12 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { PermissionsAndroid, Text } from 'react-native';
+import {
+  Keyboard,
+  PermissionsAndroid,
+  StyleSheet,
+  Text,
+  type KeyboardEvent,
+} from 'react-native';
 import Register from '../src/Auth/Register';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
@@ -154,4 +160,55 @@ test('fetches current location and fills the registration shop address', async (
       String(text.props.children).includes('Please verify them before saving.'),
     ),
   ).toBe(true);
+});
+
+test('adds scrollable space below the registration form while the keyboard is open', async () => {
+  let onKeyboardShow: ((event: KeyboardEvent) => void) | undefined;
+  jest.spyOn(Keyboard, 'addListener').mockImplementation((eventName, listener) => {
+    if (eventName === 'keyboardDidShow') {
+      onKeyboardShow = listener;
+    }
+
+    return { remove: jest.fn() };
+  });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  try {
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CustomAlertProvider>
+          <Register onBack={jest.fn()} onSubmitted={jest.fn()} />
+        </CustomAlertProvider>,
+      );
+      await new Promise<void>(resolve => setImmediate(resolve));
+    });
+
+    const scrollContentStyleBeforeKeyboard = StyleSheet.flatten(
+      renderer.root.findByProps({ testID: 'register-form-scroll' }).props
+        .contentContainerStyle,
+    );
+    expect(scrollContentStyleBeforeKeyboard).toMatchObject({ flexGrow: 1 });
+    expect(scrollContentStyleBeforeKeyboard.paddingBottom).toBeUndefined();
+
+    await act(async () => {
+      onKeyboardShow?.({
+        duration: 0,
+        easing: 'keyboard',
+        endCoordinates: { width: 0, height: 300, screenX: 0, screenY: 500 },
+      });
+    });
+
+    const scrollContentStyle = StyleSheet.flatten(
+      renderer.root.findByProps({ testID: 'register-form-scroll' }).props
+        .contentContainerStyle,
+    );
+    expect(scrollContentStyle).toMatchObject({
+      flexGrow: 1,
+      paddingBottom: 192,
+    });
+  } finally {
+    if (renderer) {
+      act(() => renderer.unmount());
+    }
+  }
 });
