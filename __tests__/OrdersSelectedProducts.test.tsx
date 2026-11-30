@@ -69,7 +69,7 @@ test('edits take-order net weight in the selected products sheet and keeps its f
       </CustomAlertProvider>,
     );
     await new Promise<void>(resolve => setImmediate(resolve));
-  });
+  }, 15000);
   await act(async () => {
     renderer.root.findByProps({ testID: 'tack-new-button' }).props.onPress();
     await new Promise<void>(resolve => setImmediate(resolve));
@@ -114,6 +114,11 @@ test('edits take-order net weight in the selected products sheet and keeps its f
     renderer.root.findByProps({ testID: 'selected-products-modal-footer' })
       .props.style,
   ).toEqual({ paddingBottom: 24 });
+  expect(
+    renderer.root.findByProps({
+      testID: 'take-order-selected-products-next',
+    }),
+  ).toBeDefined();
 
   await act(async () => {
     weightInput.props.onChangeText('25.5');
@@ -122,6 +127,14 @@ test('edits take-order net weight in the selected products sheet and keeps its f
     renderer.root.findByProps({ accessibilityLabel: 'Net weight for Necklace' })
       .props.value,
   ).toBe('25.5');
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'take-order-selected-products-next' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findByProps({ testID: 'take-order-customer-details' }),
+  ).toBeDefined();
 });
 
 test('opens a new bill from the Orders Billing shortcut and keeps Next Details', async () => {

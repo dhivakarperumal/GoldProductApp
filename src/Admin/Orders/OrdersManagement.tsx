@@ -3223,16 +3223,37 @@ export default function OrdersManagement({
               testID="selected-products-modal-footer"
               style={{ paddingBottom: Math.max(insets.bottom, 12) }}
               className="-mx-4 mt-2 flex-row items-center justify-between border-t border-[#176B5F] bg-[#07564B] px-4 pb-3 pt-3">
-              <Text className="text-sm font-bold text-white/80">
-                {selectedProductsModal === 'billing' ? 'Bill total' : 'Order total'}
-              </Text>
-              <Text className="text-base font-black text-white">
-                {currency(
-                  selectedProductsModal === 'billing'
-                    ? billTotals.total
-                    : orderTotals.total,
-                )}
-              </Text>
+              <View className="flex-1">
+                <Text className="text-xs font-bold text-white/80">
+                  {selectedProductsModal === 'billing' ? 'Bill total' : 'Order total'}
+                </Text>
+                <Text className="mt-0.5 text-base font-black text-white">
+                  {currency(
+                    selectedProductsModal === 'billing'
+                      ? billTotals.total
+                      : orderTotals.total,
+                  )}
+                </Text>
+              </View>
+              {selectedProductsModal === 'orders' ? (
+                <Pressable
+                  testID="take-order-selected-products-next"
+                  accessibilityRole="button"
+                  accessibilityLabel="Next details"
+                  disabled={orderDraft.items.length === 0}
+                  onPress={() => {
+                    setSelectedProductsModal(null);
+                    setOrderFormStep('details');
+                  }}
+                  className="min-h-11 flex-row items-center justify-center rounded-xl bg-white px-4 disabled:opacity-50">
+                  <Text className="text-sm font-extrabold text-[#07564B]">
+                    Next Details
+                  </Text>
+                  <Text className="ml-1 text-lg font-bold text-[#07564B]">
+                    ›
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         </View>
