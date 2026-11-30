@@ -211,6 +211,7 @@ export default function GoldReleaseList({
           onSearchChange={setSearch}
           searchAccessibilityLabel="Search gold release records"
           searchPlaceholder="Search loan, customer, mobile, pledge..."
+          dateRange={dateRange}
           onDateRangeChange={setDateRange}
           statusLabel="Release Status"
           statusValue={statusFilter}
@@ -222,6 +223,10 @@ export default function GoldReleaseList({
               : []),
           ]}
           onStatusChange={setStatusFilter}
+          onReset={() => {
+            setDateRange({ startDate: '', endDate: '' });
+            setStatusFilter('All');
+          }}
         />
 
         {loadError ? (

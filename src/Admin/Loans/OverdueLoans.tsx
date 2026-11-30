@@ -283,6 +283,7 @@ export default function OverdueLoans() {
           onSearchChange={setSearch}
           searchAccessibilityLabel="Search overdue loans and customers"
           searchPlaceholder="Search loan, customer, mobile, guarantor..."
+          dateRange={dateRange}
           onDateRangeChange={setDateRange}
           statusLabel="Loan Status"
           statusValue={statusFilter}
@@ -292,6 +293,10 @@ export default function OverdueLoans() {
             { value: 'Suspended', label: 'Suspended' },
           ]}
           onStatusChange={setStatusFilter}
+          onReset={() => {
+            setDateRange({ startDate: '', endDate: '' });
+            setStatusFilter('All');
+          }}
         />
 
         {loadError ? (

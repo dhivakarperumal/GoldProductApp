@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import DateTimePicker, {
@@ -23,7 +22,6 @@ import {
   CreditCard,
   List,
   Plus,
-  Search,
   UserRound,
   Wallet,
   X,
@@ -34,6 +32,10 @@ import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
+import FilterBottomSheet, {
+  FilterChipGroup,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
 import {
   CustomDropdown,
   DatePicker,
@@ -287,6 +289,7 @@ export default function FundManagement({ onBack }: Props) {
   });
   const [transactionType, setTransactionType] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -419,10 +422,11 @@ export default function FundManagement({ onBack }: Props) {
       showAlert('Invalid date range', 'Choose a valid start and end date.', {
         variant: 'warning',
       });
-      return;
+      return false;
     }
     setDateRange({ preset: 'custom', ...customRange });
     setPage(1);
+    return true;
   };
 
   const saveEntry = async () => {
@@ -687,67 +691,61 @@ export default function FundManagement({ onBack }: Props) {
           )}
         />
 
-        <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4 shadow-sm">
-          <Search size={18} color="#A77B15" />
-          <TextInput
-            accessibilityLabel="Search fund entries"
-            value={search}
-            onChangeText={value => {
-              setSearch(value);
+        <FilterSearchBar
+          search={search}
+          onSearchChange={value => {
+            setSearch(value);
+            setPage(1);
+          }}
+          searchAccessibilityLabel="Search fund entries"
+          searchPlaceholder="Search description, payment method, or admin"
+          activeFilterCount={
+            Number(preset !== 'all') + Number(transactionType !== 'ALL')
+          }
+          onOpenFilters={() => setFilterSheetVisible(true)}
+          testIDPrefix="fund-management"
+        />
+        <FilterBottomSheet
+          visible={filterSheetVisible}
+          title="Fund filters"
+          onClose={() => setFilterSheetVisible(false)}
+          onReset={() => {
+            setPreset('all');
+            setDateRange({ preset: 'all', startDate: '', endDate: '' });
+            setCustomRange({ startDate: '', endDate: '' });
+            setTransactionType('ALL');
+            setPage(1);
+          }}
+          onApply={() => {
+            if (preset === 'custom' && !applyCustomRange()) return;
+            setFilterSheetVisible(false);
+          }}>
+          <FilterChipGroup
+            label="Date range"
+            value={preset}
+            options={[
+              { value: 'all', label: 'All time' },
+              { value: 'today', label: 'Today' },
+              { value: 'last7', label: 'Last 7 days' },
+              { value: 'last30', label: 'Last 30 days' },
+              { value: 'last90', label: 'Last 90 days' },
+              { value: 'custom', label: 'Custom range' },
+            ]}
+            onSelect={selectPreset}
+          />
+          <FilterChipGroup
+            label="Transaction type"
+            value={transactionType}
+            options={[
+              { value: 'ALL', label: 'All transaction types' },
+              ...TRANSACTION_TYPES,
+            ]}
+            onSelect={value => {
+              setTransactionType(value);
               setPage(1);
             }}
-            placeholder="Search description, payment method, or admin"
-            placeholderTextColor="#9AA6A1"
-            className="min-h-12 flex-1 px-3 text-sm text-[#173F35]"
           />
-          {search ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              onPress={() => {
-                setSearch('');
-                setPage(1);
-              }}
-              hitSlop={8}
-            >
-              <X size={18} color="#6B7E76" />
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View className="flex-row gap-3">
-          <View className="min-w-0 flex-1">
-            <CustomDropdown
-              label="Date range"
-              value={preset}
-              options={[
-                { value: 'all', label: 'All time' },
-                { value: 'today', label: 'Today' },
-                { value: 'last7', label: 'Last 7 days' },
-                { value: 'last30', label: 'Last 30 days' },
-                { value: 'last90', label: 'Last 90 days' },
-                { value: 'custom', label: 'Custom range' },
-              ]}
-              onSelect={selectPreset}
-            />
-          </View>
-          <View className="min-w-0 flex-1">
-            <CustomDropdown
-              label="Transaction type"
-              value={transactionType}
-              options={[
-                { value: 'ALL', label: 'All transaction types' },
-                ...TRANSACTION_TYPES,
-              ]}
-              onSelect={value => {
-                setTransactionType(value);
-                setPage(1);
-              }}
-            />
-          </View>
-        </View>
-        {preset === 'custom' ? (
-          <>
+          {preset === 'custom' ? (
             <View className="flex-row gap-3">
               <View className="min-w-0 flex-1">
                 <DatePicker
@@ -778,14 +776,8 @@ export default function FundManagement({ onBack }: Props) {
                 />
               </View>
             </View>
-            <Pressable
-              onPress={applyCustomRange}
-              className="mb-4 min-h-11 items-center justify-center rounded-xl bg-[#07564B]"
-            >
-              <Text className="font-bold text-white">Apply date filter</Text>
-            </Pressable>
-          </>
-        ) : null}
+          ) : null}
+        </FilterBottomSheet>
         {loadError ? (
           <View className="mb-3 rounded-xl bg-[#FFF1F0] p-3">
             <Text className="text-sm text-[#B42332]">{loadError}</Text>

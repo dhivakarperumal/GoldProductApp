@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   Package,
   Pencil,
-  Search,
   X,
   XCircle,
 } from 'lucide-react-native';
@@ -24,7 +23,11 @@ import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import InnerHeader from '../../Components/InnerHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CustomDropdown, SubmitButton } from '../Loans/FormControls';
+import { SubmitButton } from '../Loans/FormControls';
+import FilterBottomSheet, {
+  FilterChipGroup,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import {
   inventoryError,
@@ -85,6 +88,7 @@ export default function StockDetails({ onBack }: Props) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [stockFilter, setStockFilter] = useState('all');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [products, setProducts] = useState<Product[]>([]);
   const [stats, setStats] = useState({
     totalProducts: 0,
@@ -269,41 +273,37 @@ export default function StockDetails({ onBack }: Props) {
             },
           ]}
         />
-        <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4 shadow-sm">
-          <Search size={18} color="#A77B15" />
-          <TextInput
-            accessibilityLabel="Search products to add stock"
-            value={query}
-            onChangeText={value => {
-              setQuery(value);
-              setSelected(null);
-            }}
-            placeholder="Search by name or SKU..."
-            placeholderTextColor="#9AA6A1"
-            className="min-h-12 flex-1 px-3 text-sm text-[#173F35]"
-          />
-          {query ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              onPress={() => {
-                setQuery('');
-                setSelected(null);
-              }}
-              hitSlop={8}>
-              <X size={18} color="#6B7E76" />
-            </Pressable>
-          ) : null}
-        </View>
-        <CustomDropdown
-          label="Stock"
-          value={stockFilter}
-          options={STOCK_FILTERS}
-          onSelect={value => {
-            setStockFilter(value);
+        <FilterSearchBar
+          search={query}
+          onSearchChange={value => {
+            setQuery(value);
             setSelected(null);
           }}
+          searchAccessibilityLabel="Search products to add stock"
+          searchPlaceholder="Search by name or SKU..."
+          activeFilterCount={stockFilter === 'all' ? 0 : 1}
+          onOpenFilters={() => setFilterSheetVisible(true)}
+          testIDPrefix="stock-details"
         />
+        <FilterBottomSheet
+          visible={filterSheetVisible}
+          title="Stock filters"
+          onClose={() => setFilterSheetVisible(false)}
+          onReset={() => {
+            setStockFilter('all');
+            setSelected(null);
+          }}
+          onApply={() => setFilterSheetVisible(false)}>
+          <FilterChipGroup
+            label="Stock"
+            value={stockFilter}
+            options={STOCK_FILTERS}
+            onSelect={value => {
+              setStockFilter(value);
+              setSelected(null);
+            }}
+          />
+        </FilterBottomSheet>
         {loading ? (
           <AdminLoadingSkeleton variant="grid" count={4} />
         ) : null}

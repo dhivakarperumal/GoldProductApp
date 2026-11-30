@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { CustomDropdown, DatePicker } from './FormControls';
+import { DatePicker } from './FormControls';
+import { FilterChipGroup } from '../Components/FilterBottomSheet';
 
 type DateRange = { startDate: string; endDate: string };
 
@@ -68,10 +69,8 @@ function resolvePreset(preset: string): DateRange {
 
 export default function LoanDateRangeFilter({
   onApply,
-  compact = false,
 }: {
   onApply: (range: DateRange) => void;
-  compact?: boolean;
 }) {
   const [preset, setPreset] = useState('all');
   const [startDate, setStartDate] = useState('');
@@ -106,18 +105,12 @@ export default function LoanDateRangeFilter({
   };
 
   return (
-    <View
-      className={
-        compact
-          ? 'min-w-0 flex-1'
-          : 'mb-3 rounded-xl border border-[#E6E9E3] bg-white p-3'
-      }>
-      <CustomDropdown
+    <View>
+      <FilterChipGroup
         label="Date Range"
         value={preset}
         options={PRESETS}
         onSelect={selectPreset}
-        variant={compact ? 'filter' : 'default'}
       />
       {preset === 'custom' ? (
         <>

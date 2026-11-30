@@ -233,6 +233,7 @@ export default function LoanRenewal() {
           onSearchChange={setSearch}
           searchAccessibilityLabel="Search loans for renewal"
           searchPlaceholder="Search loan number or customer"
+          dateRange={dateRange}
           onDateRangeChange={setDateRange}
           statusLabel="Loan Status"
           statusValue={statusFilter}
@@ -242,6 +243,10 @@ export default function LoanRenewal() {
             { value: 'Suspended', label: 'Suspended' },
           ]}
           onStatusChange={setStatusFilter}
+          onReset={() => {
+            setDateRange({ startDate: '', endDate: '' });
+            setStatusFilter('All');
+          }}
         />
 
         {loadError ? (

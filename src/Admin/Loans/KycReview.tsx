@@ -451,11 +451,17 @@ export default function KycReview() {
           }}
           searchAccessibilityLabel="Search KYC applications"
           searchPlaceholder="Search name, email, phone or application ID"
+          dateRange={dateRange}
           onDateRangeChange={changeDateRange}
           statusLabel="Application Status"
           statusValue={status}
           statusOptions={STATUS_OPTIONS}
           onStatusChange={changeStatus}
+          onReset={() => {
+            setDateRange({ startDate: '', endDate: '' });
+            setStatus('all');
+            setPage(1);
+          }}
         />
 
         {listError ? (

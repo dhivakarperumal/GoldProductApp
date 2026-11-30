@@ -8,7 +8,6 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import {
@@ -20,7 +19,6 @@ import {
   Coins,
   Pencil,
   Plus,
-  Search,
   Store,
   Wallet,
   X,
@@ -31,6 +29,10 @@ import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
+import FilterBottomSheet, {
+  FilterChipGroup,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
 import { CustomDropdown, DatePicker, Field } from '../Loans/FormControls';
 import { currency, inventoryError } from '../Products/inventory';
 
@@ -240,6 +242,7 @@ export default function Dealers({ onBack }: Props) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [rangeStart, setRangeStart] = useState('');
   const [rangeEnd, setRangeEnd] = useState('');
   const [dateRange, setDateRange] = useState({ startDate: '', endDate: '' });
@@ -452,10 +455,11 @@ export default function Dealers({ onBack }: Props) {
       showAlert('Invalid date range', 'Choose a valid start and end date.', {
         variant: 'warning',
       });
-      return;
+      return false;
     }
     setPage(1);
     setDateRange({ startDate: rangeStart, endDate: rangeEnd });
+    return true;
   };
 
   const summaryCards = [
@@ -556,79 +560,72 @@ export default function Dealers({ onBack }: Props) {
           )}
         />
 
-        <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4 shadow-sm">
-          <Search size={18} color="#A77B15" />
-          <TextInput
-            accessibilityLabel="Search dealers"
-            value={search}
-            onChangeText={value => {
-              setPage(1);
-              setSearch(value.slice(0, 100));
-            }}
-            placeholder="Search by name, ID, contact, or GSTIN"
-            placeholderTextColor="#9AA6A1"
-            className="min-h-12 flex-1 px-3 text-sm text-[#173F35]"
-          />
-          {search ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-              onPress={() => {
-                setPage(1);
-                setSearch('');
-              }}
-              hitSlop={8}
-            >
-              <X size={18} color="#6B7E76" />
-            </Pressable>
-          ) : null}
-        </View>
-        <CustomDropdown
-          label="Dealer status"
-          value={statusFilter}
-          options={[
-            { value: 'All', label: 'All statuses' },
-            { value: 'Active', label: 'Active' },
-            { value: 'Inactive', label: 'Inactive' },
-            { value: 'On Hold', label: 'On Hold' },
-          ]}
-          onSelect={value => {
+        <FilterSearchBar
+          search={search}
+          onSearchChange={value => {
             setPage(1);
-            setStatusFilter(value);
+            setSearch(value.slice(0, 100));
           }}
+          searchAccessibilityLabel="Search dealers"
+          searchPlaceholder="Search by name, ID, contact, or GSTIN"
+          activeFilterCount={
+            Number(statusFilter !== 'All') +
+            Number(Boolean(rangeStart || rangeEnd))
+          }
+          onOpenFilters={() => setFilterSheetVisible(true)}
+          testIDPrefix="dealers"
         />
-        <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-[#52645F]">
-          Created date range
-        </Text>
-        <View className="flex-row gap-3">
-          <View className="min-w-0 flex-1">
-            <DatePicker
-              label="From"
-              value={rangeStart}
-              onChange={setRangeStart}
-              maximumDate={null}
-            />
-          </View>
-          <View className="min-w-0 flex-1">
-            <DatePicker
-              label="To"
-              value={rangeEnd}
-              onChange={setRangeEnd}
-              maximumDate={null}
-            />
-          </View>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={applyDateRange}
-          className="mb-4 min-h-11 items-center justify-center rounded-xl bg-[#07564B]"
-        >
-          <Text className="text-sm font-bold text-white">
-            {dateRange.startDate || dateRange.endDate
-              ? 'Apply date range'
-              : 'Apply date filter'}
+        <FilterBottomSheet
+          visible={filterSheetVisible}
+          title="Dealer filters"
+          onClose={() => setFilterSheetVisible(false)}
+          onReset={() => {
+            setPage(1);
+            setStatusFilter('All');
+            setRangeStart('');
+            setRangeEnd('');
+            setDateRange({ startDate: '', endDate: '' });
+          }}
+          onApply={() => {
+            if (!applyDateRange()) return;
+            setFilterSheetVisible(false);
+          }}>
+          <FilterChipGroup
+            label="Dealer status"
+            value={statusFilter}
+            options={[
+              { value: 'All', label: 'All statuses' },
+              { value: 'Active', label: 'Active' },
+              { value: 'Inactive', label: 'Inactive' },
+              { value: 'On Hold', label: 'On Hold' },
+            ]}
+            onSelect={value => {
+              setPage(1);
+              setStatusFilter(value);
+            }}
+          />
+          <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-[#52645F]">
+            Created date range
           </Text>
-        </Pressable>
+          <View className="flex-row gap-3">
+            <View className="min-w-0 flex-1">
+              <DatePicker
+                label="From"
+                value={rangeStart}
+                onChange={setRangeStart}
+                maximumDate={null}
+              />
+            </View>
+            <View className="min-w-0 flex-1">
+              <DatePicker
+                label="To"
+                value={rangeEnd}
+                onChange={setRangeEnd}
+                maximumDate={null}
+              />
+            </View>
+          </View>
+        </FilterBottomSheet>
 
         {loadError ? (
           <View className="mb-3 rounded-xl bg-[#FFF1F0] p-3">

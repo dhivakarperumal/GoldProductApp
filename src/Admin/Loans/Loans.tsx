@@ -393,11 +393,16 @@ export default function Loans({
               onSearchChange={setQuery}
               searchAccessibilityLabel="Search loans"
               searchPlaceholder="Search loan or customer"
+              dateRange={dateRange}
               onDateRangeChange={setDateRange}
               statusLabel="Loan Status"
               statusValue={statusFilter}
               statusOptions={statusOptions}
               onStatusChange={setStatusFilter}
+              onReset={() => {
+                setDateRange({ startDate: '', endDate: '' });
+                setStatusFilter('All');
+              }}
             />
 
             {loadError ? (

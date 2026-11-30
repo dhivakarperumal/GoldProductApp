@@ -5,7 +5,6 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import {
@@ -13,17 +12,18 @@ import {
   Gem,
   Pencil,
   Plus,
-  Search,
   Shapes,
   Trash2,
-  X,
   XCircle,
 } from 'lucide-react-native';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import InnerHeader from '../../Components/InnerHeader';
-import { CustomDropdown } from '../Loans/FormControls';
+import FilterBottomSheet, {
+  FilterChipGroup,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
 import MetalForm from './MetalForm';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import { inventoryError, mediaUrl, type Metal } from './inventory';
@@ -35,6 +35,7 @@ export default function Metals({ onBack }: Props) {
   const [metals, setMetals] = useState<Metal[]>([]);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -148,36 +149,32 @@ export default function Metals({ onBack }: Props) {
               },
             ]}
           />
-          <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4 shadow-sm">
-            <Search size={18} color="#A77B15" />
-            <TextInput
-              accessibilityLabel="Search metals"
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search metals or purity"
-              placeholderTextColor="#9AA6A1"
-              className="min-h-12 flex-1 px-3 text-sm text-[#173F35]"
-            />
-            {search ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                onPress={() => setSearch('')}
-                hitSlop={8}>
-                <X size={18} color="#6B7E76" />
-              </Pressable>
-            ) : null}
-          </View>
-          <CustomDropdown
-            label="Status"
-            value={status}
-            options={[
-              { value: 'all', label: 'All statuses' },
-              { value: 'Active', label: 'Active' },
-              { value: 'Inactive', label: 'Inactive' },
-            ]}
-            onSelect={setStatus}
+          <FilterSearchBar
+            search={search}
+            onSearchChange={setSearch}
+            searchAccessibilityLabel="Search metals"
+            searchPlaceholder="Search metals or purity"
+            activeFilterCount={status === 'all' ? 0 : 1}
+            onOpenFilters={() => setFilterSheetVisible(true)}
+            testIDPrefix="metals"
           />
+          <FilterBottomSheet
+            visible={filterSheetVisible}
+            title="Metal filters"
+            onClose={() => setFilterSheetVisible(false)}
+            onReset={() => setStatus('all')}
+            onApply={() => setFilterSheetVisible(false)}>
+            <FilterChipGroup
+              label="Status"
+              value={status}
+              options={[
+                { value: 'all', label: 'All statuses' },
+                { value: 'Active', label: 'Active' },
+                { value: 'Inactive', label: 'Inactive' },
+              ]}
+              onSelect={setStatus}
+            />
+          </FilterBottomSheet>
           {error ? <Text className="mb-3 rounded-xl bg-[#FFF1F0] p-3 text-sm text-[#B42332]">{error}</Text> : null}
           {visible.map(metal => (
             <Pressable
