@@ -601,10 +601,20 @@ export default function OrdersManagement({
   useEffect(() => {
     if (sectionRequestKey > 0 && requestedSection) {
       setSection(requestedSection);
-      setBillPage('list');
       setOrdersPage('list');
+      if (requestedSection === 'billing') {
+        onFormVisibilityChange?.(true);
+        setEditingBillId(null);
+        setBillFormStep('products');
+        setBillDraft(emptyBillDraft());
+        setBillSearchCatalog('');
+        setBillPage('form');
+      } else {
+        onFormVisibilityChange?.(false);
+        setBillPage('list');
+      }
     }
-  }, [requestedSection, sectionRequestKey]);
+  }, [onFormVisibilityChange, requestedSection, sectionRequestKey]);
   const [orders, setOrders] = useState<TackOrder[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);

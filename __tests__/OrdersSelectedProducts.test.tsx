@@ -104,3 +104,67 @@ test('edits take-order net weight in the selected products sheet and keeps its f
       .props.value,
   ).toBe('25.5');
 });
+
+test('opens a new bill from the Orders Billing shortcut and keeps Next Details', async () => {
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/products/mine'
+        ? {
+            data: {
+              products: [
+                {
+                  id: 14,
+                  name: 'Necklace',
+                  product_code: 'GO-14',
+                  category: 'Necklace',
+                  metal_type: 'Gold',
+                  purity: '22K',
+                  net_weight: '20',
+                  status: 'Active',
+                },
+              ],
+              pagination: { totalPages: 1 },
+            },
+          }
+        : { data: [] },
+    ),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  const onFormVisibilityChange = jest.fn();
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement
+          requestedSection="billing"
+          sectionRequestKey={1}
+          onFormVisibilityChange={onFormVisibilityChange}
+        />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(renderer.root.findByProps({ testID: 'create-bill-screen' })).toBeDefined();
+  expect(onFormVisibilityChange).toHaveBeenCalledWith(true);
+  expect(renderer.root.findByProps({ testID: 'billing-next-button' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'billing-product-14' })).toBeDefined();
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Add Necklace to bill' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findByProps({ testID: 'billing-next-button' }).props.disabled,
+  ).toBe(false);
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'billing-next-button' }).props.onPress();
+  });
+  expect(
+    renderer.root.findByProps({ testID: 'billing-customer-details' }),
+  ).toBeDefined();
+});
