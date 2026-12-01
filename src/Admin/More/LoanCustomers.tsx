@@ -3,13 +3,17 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import {
   CheckCircle2,
   Clock3,
+  Eye,
   Mail,
   MapPin,
+  Pencil,
+  Trash2,
   Users,
   XCircle,
 } from 'lucide-react-native';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
+import { useCustomAlert } from '../../Components/CustomAlert';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { errorMessage } from '../Loans/FormControls';
@@ -31,9 +35,20 @@ type Customer = {
   created_at?: string | null;
 };
 
-type Props = { onBack: () => void };
+type Props = {
+  onBack: () => void;
+  refreshKey: number;
+  onViewCustomer: (customerId: number | string) => void;
+  onEditCustomer: (customerId: number | string) => void;
+};
 
-export default function LoanCustomers({ onBack }: Props) {
+export default function LoanCustomers({
+  onBack,
+  refreshKey,
+  onViewCustomer,
+  onEditCustomer,
+}: Props) {
+  const { showAlert } = useCustomAlert();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,6 +57,9 @@ export default function LoanCustomers({ onBack }: Props) {
   const [kycFilter, setKycFilter] = useState('all');
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [draftKycFilter, setDraftKycFilter] = useState('all');
+  const [deletingCustomerId, setDeletingCustomerId] = useState<string | null>(
+    null,
+  );
 
   const loadCustomers = useCallback(async () => {
     setLoadError('');
@@ -61,7 +79,51 @@ export default function LoanCustomers({ onBack }: Props) {
 
   useEffect(() => {
     loadCustomers();
-  }, [loadCustomers]);
+  }, [loadCustomers, refreshKey]);
+
+  const deleteCustomer = async (customer: Customer) => {
+    const customerId = String(customer.id);
+    setDeletingCustomerId(customerId);
+    try {
+      await api.delete(`/loan-customers/${customer.id}`);
+      setCustomers(current =>
+        current.filter(item => String(item.id) !== customerId),
+      );
+      showAlert(
+        'Customer deleted',
+        `${customer.full_name} was deleted successfully.`,
+        { variant: 'success' },
+      );
+    } catch (error) {
+      showAlert(
+        'Could not delete customer',
+        errorMessage(error),
+        { variant: 'error' },
+      );
+    } finally {
+      setDeletingCustomerId(null);
+    }
+  };
+
+  const confirmDelete = (customer: Customer) => {
+    showAlert(
+      'Delete customer?',
+      `Delete ${customer.full_name}? This cannot be undone.`,
+      {
+        variant: 'warning',
+        buttons: [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Delete',
+            style: 'destructive',
+            onPress: () => {
+              void deleteCustomer(customer);
+            },
+          },
+        ],
+      },
+    );
+  };
 
   const filteredCustomers = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -282,6 +344,45 @@ export default function LoanCustomers({ onBack }: Props) {
                         </Text>
                       </View>
                     </View>
+                  </View>
+                  <View className="mt-3 flex-row border-t border-[#E8D596] pt-3">
+                    <Pressable
+                      testID={`loan-customer-view-${String(customer.id)}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${customer.full_name}`}
+                      onPress={() => onViewCustomer(customer.id)}
+                      className="mr-2 min-h-10 flex-1 flex-row items-center justify-center rounded-xl bg-[#EFF9F5]">
+                      <Eye size={15} color="#07564B" />
+                      <Text className="ml-1.5 text-xs font-bold text-[#07564B]">
+                        View
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      testID={`loan-customer-edit-${String(customer.id)}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${customer.full_name}`}
+                      onPress={() => onEditCustomer(customer.id)}
+                      className="mr-2 min-h-10 flex-1 flex-row items-center justify-center rounded-xl bg-[#F8F3E4]">
+                      <Pencil size={14} color="#A77B15" />
+                      <Text className="ml-1.5 text-xs font-bold text-[#8A5A00]">
+                        Edit
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      testID={`loan-customer-delete-${String(customer.id)}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete ${customer.full_name}`}
+                      accessibilityState={{
+                        disabled: deletingCustomerId === String(customer.id),
+                      }}
+                      disabled={deletingCustomerId === String(customer.id)}
+                      onPress={() => confirmDelete(customer)}
+                      className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl bg-[#FEF2F2] disabled:opacity-60">
+                      <Trash2 size={14} color="#B42332" />
+                      <Text className="ml-1.5 text-xs font-bold text-[#B42332]">
+                        Delete
+                      </Text>
+                    </Pressable>
                   </View>
                 </View>
               );

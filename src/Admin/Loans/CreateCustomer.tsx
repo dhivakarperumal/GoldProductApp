@@ -61,6 +61,7 @@ const DOCUMENT_TYPES = [
 type CreateCustomerProps = {
   onBack: () => void;
   onCreated: () => void;
+  customerId?: number | string;
 };
 
 function emptyCustomer(): CustomerForm {
@@ -98,9 +99,15 @@ async function uploadCustomerPhoto(image: PickedImage) {
   return photoReference;
 }
 
-export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProps) {
+export default function CreateCustomer({
+  onBack,
+  onCreated,
+  customerId,
+}: CreateCustomerProps) {
   const { showAlert } = useCustomAlert();
   const [form, setForm] = useState<CustomerForm>(emptyCustomer);
+  const [existingCustomer, setExistingCustomer] =
+    useState<Record<string, unknown> | null>(null);
   const [photo, setPhoto] = useState<PickedImage | null>(null);
   const [photoUrl, setPhotoUrl] = useState('');
   const [guarantorPhoto, setGuarantorPhoto] = useState<PickedImage | null>(null);
@@ -111,6 +118,9 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
     back: null,
   });
   const [saving, setSaving] = useState(false);
+  const [customerLoading, setCustomerLoading] = useState(Boolean(customerId));
+  const [customerLoadError, setCustomerLoadError] = useState('');
+  const [customerLoadAttempt, setCustomerLoadAttempt] = useState(0);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
@@ -127,6 +137,80 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
       hideSubscription.remove();
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!customerId) {
+      setExistingCustomer(null);
+      setCustomerLoading(false);
+      setCustomerLoadError('');
+      setForm(emptyCustomer());
+      setPhoto(null);
+      setPhotoUrl('');
+      setGuarantorPhoto(null);
+      setGuarantorPhotoUrl('');
+      return () => {
+        active = false;
+      };
+    }
+
+    setCustomerLoading(true);
+    setCustomerLoadError('');
+    api
+      .get(`/loan-customers/${customerId}`)
+      .then(response => {
+        const customer = response.data;
+        if (
+          !customer ||
+          typeof customer !== 'object' ||
+          Array.isArray(customer)
+        ) {
+          throw new Error('The server returned invalid customer details.');
+        }
+        if (!active) return;
+        setExistingCustomer(customer);
+        setForm({
+          ...emptyCustomer(),
+          full_name: String(customer.full_name || ''),
+          mobile: String(customer.mobile || ''),
+          email: String(customer.email || ''),
+          gender: String(customer.gender || ''),
+          address: String(customer.address || ''),
+          city: String(customer.city || ''),
+          district: String(customer.district || ''),
+          state: String(customer.state || ''),
+          pincode: String(customer.pincode || ''),
+          alternate_mobile: String(customer.alternate_mobile || ''),
+          date_of_birth: customer.date_of_birth
+            ? String(customer.date_of_birth).slice(0, 10)
+            : '',
+          guarantor_name: String(customer.guarantor_name || ''),
+          guarantor_mobile: String(customer.guarantor_mobile || ''),
+          guarantor_relationship: String(
+            customer.guarantor_relationship || '',
+          ),
+          guarantor_address: String(customer.guarantor_address || ''),
+          notes: String(customer.notes || ''),
+          kyc_status: String(customer.kyc_status || 'Pending'),
+        });
+        setPhoto(null);
+        setPhotoUrl(String(customer.photo_url || ''));
+        setGuarantorPhoto(null);
+        setGuarantorPhotoUrl(String(customer.guarantor_photo_url || ''));
+        setDocumentType('');
+        setDocumentImages({ front: null, back: null });
+      })
+      .catch(error => {
+        if (active) setCustomerLoadError(errorMessage(error));
+      })
+      .finally(() => {
+        if (active) setCustomerLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [customerId, customerLoadAttempt]);
 
   const setField = (field: keyof CustomerForm, value: string) => {
     setForm(current => ({ ...current, [field]: value }));
@@ -180,13 +264,19 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
   };
 
   const saveCustomer = async () => {
+    if (customerId && (customerLoading || customerLoadError || !existingCustomer)) {
+      showAlert(
+        'Customer unavailable',
+        customerLoadError || 'Load the customer details before saving changes.',
+        { variant: 'error' },
+      );
+      return;
+    }
     const requiredValues = [form.full_name, form.mobile];
     if (requiredValues.some(value => !value.trim())) {
       showAlert('Required information', 'Enter the customer name and mobile number.', { variant: 'warning' });
       return;
     }
-    const customerPassword = form.mobile.trim();
-
     setSaving(true);
     let customerSaved = false;
     try {
@@ -202,22 +292,28 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
         setGuarantorPhotoUrl(savedGuarantorPhotoUrl);
       }
 
-      const response = await api.post('/loan-customers', {
+      const payload = {
+        ...(existingCustomer || {}),
         ...form,
         full_name: form.full_name.trim(),
         mobile: form.mobile.trim(),
         email: form.email.trim(),
-        password: customerPassword,
         photo_url: savedPhotoUrl,
         guarantor_photo_url: savedGuarantorPhotoUrl,
         kyc_status: form.kyc_status,
-      });
+      };
+      const response = customerId
+        ? await api.put(`/loan-customers/${customerId}`, payload)
+        : await api.post('/loan-customers', {
+            ...payload,
+            password: form.mobile.trim(),
+          });
       if (response.status < 200 || response.status >= 300) {
         throw new Error('Customer could not be saved.');
       }
       customerSaved = true;
-      const customerId = response.data?.id;
-      if (documentType && customerId) {
+      const savedCustomerId = response.data?.id ?? customerId;
+      if (documentType && savedCustomerId) {
         for (const side of ['front', 'back'] as const) {
           const image = documentImages[side];
           if (!image) continue;
@@ -225,22 +321,28 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
           documentData.append('document_type', documentType);
           documentData.append('document_side', side);
           documentData.append('documents', image);
-          await api.post(`/loan-customers/${customerId}/documents`, documentData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-          });
+          await api.post(
+            `/loan-customers/${savedCustomerId}/documents`,
+            documentData,
+            { headers: { 'Content-Type': 'multipart/form-data' } },
+          );
         }
       }
       showAlert(
-        customerSaved ? 'Customer created' : 'Customer saved',
-        `${form.full_name} was added successfully.`,
+        customerId ? 'Customer updated' : 'Customer created',
+        `${form.full_name} was ${customerId ? 'updated' : 'added'} successfully.`,
         { variant: 'success', buttons: [{ text: 'Done', onPress: onCreated }] },
       );
     } catch (error) {
-      if (__DEV__) console.warn('[Loans] Could not create customer:', error);
+      if (__DEV__) console.warn('[Loans] Could not save customer:', error);
       showAlert(
-        customerSaved ? 'Customer saved, KYC upload failed' : 'Could not create customer',
         customerSaved
-          ? `Customer was created, but a KYC document could not be uploaded: ${errorMessage(error)}`
+          ? 'Customer saved, KYC upload failed'
+          : customerId
+            ? 'Could not update customer'
+            : 'Could not create customer',
+        customerSaved
+          ? `Customer was ${customerId ? 'updated' : 'created'}, but a KYC document could not be uploaded: ${errorMessage(error)}`
           : errorMessage(error),
         { variant: 'error' },
       );
@@ -253,15 +355,37 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
     <KeyboardAvoidingView
       className="flex-1 bg-[#F8F7F2]"
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <InnerHeader title="Create Customer" onBack={onBack} />
+      <InnerHeader
+        title={customerId ? 'Edit Customer' : 'Create Customer'}
+        onBack={onBack}
+      />
       <ScrollView
         className="flex-1"
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="px-4"
         contentContainerStyle={{ paddingBottom: keyboardHeight + 20 }}
         automaticallyAdjustKeyboardInsets>
+        {customerLoadError ? (
+          <View className="mb-4 rounded-xl border border-rose-100 bg-white p-4">
+            <Text className="text-sm font-bold text-rose-700">
+              Could not load customer details
+            </Text>
+            <Text className="mt-1 text-xs leading-5 text-[#6B7E76]">
+              {customerLoadError}
+            </Text>
+            <Pressable
+              testID="edit-customer-retry"
+              accessibilityRole="button"
+              onPress={() => setCustomerLoadAttempt(attempt => attempt + 1)}
+              className="mt-3 self-start rounded-lg bg-[#07564B] px-4 py-2">
+              <Text className="text-xs font-bold text-white">Try again</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <Text className="mb-4 text-sm leading-5 text-[#6B7280]">
-          Add the borrower’s contact, address, guarantor, and photo details.
+          {customerId
+            ? 'Update the borrower’s contact, address, guarantor, and photo details.'
+            : 'Add the borrower’s contact, address, guarantor, and photo details.'}
         </Text>
         <Field label="Full name" value={form.full_name} onChangeText={value => setField('full_name', value)} required />
         <Field label="Mobile" value={form.mobile} onChangeText={value => setField('mobile', value)} keyboardType="phone-pad" required />
@@ -426,8 +550,8 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
       <View className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 py-3">
         <SubmitButton
           testID="create-customer-submit"
-          label="Create Customer"
-          loading={saving}
+          label={customerId ? 'Save Changes' : 'Create Customer'}
+          loading={saving || customerLoading}
           onPress={saveCustomer}
           compact
         />
