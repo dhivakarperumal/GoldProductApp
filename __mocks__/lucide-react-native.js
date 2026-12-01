@@ -27,6 +27,7 @@ module.exports = {
   CreditCard: MockIcon,
   CheckCircle2: MockIcon,
   ChevronDown: MockIcon,
+  Download: MockIcon,
   Eye: MockIcon,
   EyeOff: MockIcon,
   Ellipsis: MockIcon,
