@@ -515,7 +515,7 @@ export function SubmitButton({
       className={`flex-row items-center justify-center border border-[#DDBB57] bg-[#07564B] disabled:opacity-60 ${
         compact
           ? large
-            ? 'min-h-12 rounded-xl px-4 py-2.5'
+            ? 'min-h-14 rounded-xl px-4 py-3'
             : 'min-h-10 rounded-xl px-3 py-2'
           : 'mb-6 min-h-12 rounded-2xl px-4 py-3'
       }`}>
