@@ -16,13 +16,10 @@ import {
   Package,
   PackageCheck,
   Search,
-  Sparkles,
 } from 'lucide-react-native';
 import InnerHeader from '../../Components/InnerHeader';
 import api from '../../api';
-import DashboardMetricCard, {
-  dashboardMetricPalettes,
-} from '../Components/DashboardMetricCard';
+import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import {
   FilterChipGroup,
   FilterSearchBar,
@@ -367,52 +364,43 @@ export default function CustomerViewProducts({
             tintColor="#07564B"
           />
         }>
-        <View className="mb-4 overflow-hidden rounded-3xl bg-[#07564B] p-5">
-          <View className="absolute -right-8 -top-10 h-40 w-40 rounded-full border-[20px] border-white/10" />
-          <View className="flex-row items-center self-start rounded-full border border-white/20 bg-white/10 px-3 py-1.5">
-            <Sparkles size={13} color="#F6D98A" />
-            <Text className="ml-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#E4F1E9]">
-              Storefront preview
-            </Text>
-          </View>
-          <Text className="mt-3 text-2xl font-black text-white">
-            Your jewellery catalog
-          </Text>
-          <Text className="mt-1 text-sm leading-5 text-[#D7EAE1]">
-            See how your live products look to customers. Search, sort, and
-            explore your catalog.
-          </Text>
-        </View>
-
-        <View className="mb-4 flex-row gap-2">
-          <DashboardMetricCard
-            id="customer-view-products"
-            label="Products"
-            value={loading ? '—' : products.length}
-            icon={Package}
-            palette={dashboardMetricPalettes.total_products}
-            compact
-            className="min-w-0 flex-1"
-          />
-          <DashboardMetricCard
-            id="customer-view-in-stock"
-            label="In stock"
-            value={loading ? '—' : inStockCount}
-            icon={PackageCheck}
-            palette={dashboardMetricPalettes.total_customers}
-            compact
-            className="min-w-0 flex-1"
-          />
-          <DashboardMetricCard
-            id="customer-view-matches"
-            label="Matches"
-            value={loading ? '—' : filteredProducts.length}
-            icon={Search}
-            palette={dashboardMetricPalettes.completed_loans}
-            compact
-            className="min-w-0 flex-1"
-          />
-        </View>
+        <DashboardMetricGrid
+          metrics={[
+            {
+              id: 'customer-view-products',
+              label: 'Products',
+              value: loading ? '—' : products.length,
+              icon: Package,
+              palette: 'total_products',
+              trend: 'Live catalog items',
+            },
+            {
+              id: 'customer-view-in-stock',
+              label: 'In Stock',
+              value: loading ? '—' : inStockCount,
+              icon: PackageCheck,
+              palette: 'total_customers',
+              trend: 'Available to customers',
+            },
+            {
+              id: 'customer-view-out-of-stock',
+              label: 'Out of Stock',
+              value: loading ? '—' : products.length - inStockCount,
+              icon: Package,
+              palette: 'low_stock_products',
+              trend: 'Currently unavailable',
+              trendUp: false,
+            },
+            {
+              id: 'customer-view-matches',
+              label: 'Matches',
+              value: loading ? '—' : filteredProducts.length,
+              icon: Search,
+              palette: 'completed_loans',
+              trend: 'After active filters',
+            },
+          ]}
+        />
 
         <View className="mb-4 rounded-2xl border border-[#E6EBE5] bg-white p-3 shadow-sm">
           <FilterSearchBar
