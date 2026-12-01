@@ -50,13 +50,13 @@ const PRICE_RANGES = [
 const cardStyles = StyleSheet.create({
   productImage: {
     width: '100%',
-    aspectRatio: 1.6,
+    aspectRatio: 1.5,
   },
   priceRibbonAccent: {
     position: 'absolute',
     left: -5,
-    top: -4,
-    bottom: -4,
+    top: 0,
+    bottom: 0,
     width: 12,
     backgroundColor: '#E8B83D',
     transform: [{ skewX: '-18deg' }],
