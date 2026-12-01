@@ -425,6 +425,7 @@ test('routes shop admins to the admin dashboard and its API', async () => {
                   name: 'Dashboard Ring',
                   cat: 'Bangles',
                   price: '99840.00',
+                  img: '/uploads/products/dashboard-ring.jpg',
                 },
               ],
               goldRates: [
@@ -529,6 +530,12 @@ test('routes shop admins to the admin dashboard and its API', async () => {
   expect(renderer.root.findByProps({ testID: 'admin-home' })).toBeDefined();
   expect(renderer.root.findByProps({ children: 'Dashboard Customer' })).toBeDefined();
   expect(renderer.root.findByProps({ children: 'Dashboard Ring' })).toBeDefined();
+  const dashboardProductImage = renderer.root.findByProps({
+    accessibilityLabel: 'Dashboard Ring product image',
+  });
+  expect(dashboardProductImage.props.source.uri).toContain(
+    '/uploads/products/dashboard-ring.jpg',
+  );
   expect(renderer.root.findByProps({ children: 'Overview' })).toBeDefined();
   expect(
     renderer.root.findByProps({ testID: 'dashboard-metric-total_customers' }),

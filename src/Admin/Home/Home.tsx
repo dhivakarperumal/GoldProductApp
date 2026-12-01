@@ -92,6 +92,7 @@ type GoldRate = {
 type Product = {
   id: number | string;
   name: string;
+  img?: string | null;
   cat?: string;
   category?: string;
   price?: string | number | null;
@@ -256,6 +257,9 @@ function formatCurrency(value: string | number | null | undefined) {
 }
 
 function getProductImage(product: Product) {
+  const dashboardImage = mediaUrl(product.img);
+  if (dashboardImage) return dashboardImage;
+
   const image = parseArray(product.images)[0];
   if (image) return mediaUrl(image);
 
