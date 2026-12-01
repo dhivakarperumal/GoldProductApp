@@ -1,5 +1,7 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import { generatePDF } from 'react-native-html-to-pdf';
+import Share from 'react-native-share';
 import Catalog from '../src/Admin/More/Catalog';
 
 const mockGet = jest.fn();
@@ -71,6 +73,8 @@ beforeEach(() => {
 });
 
 test('renders a separate web-style product catalog with category filtering', async () => {
+  jest.mocked(generatePDF).mockReset();
+  jest.mocked(Share.open).mockReset();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
   act(() => {
@@ -103,6 +107,31 @@ test('renders a separate web-style product catalog with category filtering', asy
   expect(
     renderer.root.findByProps({ testID: 'catalog-download-pdf' }).props.disabled,
   ).toBe(false);
+
+  jest.mocked(generatePDF).mockResolvedValue({
+    filePath: '/data/user/0/app/cache/catalog.pdf',
+  });
+  jest.mocked(Share.open).mockResolvedValue({
+    success: true,
+    message: 'Shared',
+  });
+  await act(async () => {
+    await renderer.root
+      .findByProps({ testID: 'catalog-download-pdf' })
+      .props.onPress();
+  });
+  expect(generatePDF).toHaveBeenCalledWith(
+    expect.objectContaining({ html: expect.stringContaining('Gold Necklace') }),
+  );
+  expect(generatePDF).not.toHaveBeenCalledWith(
+    expect.objectContaining({ directory: expect.anything() }),
+  );
+  expect(Share.open).toHaveBeenCalledWith(
+    expect.objectContaining({
+      url: 'file:///data/user/0/app/cache/catalog.pdf',
+      type: 'application/pdf',
+    }),
+  );
 
   act(() => {
     renderer.root

@@ -506,7 +506,6 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
           search: search.trim(),
         }),
         fileName,
-        directory: 'Documents',
         shouldPrintBackgrounds: true,
       });
       if (!pdf.filePath) {
