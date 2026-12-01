@@ -48,8 +48,9 @@ test('keeps the create FAB available on every Loans tab', async () => {
     await new Promise<void>(resolve => setImmediate(resolve));
   });
 
-  const tabs = renderer.root.findAllByProps({ accessibilityRole: 'tab' });
-  expect(tabs).toHaveLength(4);
+  const tabs = ['all', 'overdue', 'renewal', 'goldRelease'].map(section =>
+    renderer.root.findByProps({ testID: `loans-tab-${section}` }),
+  );
   for (const tab of tabs) {
     await act(async () => {
       tab.props.onPress();

@@ -302,6 +302,7 @@ export default function Loans({
                 className="flex-row items-center"
               >
                 <Pressable
+                  testID={`loans-tab-${section.value}`}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
                   onPress={() => {
@@ -332,6 +333,7 @@ export default function Loans({
       </View>
 
       {activeSection === 'all' ? (
+        <>
           <ScrollView
             className="flex-1"
             contentContainerClassName="px-4 pb-28 pt-5"
@@ -570,7 +572,7 @@ export default function Loans({
               </View>
             )}
           </ScrollView>
-
+        </>
       ) : activeSection === 'overdue' ? (
         <OverdueLoans />
       ) : activeSection === 'renewal' ? (
