@@ -57,6 +57,12 @@ const OPTIONS: Array<{
     icon: CreditCard,
   },
   {
+    screen: 'completeLoans',
+    title: 'Complete Loan',
+    description: 'Review completed loans and their gold release status.',
+    icon: ClipboardList,
+  },
+  {
     screen: 'funds',
     title: 'Fund Management',
     description: 'View balances, ledger entries, and record a fund transaction.',
@@ -109,12 +115,6 @@ const OPTIONS: Array<{
     title: 'Reports',
     description: 'Review sales trends, customers, inventory, and loan activity.',
     icon: ChartNoAxesColumnIncreasing,
-  },
-  {
-    screen: 'completeLoans',
-    title: 'Complete Loan',
-    description: 'Review completed loans and their gold release status.',
-    icon: ClipboardList,
   },
 ];
 

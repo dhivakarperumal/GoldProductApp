@@ -447,16 +447,18 @@ export function ChoiceChips({
   value,
   options,
   onSelect,
+  required = true,
 }: {
   label: string;
   value: string;
   options: Array<{ value: string; label: string }>;
   onSelect: (value: string) => void;
+  required?: boolean;
 }) {
   return (
     <View className="mb-4">
       <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-[#173F35]">
-        {label} *
+        {label}{required ? ' *' : ''}
       </Text>
       <View className="flex-row flex-wrap gap-2">
         {options.map(option => {
