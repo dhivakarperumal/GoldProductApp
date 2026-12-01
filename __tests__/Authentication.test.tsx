@@ -69,6 +69,11 @@ jest.mock('react-native-html-to-pdf', () => ({
   generatePDF: jest.fn(),
 }));
 
+jest.mock('react-native-share', () => ({
+  __esModule: true,
+  default: { open: jest.fn() },
+}));
+
 jest.mock('react-native-print', () => ({
   __esModule: true,
   default: {

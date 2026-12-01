@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Download, ImageOff, Package, Search } from 'lucide-react-native';
 import { generatePDF } from 'react-native-html-to-pdf';
+import Share from 'react-native-share';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
 import {
@@ -511,7 +512,6 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
       if (!pdf.filePath) {
         throw new Error('The product catalog PDF could not be generated.');
       }
-      const { default: Share } = await import('react-native-share');
       await Share.open({
         title: 'Product Catalog',
         subject: 'Product Catalog',
