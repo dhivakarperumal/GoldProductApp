@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import {
+  Check,
   CheckCircle,
   Copy,
   Eye,
@@ -169,12 +170,17 @@ function SummaryCard({
 
 function StatusBadge({ status }: { status: string }) {
   const active = status === 'active';
+  const StatusIcon = active ? Check : XCircle;
   return (
     <View
-      className={`rounded-full px-2.5 py-1 ${
+      className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${
         active ? 'bg-[#DCFCE7]' : 'bg-[#F3F4F6]'
       }`}
     >
+      <StatusIcon
+        size={12}
+        color={active ? '#166534' : '#4B5563'}
+      />
       <Text
         className={`text-[10px] font-bold capitalize ${
           active ? 'text-[#166534]' : 'text-[#4B5563]'
