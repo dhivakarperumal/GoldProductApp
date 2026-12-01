@@ -835,8 +835,8 @@ export default function Home({ onNavigate }: HomeProps) {
 
       <View
         testID="dashboard-revenue-card"
-        className="mb-4 overflow-hidden rounded-[26px] border border-[#EBAF22] bg-[#FFF9EC] shadow-md">
-        <View className="flex-row items-center justify-between bg-[#003B2D] px-3 py-2">
+        className="mb-4 overflow-hidden rounded-[18px] border border-[#EBAF22] bg-[#FFF9EC] shadow-md">
+        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
           <View className="flex-row items-center">
             <View className="mr-2.5 h-9 w-9 items-center justify-center rounded-xl bg-white/10">
               <ChartNoAxesColumn size={25} color="#FFD35C" strokeWidth={2.6} />
@@ -857,7 +857,7 @@ export default function Home({ onNavigate }: HomeProps) {
             <ChevronDown size={14} color="#FFE28A" />
           </View>
         </View>
-        <View className="flex-row items-center bg-[#FFF9EC] px-2.5 py-2">
+        <View className="flex-row items-center bg-[#FFF9EC] px-4 py-4">
           <View className="w-[34%] justify-center pl-1">
             <Text
               numberOfLines={1}
@@ -891,7 +891,7 @@ export default function Home({ onNavigate }: HomeProps) {
               <>
                 <Svg
                   width="100%"
-                  height={78}
+                  height={86}
                   viewBox="0 0 320 110"
                   preserveAspectRatio="none">
                   <Defs>
@@ -962,8 +962,8 @@ export default function Home({ onNavigate }: HomeProps) {
 
       <View
         testID="dashboard-loan-status-card"
-        className="mb-4 overflow-hidden rounded-[26px] border border-[#F0B52A] bg-[#FFF9EC] px-3 pb-2 pt-2 shadow-sm">
-        <View className="mb-2 flex-row items-center justify-between">
+        className="mb-4 overflow-hidden rounded-[18px] border border-[#F0B52A] bg-[#FFF9EC] px-4 pb-4 pt-4 shadow-sm">
+        <View className="mb-3 flex-row items-center justify-between">
           <View className="flex-row items-center">
             <View className="mr-2.5 h-10 w-10 items-center justify-center rounded-full border-2 border-[#F7D875] bg-[#B77D12]">
               <Wallet size={21} color="#FFF0B5" strokeWidth={2.2} />
@@ -992,7 +992,7 @@ export default function Home({ onNavigate }: HomeProps) {
             const StatusIcon = status.Icon;
             return (
               <View key={status.key} className="flex-1 flex-row">
-                <View className="flex-1 items-center px-0.5">
+                <View className="flex-1 items-center px-1">
                   <View
                     className="h-6 w-6 items-center justify-center rounded-full"
                     style={{ backgroundColor: status.color }}>
@@ -1020,8 +1020,8 @@ export default function Home({ onNavigate }: HomeProps) {
 
       <View
         testID="dashboard-recent-loans-card"
-        className="mb-4 overflow-hidden rounded-[26px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
-        <View className="flex-row items-center justify-between bg-[#003B2D] px-3 py-2">
+        className="mb-4 overflow-hidden rounded-[18px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
+        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
           <View className="flex-row items-center">
             <View className="mr-2.5 h-8 w-8 items-center justify-center rounded-full border border-[#DDAF36] bg-[#0A513A]">
               <ClipboardList size={18} color="#FFE08A" />
@@ -1044,12 +1044,12 @@ export default function Home({ onNavigate }: HomeProps) {
           recentLoans.map((loan, index) => (
             <View
               key={loan.id}
-              className={`flex-row items-center bg-[#FFF9EC] px-2.5 py-2 ${
+              className={`flex-row items-center bg-[#FFF9EC] px-3 py-3 ${
                 index < recentLoans.length - 1
                   ? 'border-b border-[#F1DDA9]'
                   : ''
               }`}>
-              <View className="h-10 w-10 items-center justify-center rounded-full border border-[#F1D89A] bg-[#FFF0C9]">
+              <View className="h-11 w-11 items-center justify-center rounded-full border border-[#F1D89A] bg-[#FFF0C9]">
                 <Gem size={21} color="#B98716" strokeWidth={2.2} />
               </View>
               <View className="ml-3 mr-2 flex-1">
@@ -1100,7 +1100,7 @@ export default function Home({ onNavigate }: HomeProps) {
         )}
       </View>
 
-      <View className="mb-4 overflow-hidden rounded-[26px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
+      <View className="mb-4 overflow-hidden rounded-[18px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
         <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
           <View className="flex-row items-center">
             <View className="mr-3 h-10 w-10 items-center justify-center rounded-full border border-[#DDAF36] bg-[#0A513A]">
@@ -1126,7 +1126,7 @@ export default function Home({ onNavigate }: HomeProps) {
             return (
               <View
                 key={product.id}
-                className={`flex-row items-center bg-[#FFF9EC] px-3 py-2.5 ${
+                className={`flex-row items-center bg-[#FFF9EC] px-4 py-3.5 ${
                   index < products.length - 1
                     ? 'border-b border-[#F1DDA9]'
                     : ''
@@ -1136,10 +1136,10 @@ export default function Home({ onNavigate }: HomeProps) {
                     source={{ uri: image }}
                     resizeMode="cover"
                     accessibilityLabel={`${product.name} product image`}
-                    className="h-11 w-11 rounded-xl border border-[#F1D89A] bg-[#FFF0C9]"
+                    className="h-12 w-12 rounded-xl border border-[#F1D89A] bg-[#FFF0C9]"
                   />
                 ) : (
-                  <View className="h-11 w-11 items-center justify-center rounded-xl border border-[#F1D89A] bg-[#FFF0C9]">
+                  <View className="h-12 w-12 items-center justify-center rounded-xl border border-[#F1D89A] bg-[#FFF0C9]">
                     <Gem size={22} color="#B98716" />
                   </View>
                 )}
