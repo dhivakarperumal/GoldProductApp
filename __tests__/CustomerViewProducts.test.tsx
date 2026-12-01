@@ -17,6 +17,81 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 24, left: 0 }),
 }));
 
+test('shows the customer catalog skeleton while products load', () => {
+  mockGet.mockImplementation(() => new Promise(() => {}));
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomerViewProducts
+        onBack={jest.fn()}
+        onProductPress={jest.fn()}
+      />,
+    );
+  });
+
+  expect(
+    renderer.root.findByProps({
+      testID: 'customer-products-loading-skeleton',
+    }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({
+      testID: 'customer-products-loading-card',
+    }),
+  ).toHaveLength(4);
+  expect(
+    renderer.root.findByProps({
+      testID: 'customer-products-loading-search',
+    }),
+  ).toBeDefined();
+  act(() => renderer.unmount());
+});
+
+test('shows ten catalog products per page', async () => {
+  mockGet.mockResolvedValue({
+    data: {
+      products: Array.from({ length: 11 }, (_, index) => ({
+        id: index + 1,
+        name: `Product ${index + 1}`,
+        total_stock: 1,
+      })),
+      pagination: { totalPages: 1 },
+    },
+  });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomerViewProducts
+        onBack={jest.fn()}
+        onProductPress={jest.fn()}
+      />,
+    );
+  });
+
+  const productCards = () =>
+    renderer.root.findAll(node =>
+      String(node.props.testID || '').startsWith('customer-product-card-'),
+    );
+  expect(productCards()).toHaveLength(10);
+
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Next products page' })
+      .props.onPress();
+  });
+  expect(productCards()).toHaveLength(1);
+  expect(
+    renderer.root.findAllByType(Text).some(text => {
+      const children = text.props.children;
+      const value = Array.isArray(children) ? children.join('') : String(children);
+      return value.includes('Page 2 of 2');
+    }),
+  ).toBe(true);
+  act(() => renderer.unmount());
+});
+
 test('loads the catalog and opens the selected product detail', async () => {
   mockGet.mockResolvedValue({
     data: {
@@ -91,6 +166,29 @@ test('loads the catalog and opens the selected product detail', async () => {
   expect(
     renderer.root.findAllByProps({ children: 'Price: low to high' }).length,
   ).toBeGreaterThan(0);
+  act(() => renderer.unmount());
+});
+
+test('shows the customer product detail skeleton while details load', () => {
+  mockGet.mockImplementation(() => new Promise(() => {}));
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomerViewProductDetail productId={7} onBack={jest.fn()} />,
+    );
+  });
+
+  expect(
+    renderer.root.findByProps({
+      testID: 'customer-product-detail-loading-skeleton',
+    }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findByProps({
+      testID: 'customer-product-detail-loading-content',
+    }),
+  ).toBeDefined();
   act(() => renderer.unmount());
 });
 

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react-native';
 import InnerHeader from '../../Components/InnerHeader';
 import api from '../../api';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import {
   FilterChipGroup,
@@ -35,7 +35,7 @@ import {
 } from '../Products/inventory';
 
 const PRODUCTS_PAGE_SIZE = 100;
-const PRODUCTS_PER_PAGE = 18;
+const PRODUCTS_PER_PAGE = 10;
 const OFFER_THRESHOLDS = [10, 20, 30, 40];
 const RATING_THRESHOLDS = [4, 3, 2, 1];
 
@@ -373,12 +373,16 @@ export default function CustomerViewProducts({
             tintColor="#07564B"
           />
         }>
+        {loading && products.length === 0 ? (
+          <AdminLoadingSkeleton variant="customerProducts" count={4} />
+        ) : (
+          <>
         <DashboardMetricGrid
           metrics={[
             {
               id: 'customer-view-products',
               label: 'Products',
-              value: loading ? '—' : products.length,
+              value: products.length,
               icon: Package,
               palette: 'total_products',
               trend: 'Live catalog items',
@@ -386,7 +390,7 @@ export default function CustomerViewProducts({
             {
               id: 'customer-view-in-stock',
               label: 'In Stock',
-              value: loading ? '—' : inStockCount,
+              value: inStockCount,
               icon: PackageCheck,
               palette: 'total_customers',
               trend: 'Available to customers',
@@ -394,7 +398,7 @@ export default function CustomerViewProducts({
             {
               id: 'customer-view-out-of-stock',
               label: 'Out of Stock',
-              value: loading ? '—' : products.length - inStockCount,
+              value: products.length - inStockCount,
               icon: Package,
               palette: 'low_stock_products',
               trend: 'Currently unavailable',
@@ -403,7 +407,7 @@ export default function CustomerViewProducts({
             {
               id: 'customer-view-matches',
               label: 'Matches',
-              value: loading ? '—' : filteredProducts.length,
+              value: filteredProducts.length,
               icon: Search,
               palette: 'completed_loans',
               trend: 'After active filters',
@@ -424,17 +428,7 @@ export default function CustomerViewProducts({
           testIDPrefix="customer-products"
         />
 
-        {loading && products.length === 0 ? (
-          <View
-            accessibilityRole="progressbar"
-            accessibilityLabel="Loading products"
-            className="items-center rounded-2xl border border-[#E6EBE5] bg-white px-5 py-12">
-            <ActivityIndicator size="large" color="#07564B" />
-            <Text className="mt-3 text-sm font-semibold text-[#52645F]">
-              Loading your catalog...
-            </Text>
-          </View>
-        ) : error ? (
+        {error ? (
           <View
             accessibilityRole="alert"
             className="items-center rounded-2xl border border-rose-200 bg-white px-5 py-10">
@@ -622,6 +616,8 @@ export default function CustomerViewProducts({
             </Pressable>
           </View>
         ) : null}
+          </>
+        )}
       </ScrollView>
 
       <FilterBottomSheet

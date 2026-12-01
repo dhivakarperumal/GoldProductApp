@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react-native';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import {
   catalogProductDiscountPercentage,
   catalogProductPrice,
@@ -292,12 +292,12 @@ export default function CustomerViewProductDetail({
         backAccessibilityLabel="Back to customer view products"
       />
       {loading ? (
-        <View className="flex-1 items-center justify-center px-6">
-          <ActivityIndicator size="large" color="#07564B" />
-          <Text className="mt-3 text-sm font-semibold text-[#6B7E76]">
-            Loading product details...
-          </Text>
-        </View>
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="px-4 pb-8"
+          showsVerticalScrollIndicator={false}>
+          <AdminLoadingSkeleton variant="customerProductDetail" />
+        </ScrollView>
       ) : !product ? (
         <View
           accessibilityRole="alert"

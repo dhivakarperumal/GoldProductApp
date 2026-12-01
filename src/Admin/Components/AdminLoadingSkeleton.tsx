@@ -6,6 +6,8 @@ type SkeletonVariant =
   | 'list'
   | 'grid'
   | 'products'
+  | 'customerProducts'
+  | 'customerProductDetail'
   | 'detail'
   | 'form'
   | 'compact';
@@ -93,6 +95,77 @@ function ProductRowCard({ opacity }: { opacity: Animated.Value }) {
   );
 }
 
+function CustomerProductCard({ opacity }: { opacity: Animated.Value }) {
+  return (
+    <View
+      testID="customer-products-loading-card"
+      className="mb-3 w-[48.5%] self-start overflow-hidden rounded-2xl border border-[#E6EBE5] bg-white">
+      <SkeletonBlock opacity={opacity} className="h-28 w-full rounded-none" />
+      <View className="h-[76px] justify-between bg-[#FFFCF5] px-2.5 py-2">
+        <SkeletonBlock opacity={opacity} className="h-4 w-4/5" />
+        <SkeletonBlock opacity={opacity} className="h-3 w-1/2" />
+        <View className="flex-row gap-1">
+          <SkeletonBlock opacity={opacity} className="h-5 w-12 rounded-full" />
+          <SkeletonBlock opacity={opacity} className="h-5 w-10 rounded-full" />
+        </View>
+      </View>
+      <View className="h-9 flex-row">
+        <View className="w-[70px] justify-center bg-[#F4F0E7] px-2">
+          <SkeletonBlock opacity={opacity} className="h-3 w-4/5" />
+          <SkeletonBlock opacity={opacity} className="mt-1 h-3 w-3/5" />
+        </View>
+        <View className="flex-1 justify-center bg-[#064522] pl-4 pr-2">
+          <SkeletonBlock opacity={opacity} className="h-4 w-4/5" />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function CustomerProductDetailSkeleton({
+  opacity,
+}: {
+  opacity: Animated.Value;
+}) {
+  return (
+    <>
+      <View className="mb-4 rounded-2xl border border-[#EADFCe] bg-white p-3">
+        <SkeletonBlock
+          opacity={opacity}
+          className="aspect-square w-full rounded-xl"
+        />
+      </View>
+      <View className="mb-4 rounded-2xl border border-[#EADFCe] bg-[#FFFAF0] p-5">
+        <View className="flex-row gap-2">
+          <SkeletonBlock opacity={opacity} className="h-6 w-20 rounded-full" />
+          <SkeletonBlock opacity={opacity} className="h-6 w-24 rounded-full" />
+        </View>
+        <SkeletonBlock opacity={opacity} className="mt-4 h-7 w-4/5" />
+        <SkeletonBlock opacity={opacity} className="mt-2 h-4 w-3/5" />
+        <SkeletonBlock opacity={opacity} className="mt-4 h-4 w-2/5" />
+        <SkeletonBlock opacity={opacity} className="mt-5 h-8 w-1/2" />
+        <SkeletonBlock opacity={opacity} className="mt-5 h-3 w-full" />
+        <SkeletonBlock opacity={opacity} className="mt-2 h-3 w-4/5" />
+      </View>
+      {[0, 1, 2, 3].map(index => (
+        <View
+          key={index}
+          className="mb-4 rounded-2xl border border-[#EADFCe] bg-white p-4">
+          <SkeletonBlock opacity={opacity} className="h-5 w-2/5" />
+          {[0, 1, 2].map(row => (
+            <View
+              key={row}
+              className="mt-4 flex-row justify-between border-b border-[#F3EEE5] pb-3">
+              <SkeletonBlock opacity={opacity} className="h-3 w-1/3" />
+              <SkeletonBlock opacity={opacity} className="h-3 w-2/5" />
+            </View>
+          ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
 export default function AdminLoadingSkeleton({
   variant = 'list',
   count = 4,
@@ -118,8 +191,22 @@ export default function AdminLoadingSkeleton({
   return (
     <View
       accessible
-      accessibilityLabel="Loading admin page"
-      testID={variant === 'products' ? 'products-loading-skeleton' : undefined}
+      accessibilityLabel={
+        variant === 'customerProducts'
+          ? 'Loading customer products'
+          : variant === 'customerProductDetail'
+            ? 'Loading customer product details'
+            : 'Loading admin page'
+      }
+      testID={
+        variant === 'products'
+          ? 'products-loading-skeleton'
+          : variant === 'customerProducts'
+            ? 'customer-products-loading-skeleton'
+            : variant === 'customerProductDetail'
+              ? 'customer-product-detail-loading-skeleton'
+              : undefined
+      }
       className={`w-full ${className}`}
     >
       {variant === 'dashboard' ? (
@@ -193,6 +280,45 @@ export default function AdminLoadingSkeleton({
             </View>
           </View>
         </>
+      ) : variant === 'customerProducts' ? (
+        <>
+          <View className="mb-4 flex-row flex-wrap gap-3">
+            {[0, 1, 2, 3].map(index => (
+              <View
+                key={index}
+                testID="customer-products-loading-metric"
+                className="min-h-[104px] flex-1 basis-[45%] justify-between rounded-[20px] border border-[#E8D596] bg-[#F2F0E7] p-3">
+                <View className="flex-row items-center">
+                  <SkeletonBlock
+                    opacity={opacity}
+                    className="mr-2 h-10 w-10 rounded-full"
+                  />
+                  <View className="flex-1">
+                    <SkeletonBlock opacity={opacity} className="h-3 w-3/4" />
+                    <SkeletonBlock opacity={opacity} className="mt-2 h-5 w-1/2" />
+                  </View>
+                </View>
+                <SkeletonBlock opacity={opacity} className="mt-3 h-4 w-3/4 rounded-full" />
+              </View>
+            ))}
+          </View>
+          <View
+            testID="customer-products-loading-search"
+            className="mb-3 h-12 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4 shadow-sm">
+            <SkeletonBlock opacity={opacity} className="h-4 w-4 rounded-full" />
+            <SkeletonBlock opacity={opacity} className="ml-3 h-4 flex-1" />
+            <SkeletonBlock opacity={opacity} className="ml-2 h-10 w-10 rounded-xl" />
+          </View>
+          <View className="flex-row flex-wrap justify-between">
+            {placeholders.map(index => (
+              <CustomerProductCard key={index} opacity={opacity} />
+            ))}
+          </View>
+        </>
+      ) : variant === 'customerProductDetail' ? (
+        <View testID="customer-product-detail-loading-content">
+          <CustomerProductDetailSkeleton opacity={opacity} />
+        </View>
       ) : variant === 'detail' ? (
         <>
           <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-4">
