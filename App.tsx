@@ -47,6 +47,7 @@ import ReceiptSettings from './src/Admin/More/ReceiptSettings';
 import Dealers from './src/Admin/More/Dealers';
 import DealerPurchases from './src/Admin/More/DealerPurchases';
 import Reports from './src/Admin/More/Reports';
+import Catalog from './src/Admin/More/Catalog';
 import CustomerViewProducts from './src/Admin/More/CustomerViewProducts';
 import CustomerViewProductDetail from './src/Admin/More/CustomerViewProductDetail';
 import LoanCustomers from './src/Admin/More/LoanCustomers';
@@ -1160,6 +1161,13 @@ function AppContent() {
               />
               <AdminProfile onLogout={handleLogout} />
             </>
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-catalog"
+            visited={visitedAdminScreens.has('More:catalog')}
+            active={activeAdminScreen === 'More:catalog'}
+          >
+            <Catalog onBack={() => navigateAdminMore('home')} />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-customerViewProducts"

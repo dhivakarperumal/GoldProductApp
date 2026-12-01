@@ -5,6 +5,7 @@ import {
   ClipboardList,
   ChartNoAxesColumnIncreasing,
   CreditCard,
+  FileText,
   Gem,
   Package,
   ReceiptText,
@@ -32,6 +33,7 @@ export type MoreScreen =
   | 'loanCustomerDetail'
   | 'editLoanCustomer'
   | 'profile'
+  | 'catalog'
   | 'customerViewProducts'
   | 'customerViewProductDetail';
 
@@ -48,6 +50,12 @@ const OPTIONS: Array<{
     title: 'Admin Profile',
     description: 'View your account details.',
     icon: UserRound,
+  },
+  {
+    screen: 'catalog',
+    title: 'Product Catalog',
+    description: 'Browse and download your complete product catalog.',
+    icon: FileText,
   },
   {
     screen: 'customerViewProducts',

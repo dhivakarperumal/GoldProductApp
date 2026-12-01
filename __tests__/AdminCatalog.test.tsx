@@ -1,0 +1,122 @@
+import React from 'react';
+import ReactTestRenderer, { act } from 'react-test-renderer';
+import Catalog from '../src/Admin/More/Catalog';
+
+const mockGet = jest.fn();
+
+jest.mock('../src/api', () => ({
+  __esModule: true,
+  default: {
+    get: (...args: unknown[]) => mockGet(...args),
+  },
+}));
+
+jest.mock('react-native-safe-area-context', () => {
+  const ReactModule = require('react');
+  const { View } = require('react-native');
+
+  return {
+    SafeAreaProvider: ({ children }: { children: React.ReactNode }) =>
+      ReactModule.createElement(View, null, children),
+    SafeAreaView: ({ children }: { children: React.ReactNode }) =>
+      ReactModule.createElement(View, null, children),
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  };
+});
+
+jest.mock('react-native-html-to-pdf', () => ({
+  generatePDF: jest.fn(),
+}));
+
+jest.mock('react-native-share', () => ({
+  __esModule: true,
+  default: { open: jest.fn() },
+}));
+
+beforeEach(() => {
+  mockGet.mockReset().mockImplementation((path: unknown, config?: {
+    params?: { page?: number };
+  }) => {
+    if (path === '/receipt-settings') {
+      return Promise.resolve({
+        data: { shopName: 'Test Golds', logoUrl: '' },
+      });
+    }
+    const page = config?.params?.page || 1;
+    return Promise.resolve({
+      data: {
+        products:
+          page === 1
+            ? [
+                {
+                  id: 1,
+                  name: 'Gold Necklace',
+                  product_code: 'GN-001',
+                  category: 'Necklaces',
+                  status: 'Active',
+                  total_stock: 3,
+                  description: 'Traditional necklace',
+                  mrp: 50000,
+                  offer_price: 45000,
+                  metal_type: 'Gold',
+                  purity: '22K',
+                },
+              ]
+            : [],
+        pagination: { totalPages: 1 },
+        filters: { categories: ['Necklaces', 'Rings'] },
+      },
+    });
+  });
+});
+
+test('renders a separate web-style product catalog with category filtering', async () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(<Catalog onBack={jest.fn()} />);
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setTimeout(resolve, 300));
+  });
+
+  expect(
+    renderer.root.findAllByProps({ children: 'Product Catalog' }).length,
+  ).toBeGreaterThan(0);
+  expect(
+    renderer.root.findByProps({ testID: 'catalog-product-card-1' }),
+  ).toBeDefined();
+  expect(mockGet).toHaveBeenCalledWith(
+    '/products/mine',
+    expect.objectContaining({
+      params: expect.objectContaining({
+        page: 1,
+        limit: 100,
+        status: 'All',
+        category: '',
+        search: '',
+        sortBy: 'name',
+        sortOrder: 'asc',
+      }),
+    }),
+  );
+  expect(
+    renderer.root.findByProps({ testID: 'catalog-download-pdf' }).props.disabled,
+  ).toBe(false);
+
+  act(() => {
+    renderer.root
+      .findByProps({ testID: 'catalog-category-Rings' })
+      .props.onPress();
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setTimeout(resolve, 300));
+  });
+  expect(mockGet).toHaveBeenLastCalledWith(
+    '/products/mine',
+    expect.objectContaining({
+      params: expect.objectContaining({ category: 'Rings' }),
+    }),
+  );
+  act(() => renderer.unmount());
+});

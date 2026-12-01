@@ -23,6 +23,12 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
   expect(catalogOption.findAllByType(Text)[0].props.children).toBe(
     'Customer View Products',
   );
+  const productCatalogOption = renderer.root.findByProps({
+    testID: 'admin-more-option-catalog',
+  });
+  expect(productCatalogOption.findAllByType(Text)[0].props.children).toBe(
+    'Product Catalog',
+  );
   const billingOption = renderer.root.findByProps({
     testID: 'admin-more-option-billing',
   });
@@ -49,6 +55,10 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
     catalogOption.props.onPress();
   });
   expect(onNavigate).toHaveBeenCalledWith('customerViewProducts');
+  act(() => {
+    productCatalogOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('catalog');
 
   act(() => {
     billingOption.props.onPress();

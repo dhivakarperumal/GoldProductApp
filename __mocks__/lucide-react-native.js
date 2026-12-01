@@ -37,6 +37,7 @@ module.exports = {
   History: MockIcon,
   Home: MockIcon,
   ImagePlus: MockIcon,
+  ImageOff: MockIcon,
   Image: MockIcon,
   IndianRupee: MockIcon,
   LayoutDashboard: MockIcon,
