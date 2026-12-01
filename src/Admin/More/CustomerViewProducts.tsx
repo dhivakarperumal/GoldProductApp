@@ -52,6 +52,12 @@ const cardStyles = StyleSheet.create({
     width: '100%',
     aspectRatio: 1.5,
   },
+  productInfo: {
+    height: 104,
+  },
+  priceRibbon: {
+    height: 36,
+  },
   priceRibbonAccent: {
     position: 'absolute',
     left: -5,
@@ -524,7 +530,9 @@ export default function CustomerViewProducts({
                       </Text>
                     </View>
                   </View>
-                  <View className="bg-[#FFFCF5] px-2.5 pb-2 pt-2">
+                  <View
+                    style={cardStyles.productInfo}
+                    className="bg-[#FFFCF5] px-2.5 pb-2 pt-2">
                     <View className="flex-row items-center justify-between">
                       <Text
                         numberOfLines={2}
@@ -559,12 +567,16 @@ export default function CustomerViewProducts({
                       ) : null}
                     </View>
                   </View>
-                  <View className="flex-row items-stretch bg-[#FFFAEB]">
+                  <View
+                    style={cardStyles.priceRibbon}
+                    className="flex-row items-stretch bg-[#FFFAEB]">
                     {discount > 0 ? (
-                      <View className="min-w-[66px] flex-1 items-start justify-center px-2 py-1">
+                      <View className="w-[70px] shrink-0 items-start justify-center px-1.5">
                         {mrp > price ? (
                           <Text
                             numberOfLines={1}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.7}
                             className="text-[9px] text-[#85877D] line-through">
                             {currency(mrp)}
                           </Text>
@@ -576,7 +588,7 @@ export default function CustomerViewProducts({
                         </View>
                       </View>
                     ) : null}
-                    <View className="relative min-w-0 flex-[1.65] justify-center bg-[#064522] px-2.5 py-1.5">
+                    <View className="relative min-w-0 flex-1 justify-center bg-[#064522] px-2.5">
                       {discount > 0 ? (
                         <View
                           pointerEvents="none"
