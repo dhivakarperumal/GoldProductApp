@@ -1846,6 +1846,19 @@ export default function OrdersManagement({
         onScroll={onScroll}
         scrollEventThrottle={16}>
         <View className="p-4">
+          {billFormStep === 'products' && !billDraft.tackOrder ? (
+            <Pressable
+              testID="billing-view-cards"
+              accessibilityRole="button"
+              accessibilityLabel="View billing cards"
+              onPress={returnToBillsList}
+              className="mb-3 min-h-10 self-end flex-row items-center justify-center rounded-lg border border-[#07564B] bg-white px-3">
+              <FileText size={14} color="#07564B" />
+              <Text className="ml-1.5 text-xs font-extrabold text-[#07564B]">
+                View billing cards
+              </Text>
+            </Pressable>
+          ) : null}
           <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
             <View>
               <Text className="text-xs font-extrabold text-[#07564B]">
@@ -2299,18 +2312,6 @@ export default function OrdersManagement({
                 </Text>
               </Pressable>
             ) : null}
-            <Pressable
-              testID="billing-view-cards"
-              accessibilityRole="button"
-              accessibilityLabel="View billing cards"
-              onPress={returnToBillsList}
-              className="min-h-14 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white px-1">
-              <Text
-                numberOfLines={2}
-                className="text-center text-[10px] font-extrabold text-[#07564B]">
-                View billing cards
-              </Text>
-            </Pressable>
             <Pressable
               testID="billing-next-button"
               accessibilityRole="button"
