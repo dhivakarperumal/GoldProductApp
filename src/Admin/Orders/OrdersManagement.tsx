@@ -1739,17 +1739,6 @@ export default function OrdersManagement({
                   <Text className="ml-1.5 text-xs font-bold text-white">Collect</Text>
                 </Pressable>
               ) : null}
-              {Number(bill.paid_amount) > 0 ? (
-                <Pressable
-                  testID={`refund-bill-${String(bill.id)}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Refund payment for ${bill.invoice_no}`}
-                  onPress={() => startBillPayment(bill, 'REFUND')}
-                  className="min-h-10 flex-row items-center rounded-lg bg-rose-50 px-3">
-                  <RefreshCw size={14} color="#B42332" />
-                  <Text className="ml-1.5 text-xs font-bold text-rose-700">Refund</Text>
-                </Pressable>
-              ) : null}
               <Pressable
                 testID={`view-bill-${String(bill.id)}`}
                 accessibilityRole="button"
@@ -3090,11 +3079,6 @@ export default function OrdersManagement({
                 {Number(viewingBill.balance_due) > 0 ? (
                   <Pressable onPress={() => startBillPayment(viewingBill)} className="min-h-11 flex-1 items-center justify-center rounded-xl bg-emerald-700">
                     <Text className="text-xs font-extrabold text-white">Collect payment</Text>
-                  </Pressable>
-                ) : null}
-                {Number(viewingBill.paid_amount) > 0 ? (
-                  <Pressable onPress={() => startBillPayment(viewingBill, 'REFUND')} className="min-h-11 flex-1 items-center justify-center rounded-xl bg-rose-700">
-                    <Text className="text-xs font-extrabold text-white">Refund</Text>
                   </Pressable>
                 ) : null}
               </View>
