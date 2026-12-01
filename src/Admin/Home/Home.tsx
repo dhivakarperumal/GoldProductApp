@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
   ImageBackground,
   Modal,
   Pressable,
@@ -49,6 +50,7 @@ import api from '../../api';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import SubscriptionCheckoutModal from '../Components/SubscriptionCheckoutModal';
 import type { AdminTab } from '../Navigation/AdminTabBar';
+import { mediaUrl, parseArray } from '../Products/inventory';
 
 type DashboardMetric = {
   id: string;
@@ -98,6 +100,8 @@ type Product = {
   mrp?: string | number | null;
   total_stock?: number;
   stock_status?: string;
+  images?: unknown;
+  variants?: unknown;
 };
 
 type DashboardAccountPlan = {
@@ -249,6 +253,22 @@ function formatCurrency(value: string | number | null | undefined) {
   return Number.isFinite(amount)
     ? `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
     : '—';
+}
+
+function getProductImage(product: Product) {
+  const image = parseArray(product.images)[0];
+  if (image) return mediaUrl(image);
+
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const firstVariant = variants[0];
+  const variantImages =
+    typeof firstVariant === 'object' &&
+    firstVariant !== null &&
+    'images' in firstVariant
+      ? firstVariant.images
+      : undefined;
+
+  return mediaUrl(parseArray(variantImages)[0]);
 }
 
 function formatDate(value: string | undefined) {
@@ -1097,42 +1117,54 @@ export default function Home({ onNavigate }: HomeProps) {
           </Pressable>
         </View>
         {products.length > 0 ? (
-          products.map((product, index) => (
-            <View
-              key={product.id}
-              className={`flex-row items-center bg-[#FFF9EC] px-3 py-2.5 ${
-                index < products.length - 1
-                  ? 'border-b border-[#F1DDA9]'
-                  : ''
-              }`}>
-              <View className="h-11 w-11 items-center justify-center rounded-full border border-[#F1D89A] bg-[#FFF0C9]">
-                <Gem size={22} color="#B98716" />
-              </View>
-              <View className="ml-3 mr-2 flex-1">
-                <Text
-                  numberOfLines={1}
-                  className="text-sm font-extrabold text-[#153F31]">
-                  {product.name}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  className="mt-0.5 text-xs text-[#6B7280]">
-                  {product.category || product.cat || 'Jewellery'}
-                  {product.total_stock !== undefined
-                    ? ` · ${product.total_stock} in stock`
-                    : ''}
-                </Text>
-              </View>
-              <Text className="text-sm font-extrabold text-[#153F31]">
-                {formatCurrency(
-                  product.final_selling_price ??
-                    product.offer_price ??
-                    product.mrp ??
-                    product.price,
+          products.map((product, index) => {
+            const image = getProductImage(product);
+            return (
+              <View
+                key={product.id}
+                className={`flex-row items-center bg-[#FFF9EC] px-3 py-2.5 ${
+                  index < products.length - 1
+                    ? 'border-b border-[#F1DDA9]'
+                    : ''
+                }`}>
+                {image ? (
+                  <Image
+                    source={{ uri: image }}
+                    resizeMode="cover"
+                    accessibilityLabel={`${product.name} product image`}
+                    className="h-11 w-11 rounded-xl border border-[#F1D89A] bg-[#FFF0C9]"
+                  />
+                ) : (
+                  <View className="h-11 w-11 items-center justify-center rounded-xl border border-[#F1D89A] bg-[#FFF0C9]">
+                    <Gem size={22} color="#B98716" />
+                  </View>
                 )}
-              </Text>
-            </View>
-          ))
+                <View className="ml-3 mr-2 flex-1">
+                  <Text
+                    numberOfLines={1}
+                    className="text-sm font-extrabold text-[#153F31]">
+                    {product.name}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    className="mt-0.5 text-xs text-[#6B7280]">
+                    {product.category || product.cat || 'Jewellery'}
+                    {product.total_stock !== undefined
+                      ? ` · ${product.total_stock} in stock`
+                      : ''}
+                  </Text>
+                </View>
+                <Text className="text-sm font-extrabold text-[#153F31]">
+                  {formatCurrency(
+                    product.final_selling_price ??
+                      product.offer_price ??
+                      product.mrp ??
+                      product.price,
+                  )}
+                </Text>
+              </View>
+            );
+          })
         ) : (
           <Text className="px-4 py-5 text-sm text-[#8A8F8B]">
             No products found.
@@ -1154,7 +1186,7 @@ export default function Home({ onNavigate }: HomeProps) {
             key={label}
             accessibilityRole="button"
             onPress={() => onNavigate(tab)}
-            className="h-[72px] flex-1 items-center justify-center rounded-[22px] border-2 border-[#D8AB29] bg-[#003B2D] px-2 py-1.5 shadow-md">
+            className="h-[80px] flex-1 items-center justify-center rounded-[22px] border-2 border-[#D8AB29] bg-[#003B2D] px-2 py-1.5 shadow-md">
             <View className="flex-1 self-stretch items-center justify-center rounded-[18px] border border-[#F4D166]">
               <Icon size={25} color="#FFD35C" strokeWidth={2.2} />
               <Text className="mt-1 text-center text-xs font-bold text-white">
