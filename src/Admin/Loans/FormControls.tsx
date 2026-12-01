@@ -496,14 +496,12 @@ export function SubmitButton({
   loading,
   onPress,
   compact = false,
-  large = false,
   testID,
 }: {
   label: string;
   loading: boolean;
   onPress: () => void;
   compact?: boolean;
-  large?: boolean;
   testID?: string;
 }) {
   return (
@@ -514,16 +512,14 @@ export function SubmitButton({
       onPress={onPress}
       className={`flex-row items-center justify-center border border-[#DDBB57] bg-[#07564B] disabled:opacity-60 ${
         compact
-          ? large
-            ? 'min-h-14 rounded-xl px-4 py-3'
-            : 'min-h-10 rounded-xl px-3 py-2'
+          ? 'min-h-14 rounded-xl px-4 py-3'
           : 'mb-6 min-h-12 rounded-2xl px-4 py-3'
       }`}>
       {loading ? (
         <ActivityIndicator color="#FFFFFF" />
       ) : (
         <Text
-          className={`${large ? 'text-base' : 'text-sm'} font-extrabold text-white`}>
+          className={`${compact ? 'text-base' : 'text-sm'} font-extrabold text-white`}>
           {label}
         </Text>
       )}
