@@ -53,7 +53,7 @@ const cardStyles = StyleSheet.create({
     aspectRatio: 1.5,
   },
   productInfo: {
-    height: 104,
+    height: 76,
   },
   priceRibbon: {
     height: 36,
@@ -428,10 +428,7 @@ export default function CustomerViewProducts({
 
         <View className="mb-3 flex-row items-center justify-between rounded-2xl border border-white bg-white/80 px-4 py-3">
           <View>
-            <Text className="font-extrabold text-[#173F35]">
-              Catalog products
-            </Text>
-            <Text className="mt-0.5 text-xs text-[#6B7E76]">
+            <Text className="text-sm font-bold text-[#173F35]">
               {loading
                 ? 'Loading products...'
                 : `${filteredProducts.length} ${
@@ -531,15 +528,15 @@ export default function CustomerViewProducts({
                     </View>
                   </View>
                   <View
+                    testID={`customer-product-details-${productId}`}
                     style={cardStyles.productInfo}
                     className="bg-[#FFFCF5] px-2.5 pb-2 pt-2">
-                    <View className="flex-row items-center justify-between">
-                      <Text
-                        numberOfLines={2}
-                        className="min-h-10 flex-1 text-sm font-extrabold leading-5 text-[#173F35]">
-                        {product.name || 'Unnamed product'}
-                      </Text>
-                    </View>
+                    <Text
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      className="text-sm font-extrabold leading-5 text-[#173F35]">
+                      {product.name || 'Unnamed product'}
+                    </Text>
                     <View className="mt-1 h-3">
                       {product.product_code ? (
                         <Text

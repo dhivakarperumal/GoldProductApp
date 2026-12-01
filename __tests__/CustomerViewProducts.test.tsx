@@ -51,6 +51,14 @@ test('loads the catalog and opens the selected product detail', async () => {
   const card = renderer.root.findByProps({
     testID: 'customer-product-card-7',
   });
+  const productTitle = card
+    .findAllByType(Text)
+    .find(text => text.props.children === 'Gold Necklace');
+  expect(productTitle?.props.numberOfLines).toBe(1);
+  expect(
+    renderer.root.findByProps({ testID: 'customer-product-details-7' }).props
+      .style.height,
+  ).toBe(76);
   const cardText = renderer.root
     .findAllByType(Text)
     .map(text => text.props.children)
