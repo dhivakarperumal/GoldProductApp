@@ -28,6 +28,7 @@ import Register from './src/Auth/Register';
 import AdminHome from './src/Admin/Home/Home';
 import OrdersManagement from './src/Admin/Orders/OrdersManagement';
 import AdminLoans from './src/Admin/Loans/Loans';
+import CompleteLoan from './src/Admin/Loans/CompleteLoan';
 import CreateLoan from './src/Admin/Loans/CreateLoan';
 import CreateCustomer from './src/Admin/Loans/CreateCustomer';
 import LoanDetails from './src/Admin/Loans/LoanDetails';
@@ -46,8 +47,11 @@ import ReceiptSettings from './src/Admin/More/ReceiptSettings';
 import Dealers from './src/Admin/More/Dealers';
 import DealerPurchases from './src/Admin/More/DealerPurchases';
 import Reports from './src/Admin/More/Reports';
+import Catalog from './src/Admin/More/Catalog';
 import CustomerViewProducts from './src/Admin/More/CustomerViewProducts';
 import CustomerViewProductDetail from './src/Admin/More/CustomerViewProductDetail';
+import LoanCustomers from './src/Admin/More/LoanCustomers';
+import LoanCustomerDetails from './src/Admin/More/LoanCustomerDetails';
 import InnerHeader from './src/Components/InnerHeader';
 import AdminHeader, {
   AdminDrawerTarget,
@@ -222,9 +226,16 @@ function AppContent() {
     null,
   );
   const [adminMoreScreen, setAdminMoreScreen] = useState<MoreScreen>('home');
+  const [adminBillingMoreRefreshKey, setAdminBillingMoreRefreshKey] =
+    useState(0);
   const [adminCustomerProductId, setAdminCustomerProductId] = useState<
     number | string | null
   >(null);
+  const [adminLoanCustomerId, setAdminLoanCustomerId] = useState<
+    number | string | null
+  >(null);
+  const [adminLoanCustomerRefreshKey, setAdminLoanCustomerRefreshKey] =
+    useState(0);
   const [isOrdersFormOpen, setIsOrdersFormOpen] = useState(false);
   const [ordersSectionRequest, setOrdersSectionRequest] = useState<{
     section: OrdersQuickOption;
@@ -487,6 +498,7 @@ function AppContent() {
       setAdminLoanScreen('list');
       setAdminProductScreen('all');
       setAdminProductId(null);
+      setAdminLoanCustomerId(null);
       setAdminMoreScreen('home');
       setVisitedAdminScreens(new Set(['Dashboard']));
       setIsPlanFormVisible(false);
@@ -502,6 +514,25 @@ function AppContent() {
         { variant: 'error' },
       );
     }
+  };
+
+  const handleBackToSignIn = async () => {
+    try {
+      await AsyncStorage.removeItem('userToken');
+    } catch (error) {
+      if (__DEV__) {
+        console.warn('[Auth] Could not clear the saved session:', error);
+      }
+    }
+    clearTokenCache();
+    setAccountRole(null);
+    setAdminName('Super Admin');
+    setAdminEmail('');
+    setTodayRegistrationCount(null);
+    setSessionError(null);
+    setAuthScreen('login');
+    setShowWelcomeFromLogin(false);
+    setIsAuthenticated(false);
   };
 
   const navigateAdminTab = (tab: AdminTab) => {
@@ -540,6 +571,9 @@ function AppContent() {
 
   const navigateAdminMore = (screen: MoreScreen) => {
     setAdminMoreScreen(screen);
+    if (screen === 'billing') {
+      setAdminBillingMoreRefreshKey(key => key + 1);
+    }
     setVisitedAdminScreens(current => new Set(current).add(`More:${screen}`));
   };
 
@@ -594,7 +628,10 @@ function AppContent() {
             setAdminMoreScreen(
               adminMoreScreen === 'customerViewProductDetail'
                 ? 'customerViewProducts'
-                : 'home',
+                : adminMoreScreen === 'loanCustomerDetail' ||
+                    adminMoreScreen === 'editLoanCustomer'
+                  ? 'loanCustomers'
+                  : 'home',
             );
             return true;
           }
@@ -748,6 +785,13 @@ function AppContent() {
           className="rounded-xl bg-[#B8860B] px-6 py-3"
         >
           <Text className="font-bold text-white">Retry</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={handleBackToSignIn}
+          className="mt-3 rounded-xl border border-[#B8860B] px-6 py-3"
+        >
+          <Text className="font-bold text-[#8A6812]">Back to sign in</Text>
         </Pressable>
       </View>
     );
@@ -957,6 +1001,17 @@ function AppContent() {
             <More onNavigate={navigateAdminMore} />
           </CachedScreen>
           <CachedScreen
+            cacheKey="admin-More-billing"
+            visited={visitedAdminScreens.has('More:billing')}
+            active={activeAdminScreen === 'More:billing'}
+          >
+            <OrdersManagement
+              requestedSection="billing"
+              onBack={() => navigateAdminMore('home')}
+              refreshKey={adminBillingMoreRefreshKey}
+            />
+          </CachedScreen>
+          <CachedScreen
             cacheKey="admin-More-funds"
             visited={visitedAdminScreens.has('More:funds')}
             active={activeAdminScreen === 'More:funds'}
@@ -1020,6 +1075,80 @@ function AppContent() {
             <Reports onBack={() => navigateAdminMore('home')} />
           </CachedScreen>
           <CachedScreen
+            cacheKey="admin-More-completeLoans"
+            visited={visitedAdminScreens.has('More:completeLoans')}
+            active={activeAdminScreen === 'More:completeLoans'}
+          >
+            <>
+              <InnerHeader
+                title="Complete Loan"
+                sectionLabel="More"
+                onBack={() => navigateAdminMore('home')}
+              />
+              <CompleteLoan />
+            </>
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-loanCustomers"
+            visited={visitedAdminScreens.has('More:loanCustomers')}
+            active={activeAdminScreen === 'More:loanCustomers'}
+          >
+            <LoanCustomers
+              refreshKey={adminLoanCustomerRefreshKey}
+              onBack={() => navigateAdminMore('home')}
+              onViewCustomer={customerId => {
+                setAdminLoanCustomerId(customerId);
+                navigateAdminMore('loanCustomerDetail');
+              }}
+              onEditCustomer={customerId => {
+                setAdminLoanCustomerId(customerId);
+                navigateAdminMore('editLoanCustomer');
+              }}
+            />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-loanCustomerDetail"
+            visited={
+              visitedAdminScreens.has('More:loanCustomerDetail') &&
+              adminLoanCustomerId !== null
+            }
+            active={
+              activeAdminScreen === 'More:loanCustomerDetail' &&
+              adminLoanCustomerId !== null
+            }
+          >
+            {adminLoanCustomerId !== null ? (
+              <LoanCustomerDetails
+                customerId={adminLoanCustomerId}
+                refreshKey={adminLoanCustomerRefreshKey}
+                onBack={() => navigateAdminMore('loanCustomers')}
+                onEdit={() => navigateAdminMore('editLoanCustomer')}
+              />
+            ) : null}
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-editLoanCustomer"
+            visited={
+              visitedAdminScreens.has('More:editLoanCustomer') &&
+              adminLoanCustomerId !== null
+            }
+            active={
+              activeAdminScreen === 'More:editLoanCustomer' &&
+              adminLoanCustomerId !== null
+            }
+          >
+            {adminLoanCustomerId !== null ? (
+              <CreateCustomer
+                customerId={adminLoanCustomerId}
+                onBack={() => navigateAdminMore('loanCustomers')}
+                onCreated={() => {
+                  setAdminLoanCustomerRefreshKey(key => key + 1);
+                  navigateAdminMore('loanCustomers');
+                }}
+              />
+            ) : null}
+          </CachedScreen>
+          <CachedScreen
             cacheKey="admin-More-profile"
             visited={visitedAdminScreens.has('More:profile')}
             active={activeAdminScreen === 'More:profile'}
@@ -1032,6 +1161,13 @@ function AppContent() {
               />
               <AdminProfile onLogout={handleLogout} />
             </>
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-catalog"
+            visited={visitedAdminScreens.has('More:catalog')}
+            active={activeAdminScreen === 'More:catalog'}
+          >
+            <Catalog onBack={() => navigateAdminMore('home')} />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-customerViewProducts"

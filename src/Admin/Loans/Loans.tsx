@@ -23,9 +23,7 @@ import {
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
-import CompleteLoan from './CompleteLoan';
 import GoldRelease from './GoldRelease';
-import KycReview from './KycReview';
 import LoanStatCard from './LoanStatCard';
 import LoanListFilters from './LoanListFilters';
 import LoanRenewal from './LoanRenewal';
@@ -34,19 +32,15 @@ import OverdueLoans from './OverdueLoans';
 
 type LoanSection =
   | 'all'
-  | 'kyc'
   | 'overdue'
   | 'renewal'
-  | 'goldRelease'
-  | 'complete';
+  | 'goldRelease';
 
 const LOAN_SECTIONS: { value: LoanSection; label: string }[] = [
   { value: 'all', label: 'All Loans' },
-  { value: 'kyc', label: 'KYC Review' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'renewal', label: 'Renewal' },
   { value: 'goldRelease', label: 'Gold Release' },
-  { value: 'complete', label: 'Complete Loan' },
 ];
 
 type Loan = {
@@ -148,7 +142,7 @@ export default function Loans({
   });
   const [statusFilter, setStatusFilter] = useState('All');
   const [showCreateOptions, setShowCreateOptions] = useState(false);
-  const [activeSection, setActiveSection] = useState<LoanSection>('all');
+  const [activeSection, setActiveSection] = useState<LoanSection>('overdue');
   const [actionLoanId, setActionLoanId] = useState<number | string | null>(null);
 
   const loadLoans = useCallback(async () => {
@@ -308,6 +302,7 @@ export default function Loans({
                 className="flex-row items-center"
               >
                 <Pressable
+                  testID={`loans-tab-${section.value}`}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
                   onPress={() => {
@@ -577,79 +572,73 @@ export default function Loans({
               </View>
             )}
           </ScrollView>
-
-          {showCreateOptions ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close create options"
-              onPress={() => setShowCreateOptions(false)}
-              className="absolute inset-0 bg-black/20"
-            />
-          ) : null}
-          <View className="absolute bottom-5 right-4 items-end">
-            {showCreateOptions ? (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Create a loan"
-                  onPress={() => {
-                    setShowCreateOptions(false);
-                    onCreateLoan();
-                  }}
-                  className="mb-3 min-h-12 flex-row items-center rounded-full bg-white px-5 shadow-lg"
-                >
-                  <HandCoins size={17} color="#07564B" />
-                  <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
-                    Create Loan
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Create a customer"
-                  onPress={() => {
-                    setShowCreateOptions(false);
-                    onCreateCustomer();
-                  }}
-                  className="mb-3 min-h-12 flex-row items-center rounded-full bg-white px-5 shadow-lg"
-                >
-                  <Users size={17} color="#07564B" />
-                  <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
-                    Create Customer
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Close create options"
-                  onPress={() => setShowCreateOptions(false)}
-                  className="h-14 w-14 items-center justify-center rounded-full bg-[#B8860B] shadow-lg"
-                >
-                  <Text className="text-2xl font-bold text-white">×</Text>
-                </Pressable>
-              </>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Create loan or customer"
-                accessibilityState={{ expanded: showCreateOptions }}
-                onPress={() => setShowCreateOptions(true)}
-                className="h-14 w-14 items-center justify-center rounded-full bg-[#07564B] shadow-lg"
-              >
-                <Text className="text-3xl font-light text-white">+</Text>
-              </Pressable>
-            )}
-          </View>
         </>
       ) : activeSection === 'overdue' ? (
         <OverdueLoans />
       ) : activeSection === 'renewal' ? (
         <LoanRenewal />
-      ) : activeSection === 'kyc' ? (
-        <KycReview />
       ) : activeSection === 'goldRelease' ? (
         <GoldRelease />
       ) : (
-        <CompleteLoan />
+        null
       )}
+      {showCreateOptions ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close create options"
+          onPress={() => setShowCreateOptions(false)}
+          className="absolute inset-0 bg-black/20"
+        />
+      ) : null}
+      <View className="absolute bottom-5 right-4 items-end">
+        {showCreateOptions ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create a loan"
+              onPress={() => {
+                setShowCreateOptions(false);
+                onCreateLoan();
+              }}
+              className="mb-3 min-h-12 flex-row items-center rounded-full bg-white px-5 shadow-lg">
+              <HandCoins size={17} color="#07564B" />
+              <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
+                Create Loan
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create a customer"
+              onPress={() => {
+                setShowCreateOptions(false);
+                onCreateCustomer();
+              }}
+              className="mb-3 min-h-12 flex-row items-center rounded-full bg-white px-5 shadow-lg">
+              <Users size={17} color="#07564B" />
+              <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
+                Create Customer
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close create options"
+              onPress={() => setShowCreateOptions(false)}
+              className="h-14 w-14 items-center justify-center rounded-full bg-[#B8860B] shadow-lg">
+              <Text className="text-2xl font-bold text-white">×</Text>
+            </Pressable>
+          </>
+        ) : (
+          <Pressable
+            testID="loans-create-fab"
+            accessibilityRole="button"
+            accessibilityLabel="Create loan or customer"
+            accessibilityState={{ expanded: showCreateOptions }}
+            onPress={() => setShowCreateOptions(true)}
+            className="h-14 w-14 items-center justify-center rounded-full bg-[#07564B] shadow-lg">
+            <Text className="text-3xl font-light text-white">+</Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }

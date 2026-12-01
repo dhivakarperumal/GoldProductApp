@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
   ImageBackground,
   Modal,
   Pressable,
@@ -11,18 +12,29 @@ import {
   View,
 } from 'react-native';
 import {
+  Activity,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   CalendarDays,
+  CheckCircle2,
   ChartNoAxesColumn,
+  ChevronDown,
   ChevronRight,
+  CircleDollarSign,
+  Clock3,
+  ClipboardList,
   CreditCard,
   Gem,
+  HandCoins,
   IndianRupee,
   LayoutDashboard,
   Package,
+  Settings2,
+  ShoppingBag,
   Store,
   Users,
+  Wallet,
   XCircle,
 } from 'lucide-react-native';
 import Svg, {
@@ -38,6 +50,7 @@ import api from '../../api';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import SubscriptionCheckoutModal from '../Components/SubscriptionCheckoutModal';
 import type { AdminTab } from '../Navigation/AdminTabBar';
+import { mediaUrl, parseArray } from '../Products/inventory';
 
 type DashboardMetric = {
   id: string;
@@ -61,6 +74,10 @@ type RecentLoan = {
   loan_status?: string;
   loan_date?: string;
   date?: string;
+  maturity_date?: string;
+  release_status?: string;
+  outstanding_principal?: string | number;
+  grace_period_days?: string | number;
 };
 
 type RevenueTrend = {
@@ -79,6 +96,7 @@ type GoldRate = {
 type Product = {
   id: number | string;
   name: string;
+  img?: string | null;
   cat?: string;
   category?: string;
   price?: string | number | null;
@@ -87,6 +105,8 @@ type Product = {
   mrp?: string | number | null;
   total_stock?: number;
   stock_status?: string;
+  images?: unknown;
+  variants?: unknown;
 };
 
 type DashboardAccountPlan = {
@@ -123,6 +143,14 @@ const metricIcons = {
   completed_loans: CalendarDays,
   low_stock_products: XCircle,
 } as const;
+
+const loanStatusDesign = [
+  { key: 'active', label: 'Active', color: '#18A84A', Icon: Activity },
+  { key: 'processing', label: 'Processing', color: '#F1A400', Icon: Settings2 },
+  { key: 'pending', label: 'Pending', color: '#328AF5', Icon: Clock3 },
+  { key: 'overdue', label: 'Overdue', color: '#9145D6', Icon: XCircle },
+  { key: 'completed', label: 'Completed', color: '#18A84A', Icon: CheckCircle2 },
+] as const;
 
 type MetricPalette = {
   start: string;
@@ -232,6 +260,25 @@ function formatCurrency(value: string | number | null | undefined) {
     : '—';
 }
 
+function getProductImage(product: Product) {
+  const dashboardImage = mediaUrl(product.img);
+  if (dashboardImage) return dashboardImage;
+
+  const image = parseArray(product.images)[0];
+  if (image) return mediaUrl(image);
+
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const firstVariant = variants[0];
+  const variantImages =
+    typeof firstVariant === 'object' &&
+    firstVariant !== null &&
+    'images' in firstVariant
+      ? firstVariant.images
+      : undefined;
+
+  return mediaUrl(parseArray(variantImages)[0]);
+}
+
 function formatDate(value: string | undefined) {
   if (!value) return '—';
   const date = new Date(value);
@@ -242,6 +289,30 @@ function formatDate(value: string | undefined) {
         month: 'short',
         year: 'numeric',
       });
+}
+
+function getOverdueDays(loan: RecentLoan, today = new Date()) {
+  const [year, month, day] = String(loan.maturity_date || '')
+    .slice(0, 10)
+    .split('-')
+    .map(Number);
+  if (!year || !month || !day) return 0;
+
+  const due = Date.UTC(
+    year,
+    month - 1,
+    day + Math.max(0, Number(loan.grace_period_days) || 0),
+  );
+  const todayUtc = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  return Math.max(0, Math.floor((todayUtc - due) / 86400000));
+}
+
+function normalizeStatusLabel(value: string) {
+  return value.toLowerCase().replace(/[^a-z]/g, '');
 }
 
 function getTrialDaysRemaining(accountPlan?: DashboardAccountPlan | null) {
@@ -444,8 +515,6 @@ export default function Home({ onNavigate }: HomeProps) {
   const [errorMessage, setErrorMessage] = useState('');
   const [subscriptionCheckoutVisible, setSubscriptionCheckoutVisible] =
     useState(false);
-  const [subscriptionRequestBusy, setSubscriptionRequestBusy] = useState(false);
-  const [subscriptionRequestSent, setSubscriptionRequestSent] = useState(false);
   const [dismissedTrialReminderKey, setDismissedTrialReminderKey] =
     useState('');
 
@@ -515,11 +584,105 @@ export default function Home({ onNavigate }: HomeProps) {
   };
 
   const revenueTrends = dashboard?.revenueTrends || [];
-  const maxRevenue = Math.max(...revenueTrends.map(item => item.revenue), 1);
+  const visibleRevenueTrends = revenueTrends.slice(-6);
+  const maxRevenue = Math.max(
+    ...visibleRevenueTrends.map(item => Math.max(item.revenue, 0)),
+    1,
+  );
+  const latestRevenue = visibleRevenueTrends[visibleRevenueTrends.length - 1];
+  const revenueMetric = dashboard?.stats.find(
+    metric =>
+      metric.id.toLowerCase().includes('revenue') ||
+      metric.label.toLowerCase().includes('revenue'),
+  );
+  const previousRevenue =
+    visibleRevenueTrends.length > 1
+      ? visibleRevenueTrends[visibleRevenueTrends.length - 2]
+      : undefined;
+  const revenueGrowthPercent =
+    previousRevenue && previousRevenue.revenue > 0 && latestRevenue
+      ? Math.round(
+          ((latestRevenue.revenue - previousRevenue.revenue) /
+            previousRevenue.revenue) *
+            100,
+        )
+      : null;
+  const revenueGrowthText =
+    revenueMetric?.trend ||
+    (revenueGrowthPercent === null
+      ? ''
+      : `${revenueGrowthPercent > 0 ? '+' : ''}${revenueGrowthPercent}%`);
+  const revenueGrowthUp =
+    revenueMetric?.trendUp ?? (revenueGrowthPercent === null || revenueGrowthPercent >= 0);
+  const revenueChartWidth = 320;
+  const revenueChartBottom = 96;
+  const revenueChartPoints = visibleRevenueTrends.map((item, index) => ({
+    x:
+      visibleRevenueTrends.length === 1
+        ? revenueChartWidth / 2
+        : 12 + (index / (visibleRevenueTrends.length - 1)) * 296,
+    y:
+      revenueChartBottom -
+      (Math.max(item.revenue, 0) / maxRevenue) * 76,
+  }));
+  const revenueLinePath = revenueChartPoints
+    .map(
+      (point, index) =>
+        `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`,
+    )
+    .join(' ');
+  const firstRevenuePoint = revenueChartPoints[0];
+  const lastRevenuePoint =
+    revenueChartPoints[revenueChartPoints.length - 1];
+  const revenueAreaPath =
+    firstRevenuePoint && lastRevenuePoint
+      ? `M ${firstRevenuePoint.x} ${revenueChartBottom} ${revenueChartPoints
+          .map(point => `L ${point.x} ${point.y}`)
+          .join(' ')} L ${lastRevenuePoint.x} ${revenueChartBottom} Z`
+      : '';
   const loanStatuses = Object.entries(dashboard?.loanStatusCounts || {});
-  const recentLoans = (
-    loans.length > 0 ? loans : dashboard?.recentLoans || []
-  ).slice(0, 5);
+  const standardLoanStatusCards = loanStatusDesign.map(statusCard => {
+    const matchedStatus = loanStatuses.find(([label]) =>
+      normalizeStatusLabel(label).startsWith(statusCard.key),
+    );
+    return {
+      ...statusCard,
+      count: matchedStatus ? Number(matchedStatus[1]) : 0,
+    };
+  });
+  const extraLoanStatusCards = loanStatuses
+    .filter(
+      ([label]) =>
+        !loanStatusDesign.some(statusCard =>
+          normalizeStatusLabel(label).startsWith(statusCard.key),
+        ),
+    )
+    .map(([label, count]) => ({
+      key: label,
+      label,
+      color: '#728078',
+      Icon: CircleDollarSign,
+      count: Number(count),
+    }));
+  const displayedLoanStatuses = [
+    ...standardLoanStatusCards,
+    ...extraLoanStatusCards,
+  ];
+  const loanList = loans.length > 0 ? loans : dashboard?.recentLoans || [];
+  const recentLoans = loanList.slice(0, 5);
+  const overdueLoans = loans
+    .map(loan => ({ loan, days: getOverdueDays(loan) }))
+    .filter(
+      ({ loan, days }) =>
+        ['active', 'suspended'].includes(
+          String(loan.loan_status || loan.status || '').toLowerCase(),
+        ) &&
+        loan.release_status !== 'Released' &&
+        Number(loan.outstanding_principal ?? loan.principal_amount) > 0 &&
+        days > 0,
+    )
+    .sort((first, second) => second.days - first.days)
+    .slice(0, 5);
   const products = dashboard?.topProducts || [];
   const accountPlan = dashboard?.accountPlan;
   const trialDaysRemaining = getTrialDaysRemaining(accountPlan);
@@ -540,26 +703,6 @@ export default function Home({ onNavigate }: HomeProps) {
     dismissedTrialReminderKey !== trialReminderKey &&
     !subscriptionCheckoutVisible;
 
-  const requestSuperAdminHelp = async () => {
-    if (subscriptionRequestBusy || subscriptionRequestSent) return;
-    setSubscriptionRequestBusy(true);
-    try {
-      const { data } = await api.post('/subscriptions/requests', {});
-      setSubscriptionRequestSent(true);
-      Alert.alert(
-        'Request sent',
-        data?.message || 'Your request has been sent to the Super Admin.',
-      );
-    } catch (error) {
-      Alert.alert(
-        'Could not send request',
-        getErrorMessage(error, 'Could not send your request to the Super Admin.'),
-      );
-    } finally {
-      setSubscriptionRequestBusy(false);
-    }
-  };
-
   return (
     <>
     <ScrollView
@@ -572,8 +715,7 @@ export default function Home({ onNavigate }: HomeProps) {
       <ImageBackground
         source={require('../../Assert/Images/admindashboard.png')}
         resizeMode="cover"
-        className="mb-5 h-[150px] overflow-hidden rounded-3xl"
-      >
+        className="mb-5 h-[150px] overflow-hidden rounded-3xl">
         <View className="h-full w-[78%] justify-center pl-4 pr-1">
           <Text className="text-base font-bold text-[#173F35]">
             Welcome to
@@ -670,128 +812,298 @@ export default function Home({ onNavigate }: HomeProps) {
         ))}
       </View>
 
-      <View className="mb-5 rounded-2xl bg-[#003B3B] p-4">
-        <View className="mb-3 flex-row items-center">
-          <Gem size={18} color="#F5C45E" />
-          <Text className="ml-2 text-base font-bold text-white">
-            Precious Metal Rates
-          </Text>
-        </View>
+      <View className="mb-5 overflow-hidden rounded-[22px] border-2 border-[#DDBB57] bg-[#FFF0C3] shadow-md">
+        <ImageBackground
+          source={require('../../Assert/Images/bottom.png')}
+          resizeMode="cover"
+          className="h-[104px] flex-row items-center px-4">
+          <View className="mr-3 h-14 w-14 items-center justify-center rounded-full border-2 border-[#F1CC52] bg-[#003B2D]/75">
+            <Gem size={34} color="#F6D878" strokeWidth={1.8} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-lg font-extrabold text-white">
+              Precious <Text className="text-[#FFD75E]">Metal Rates</Text>
+            </Text>
+            <Text className="mt-0.5 text-xs font-medium text-[#FFF0B8]">
+              Live Gold &amp; Silver Rates
+            </Text>
+          </View>
+          <Gem size={44} color="#EFC64D" strokeWidth={1.5} />
+        </ImageBackground>
         {goldRates.length > 0 ? (
-          <View className="flex-row flex-wrap gap-2">
-            {goldRates.map(rate => (
-              <View
-                key={`${rate.metal_type}-${rate.purity}`}
-                className="min-w-[30%] flex-1 rounded-xl border border-white/10 bg-white/10 p-3">
-                <Text className="text-[10px] font-semibold text-[#DCE8E4]">
-                  {rate.metal_type} · {rate.purity}
-                </Text>
-                <Text className="mt-1 text-sm font-extrabold text-white">
-                  {formatCurrency(rate.rate_per_unit ?? rate.rate_per_gram)}
-                  <Text className="text-[10px] font-medium text-[#DCE8E4]">
-                    {' '}
-                    /{rate.rate_unit === 'carat' ? 'ct' : 'g'}
-                  </Text>
-                </Text>
-              </View>
-            ))}
+          <View className="flex-row flex-wrap gap-3 p-4">
+            {goldRates.map(rate => {
+              const isSilverTone = /silver|platinum/i.test(rate.metal_type);
+              const iconColor = isSilverTone ? '#68747B' : '#A77B15';
+              return (
+                <View
+                  key={`${rate.metal_type}-${rate.purity}`}
+                  className="min-h-[72px] min-w-[30%] flex-1 flex-row items-center rounded-2xl border border-[#E7B632] bg-[#FFF8E7] p-3 shadow-sm">
+                  <View
+                    className={`h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                      isSilverTone ? 'bg-[#E8ECEE]' : 'bg-[#FFE8A3]'
+                    }`}>
+                    <Gem size={21} color={iconColor} strokeWidth={2} />
+                  </View>
+                  <View className="ml-1.5 flex-1">
+                    <Text
+                      numberOfLines={2}
+                      className="text-[10px] font-semibold leading-3 text-[#37453D]">
+                      {rate.metal_type} · {rate.purity}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.65}
+                      className="mt-0.5 text-sm font-extrabold text-[#073B2C]">
+                      {formatCurrency(
+                        rate.rate_per_unit ?? rate.rate_per_gram,
+                      )}
+                      <Text className="text-[10px] font-medium text-[#52645F]">
+                        {' '}
+                        /{rate.rate_unit === 'carat' ? 'ct' : 'g'}
+                      </Text>
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
           </View>
         ) : (
-          <Text className="text-sm text-[#DCE8E4]">
+          <Text className="p-4 text-sm text-[#78601D]">
             No active metal rates are configured.
           </Text>
         )}
       </View>
 
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <Text className="text-base font-bold text-[#173F35]">
-          Revenue Overview
-        </Text>
-        <Text className="mt-1 text-xs text-[#6B7280]">
-          Shop billing activity
-        </Text>
-        <View className="mt-5 h-36 flex-row items-end justify-between">
-          {revenueTrends.length > 0 ? (
-            revenueTrends.slice(-6).map((item, index) => (
-              <View
-                key={`${item.label}-${index}`}
-                className="flex-1 items-center">
-                <Text className="mb-1 text-[9px] font-bold text-[#6B7280]">
-                  ₹{Math.round(item.revenue).toLocaleString('en-IN')}
-                </Text>
-                <View
-                  className="w-[55%] rounded-t-lg bg-[#B8860B]"
-                  style={{
-                    height: Math.max((item.revenue / maxRevenue) * 112, 8),
-                  }}
-                />
+      <View
+        testID="dashboard-revenue-card"
+        className="mb-4 overflow-hidden rounded-[18px] border border-[#EBAF22] bg-[#FFF9EC] shadow-md">
+        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
+          <View className="flex-row items-center">
+            <View className="mr-2.5 h-9 w-9 items-center justify-center rounded-xl bg-white/10">
+              <ChartNoAxesColumn size={25} color="#FFD35C" strokeWidth={2.6} />
+            </View>
+            <View>
+              <Text className="text-base font-extrabold text-white">
+                Revenue Overview
+              </Text>
+              <Text className="mt-0.5 text-xs text-[#D8E5DD]">
+                Shop billing activity
+              </Text>
+            </View>
+          </View>
+          <View className="flex-row items-center rounded-full border border-[#D7A51F] bg-[#042E24] px-2.5 py-1.5">
+            <Text className="mr-1 text-[11px] font-bold text-[#FFE28A]">
+              This Month
+            </Text>
+            <ChevronDown size={14} color="#FFE28A" />
+          </View>
+        </View>
+        <View className="flex-row items-center bg-[#FFF9EC] px-4 py-4">
+          <View className="w-[34%] justify-center pl-1">
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.65}
+              className="text-[31px] font-black text-[#003B2D]">
+              {revenueMetric?.value ||
+                formatCurrency(latestRevenue?.revenue)}
+            </Text>
+            <Text className="mt-0.5 text-sm font-medium text-[#4B5563]">
+              Total Revenue
+            </Text>
+            {revenueGrowthText ? (
+              <View className="mt-1.5 self-start flex-row items-center rounded-full bg-[#E3F3CC] px-2 py-0.5">
+                {revenueGrowthUp ? (
+                  <ArrowUp size={13} color="#238A32" strokeWidth={3} />
+                ) : (
+                  <ArrowDown size={13} color="#C33B32" strokeWidth={3} />
+                )}
                 <Text
-                  numberOfLines={1}
-                  className="mt-2 text-[9px] text-[#6B7280]">
-                  {item.label}
+                  className={`ml-1 text-xs font-bold ${
+                    revenueGrowthUp ? 'text-[#238A32]' : 'text-[#C33B32]'
+                  }`}>
+                  {revenueGrowthText}
                 </Text>
               </View>
-            ))
-          ) : (
-            <Text className="m-auto text-sm text-[#9CA3AF]">
-              No revenue data available
-            </Text>
-          )}
+            ) : null}
+          </View>
+          <View className="ml-1 flex-1">
+            {revenueChartPoints.length > 0 ? (
+              <>
+                <Svg
+                  width="100%"
+                  height={86}
+                  viewBox="0 0 320 110"
+                  preserveAspectRatio="none">
+                  <Defs>
+                    <LinearGradient
+                      id="dashboardRevenueFill"
+                      x1="0%"
+                      y1="0%"
+                      x2="0%"
+                      y2="100%">
+                      <Stop offset="0%" stopColor="#F4BE43" stopOpacity="0.76" />
+                      <Stop offset="100%" stopColor="#F4BE43" stopOpacity="0.04" />
+                    </LinearGradient>
+                  </Defs>
+                  <Path
+                    d={`M 10 ${revenueChartBottom} L 310 ${revenueChartBottom}`}
+                    stroke="#F0D8A5"
+                    strokeWidth={1}
+                  />
+                  {revenueChartPoints.map((point, index) => (
+                    <Path
+                      key={`guide-${index}`}
+                      d={`M ${point.x} ${point.y} L ${point.x} ${revenueChartBottom}`}
+                      stroke="#E9C45E"
+                      strokeOpacity={0.55}
+                      strokeWidth={1}
+                    />
+                  ))}
+                  {revenueAreaPath ? (
+                    <Path
+                      d={revenueAreaPath}
+                      fill="url(#dashboardRevenueFill)"
+                    />
+                  ) : null}
+                  {revenueLinePath ? (
+                    <Path
+                      d={revenueLinePath}
+                      fill="none"
+                      stroke="#D99A00"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2.5}
+                    />
+                  ) : null}
+                  {revenueChartPoints.map((point, index) => (
+                    <Circle
+                      key={`point-${index}`}
+                      cx={point.x}
+                      cy={point.y}
+                      r={4.5}
+                      fill="#FFFFFF"
+                      stroke="#E6A600"
+                      strokeWidth={2}
+                    />
+                  ))}
+                </Svg>
+                <Text className="mt-0.5 text-center text-[10px] text-[#68716D]">
+                  {latestRevenue?.label || 'This Month'}
+                </Text>
+              </>
+            ) : (
+              <Text className="py-8 text-center text-sm text-[#8A8F8B]">
+                No revenue data available
+              </Text>
+            )}
+          </View>
         </View>
       </View>
 
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <Text className="mb-3 text-base font-bold text-[#173F35]">
-          Loan Status
-        </Text>
-        {loanStatuses.length > 0 ? (
-          loanStatuses.map(([status, count]) => (
-            <View
-              key={status}
-              className="flex-row justify-between border-b border-[#F1F2EE] py-3 last:border-b-0">
-              <Text className="text-sm text-[#6B7280]">{status}</Text>
-              <Text className="text-sm font-bold text-[#173F35]">
-                {Number(count).toLocaleString('en-IN')}
+      <View
+        testID="dashboard-loan-status-card"
+        className="mb-4 overflow-hidden rounded-[18px] border border-[#F0B52A] bg-[#FFF9EC] px-4 pb-4 pt-4 shadow-sm">
+        <View className="mb-3 flex-row items-center justify-between">
+          <View className="flex-row items-center">
+            <View className="mr-2.5 h-10 w-10 items-center justify-center rounded-full border-2 border-[#F7D875] bg-[#B77D12]">
+              <Wallet size={21} color="#FFF0B5" strokeWidth={2.2} />
+            </View>
+            <View>
+              <Text className="text-base font-extrabold text-[#153F31]">
+                Loan Status
+              </Text>
+              <Text className="mt-0.5 text-[10px] text-[#65706A]">
+                Current loan processing
               </Text>
             </View>
-          ))
-        ) : (
-          <Text className="py-3 text-sm text-[#9CA3AF]">
-            No loan data available
-          </Text>
-        )}
-      </View>
-
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-base font-bold text-[#173F35]">
-            Recent Loans
-          </Text>
+          </View>
           <Pressable
             accessibilityRole="button"
-            onPress={() => onNavigate('Loans')}>
-            <Text className="text-xs font-bold text-[#A77B15]">View all</Text>
+            onPress={() => onNavigate('Loans')}
+            className="flex-row items-center rounded-full border border-[#E8B531] bg-[#FFE29A] px-2.5 py-1.5 shadow-sm">
+            <Text className="mr-1 text-[11px] font-bold text-[#4D3710]">
+              View All
+            </Text>
+            <ArrowRight size={15} color="#4D3710" />
+          </Pressable>
+        </View>
+        <View className="flex-row">
+          {displayedLoanStatuses.map((status, index) => {
+            const StatusIcon = status.Icon;
+            return (
+              <View key={status.key} className="flex-1 flex-row">
+                <View className="flex-1 items-center px-1">
+                  <View
+                    className="h-6 w-6 items-center justify-center rounded-full"
+                    style={{ backgroundColor: status.color }}>
+                    <StatusIcon size={14} color="#FFFFFF" strokeWidth={2.8} />
+                  </View>
+                  <Text className="mt-0.5 text-sm font-extrabold text-[#111827]">
+                    {status.count.toLocaleString('en-IN')}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    className="text-[9px] font-medium text-[#48524D]">
+                    {status.label}
+                  </Text>
+                </View>
+                {index < displayedLoanStatuses.length - 1 ? (
+                  <View className="my-1 w-px bg-[#E9DAB5]" />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <View
+        testID="dashboard-recent-loans-card"
+        className="mb-4 overflow-hidden rounded-[18px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
+        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
+          <View className="flex-row items-center">
+            <View className="mr-2.5 h-8 w-8 items-center justify-center rounded-full border border-[#DDAF36] bg-[#0A513A]">
+              <ClipboardList size={18} color="#FFE08A" />
+            </View>
+            <Text className="text-base font-extrabold text-white">
+              Recent Loans
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onNavigate('Loans')}
+            className="flex-row items-center">
+            <Text className="mr-1 text-xs font-bold text-[#FFE08A]">
+              View all
+            </Text>
+            <ArrowRight size={17} color="#FFE08A" />
           </Pressable>
         </View>
         {recentLoans.length > 0 ? (
-          recentLoans.map(loan => (
+          recentLoans.map((loan, index) => (
             <View
               key={loan.id}
-              className="border-b border-[#F1F2EE] py-3 last:border-b-0">
-              <View className="flex-row items-center justify-between">
+              className={`flex-row items-center bg-[#FFF9EC] px-3 py-3 ${
+                index < recentLoans.length - 1
+                  ? 'border-b border-[#F1DDA9]'
+                  : ''
+              }`}>
+              <View className="h-11 w-11 items-center justify-center rounded-full border border-[#F1D89A] bg-[#FFF0C9]">
+                <Gem size={21} color="#B98716" strokeWidth={2.2} />
+              </View>
+              <View className="ml-3 mr-2 flex-1">
                 <Text
                   numberOfLines={1}
-                  className="flex-1 pr-2 text-sm font-bold text-[#173F35]">
+                  className="text-[13px] font-extrabold text-[#153F31]">
                   {loan.customer_name || loan.customer || 'Customer'}
                 </Text>
-                <Text className="text-xs font-bold text-[#173F35]">
-                  {typeof loan.amount === 'string' && loan.amount.includes('₹')
-                    ? loan.amount
-                    : formatCurrency(loan.amount ?? loan.principal_amount)}
-                </Text>
-              </View>
-              <View className="mt-1 flex-row justify-between">
-                <Text numberOfLines={1} className="text-xs text-[#6B7280]">
+                <Text
+                  numberOfLines={1}
+                  className="mt-0.5 text-xs text-[#6B7280]">
                   {[loan.jewellery_type, loan.gold_purity]
                     .filter(Boolean)
                     .join(' · ') ||
@@ -799,84 +1111,218 @@ export default function Home({ onNavigate }: HomeProps) {
                     loan.loan_number ||
                     `Loan ${loan.id}`}
                 </Text>
-                <Text className="ml-2 text-xs text-[#8A8F8B]">
+              </View>
+              <View className="mr-2 max-w-[34%] items-end">
+                <Text
+                  numberOfLines={1}
+                  className="text-[13px] font-extrabold text-[#153F31]">
+                  {typeof loan.amount === 'string' && loan.amount.includes('₹')
+                    ? loan.amount
+                    : formatCurrency(loan.amount ?? loan.principal_amount)}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  className="mt-0.5 text-[9px] text-[#69716D]">
                   {loan.loan_status || loan.status || '—'} ·{' '}
                   {loan.date || formatDate(loan.loan_date)}
                 </Text>
               </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`View loan for ${loan.customer_name || loan.customer || 'customer'}`}
+                onPress={() => onNavigate('Loans')}
+                className="h-7 w-7 items-center justify-center rounded-full border border-[#F2C348] bg-[#FFD66C]">
+                <ChevronRight size={19} color="#28320F" strokeWidth={2.7} />
+              </Pressable>
             </View>
           ))
         ) : (
-          <Text className="py-3 text-sm text-[#9CA3AF]">
+          <Text className="px-4 py-5 text-sm text-[#8A8F8B]">
             No recent loans
           </Text>
         )}
       </View>
 
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-base font-bold text-[#173F35]">
-            Latest Products
-          </Text>
-          <Package size={18} color="#A77B15" />
+      <View
+        testID="dashboard-overdue-loans-card"
+        className="mb-4 overflow-hidden rounded-[18px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
+        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
+          <View className="flex-row items-center">
+            <View className="mr-2.5 h-8 w-8 items-center justify-center rounded-full border border-[#DDAF36] bg-[#0A513A]">
+              <Clock3 size={18} color="#FFE08A" />
+            </View>
+            <Text className="text-base font-extrabold text-white">
+              Overdue Loans
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onNavigate('Loans')}
+            className="flex-row items-center">
+            <Text className="mr-1 text-xs font-bold text-[#FFE08A]">
+              View all
+            </Text>
+            <ArrowRight size={17} color="#FFE08A" />
+          </Pressable>
         </View>
-        {products.length > 0 ? (
-          products.map(product => (
+        {overdueLoans.length > 0 ? (
+          overdueLoans.map(({ loan, days }, index) => (
             <View
-              key={product.id}
-              className="flex-row items-center justify-between border-b border-[#F1F2EE] py-3 last:border-b-0">
-              <View className="flex-1 pr-3">
+              key={loan.id}
+              className={`flex-row items-center bg-[#FFF9EC] px-3 py-3 ${
+                index < overdueLoans.length - 1
+                  ? 'border-b border-[#F1DDA9]'
+                  : ''
+              }`}>
+              <View className="h-11 w-11 items-center justify-center rounded-full border border-[#F1D89A] bg-[#FFF0C9]">
+                <Clock3 size={20} color="#B98716" strokeWidth={2.2} />
+              </View>
+              <View className="ml-3 mr-2 flex-1">
                 <Text
                   numberOfLines={1}
-                  className="text-sm font-bold text-[#173F35]">
-                  {product.name}
+                  className="text-[13px] font-extrabold text-[#153F31]">
+                  {loan.customer_name || loan.customer || 'Customer'}
                 </Text>
-                <Text className="mt-1 text-xs text-[#8A8F8B]">
-                  {product.category || product.cat || 'Jewellery'}
-                  {product.total_stock !== undefined
-                    ? ` · ${product.total_stock} in stock`
-                    : ''}
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  className="mt-0.5 text-[9px] text-[#A1442B]">
+                  Overdue by {days} {days === 1 ? 'day' : 'days'} · Due{' '}
+                  {formatDate(loan.maturity_date)}
                 </Text>
               </View>
-              <Text className="text-sm font-extrabold text-[#173F35]">
-                {formatCurrency(
-                  product.final_selling_price ??
-                    product.offer_price ??
-                    product.mrp ??
-                    product.price,
-                )}
-              </Text>
+              <View className="mr-2 max-w-[34%] items-end">
+                <Text
+                  numberOfLines={1}
+                  className="text-[13px] font-extrabold text-[#153F31]">
+                  {formatCurrency(
+                    loan.outstanding_principal ?? loan.principal_amount,
+                  )}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  className="mt-0.5 text-[9px] text-[#69716D]">
+                  {loan.loan_number || `Loan ${loan.id}`}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`View overdue loan for ${loan.customer_name || loan.customer || 'customer'}`}
+                onPress={() => onNavigate('Loans')}
+                className="h-7 w-7 items-center justify-center rounded-full border border-[#F2C348] bg-[#FFD66C]">
+                <ChevronRight size={19} color="#28320F" strokeWidth={2.7} />
+              </Pressable>
             </View>
           ))
         ) : (
-          <Text className="py-3 text-sm text-[#9CA3AF]">
+          <Text className="px-4 py-5 text-sm text-[#8A8F8B]">
+            No overdue loans
+          </Text>
+        )}
+      </View>
+
+      <View className="mb-4 overflow-hidden rounded-[18px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
+        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
+          <View className="flex-row items-center">
+            <View className="mr-3 h-10 w-10 items-center justify-center rounded-full border border-[#DDAF36] bg-[#0A513A]">
+              <Package size={21} color="#FFE08A" />
+            </View>
+            <Text className="text-lg font-extrabold text-white">
+              Latest Products
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onNavigate('Products')}
+            className="flex-row items-center">
+            <Text className="mr-1 text-xs font-bold text-[#FFE08A]">
+              View all
+            </Text>
+            <ArrowRight size={17} color="#FFE08A" />
+          </Pressable>
+        </View>
+        {products.length > 0 ? (
+          products.map((product, index) => {
+            const image = getProductImage(product);
+            return (
+              <View
+                key={product.id}
+                className={`flex-row items-center bg-[#FFF9EC] px-4 py-3.5 ${
+                  index < products.length - 1
+                    ? 'border-b border-[#F1DDA9]'
+                    : ''
+                }`}>
+                {image ? (
+                  <Image
+                    source={{ uri: image }}
+                    resizeMode="cover"
+                    accessibilityLabel={`${product.name} product image`}
+                    className="h-12 w-12 rounded-xl border border-[#F1D89A] bg-[#FFF0C9]"
+                  />
+                ) : (
+                  <View className="h-12 w-12 items-center justify-center rounded-xl border border-[#F1D89A] bg-[#FFF0C9]">
+                    <Gem size={22} color="#B98716" />
+                  </View>
+                )}
+                <View className="ml-3 mr-2 flex-1">
+                  <Text
+                    numberOfLines={1}
+                    className="text-sm font-extrabold text-[#153F31]">
+                    {product.name}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    className="mt-0.5 text-xs text-[#6B7280]">
+                    {product.category || product.cat || 'Jewellery'}
+                    {product.total_stock !== undefined
+                      ? ` · ${product.total_stock} in stock`
+                      : ''}
+                  </Text>
+                </View>
+                <Text className="text-sm font-extrabold text-[#153F31]">
+                  {formatCurrency(
+                    product.final_selling_price ??
+                      product.offer_price ??
+                      product.mrp ??
+                      product.price,
+                  )}
+                </Text>
+              </View>
+            );
+          })
+        ) : (
+          <Text className="px-4 py-5 text-sm text-[#8A8F8B]">
             No products found.
           </Text>
         )}
       </View>
 
-      <View className="mb-2 flex-row flex-wrap gap-3">
+      <View className="mb-4 flex-row gap-2">
         {[
           {
-            label: 'Orders',
+            label: 'Billing',
             tab: 'Orders' as const,
-            icon: ChartNoAxesColumn,
+            icon: ShoppingBag,
           },
-          { label: 'Loans', tab: 'Loans' as const, icon: Store },
-          { label: 'Products', tab: 'Products' as const, icon: CreditCard },
+          { label: 'Loans', tab: 'Loans' as const, icon: HandCoins },
+          { label: 'Products', tab: 'Products' as const, icon: Gem },
         ].map(({ label, tab, icon: Icon }) => (
           <Pressable
             key={label}
             accessibilityRole="button"
             onPress={() => onNavigate(tab)}
-            className="min-h-[88px] flex-1 basis-[100px] items-center justify-center rounded-xl border border-[#DDBB57] bg-[#07564B] px-2 shadow-sm">
-            <Icon size={22} color="#FFE08A" />
-            <Text className="mt-2 text-center text-xs font-bold text-white">
-              {label}
-            </Text>
+            className="h-[80px] flex-1 items-center justify-center rounded-[22px] border-2 border-[#D8AB29] bg-[#003B2D] px-2 py-1.5 shadow-md">
+            <View className="flex-1 self-stretch items-center justify-center rounded-[18px] border border-[#F4D166]">
+              <Icon size={25} color="#FFD35C" strokeWidth={2.2} />
+              <Text className="mt-1 text-center text-xs font-bold text-white">
+                {label}
+              </Text>
+            </View>
           </Pressable>
         ))}
       </View>
+
         </>
       )}
     </ScrollView>
@@ -915,19 +1361,6 @@ export default function Home({ onNavigate }: HomeProps) {
             className="mt-5 min-h-12 items-center justify-center rounded-2xl bg-[#07564B] px-4">
             <Text className="text-sm font-extrabold text-white">
               Subscribe now
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            disabled={subscriptionRequestBusy || subscriptionRequestSent}
-            onPress={requestSuperAdminHelp}
-            className="mt-2 min-h-11 items-center justify-center rounded-2xl border border-[#D8C27B] bg-[#FFFCF2] px-4">
-            <Text className="text-sm font-bold text-[#725614]">
-              {subscriptionRequestBusy
-                ? 'Sending request…'
-                : subscriptionRequestSent
-                  ? 'Request sent'
-                  : 'Ask Super Admin'}
             </Text>
           </Pressable>
           <Pressable

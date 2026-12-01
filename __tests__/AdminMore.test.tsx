@@ -23,6 +23,28 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
   expect(catalogOption.findAllByType(Text)[0].props.children).toBe(
     'Customer View Products',
   );
+  const productCatalogOption = renderer.root.findByProps({
+    testID: 'admin-more-option-catalog',
+  });
+  expect(productCatalogOption.findAllByType(Text)[0].props.children).toBe(
+    'Product Catalog',
+  );
+  const billingOption = renderer.root.findByProps({
+    testID: 'admin-more-option-billing',
+  });
+  expect(billingOption.findAllByType(Text)[0].props.children).toBe('Billing');
+  const completeLoansOption = renderer.root.findByProps({
+    testID: 'admin-more-option-completeLoans',
+  });
+  expect(completeLoansOption.findAllByType(Text)[0].props.children).toBe(
+    'Complete Loan',
+  );
+  const customersOption = renderer.root.findByProps({
+    testID: 'admin-more-option-loanCustomers',
+  });
+  expect(customersOption.findAllByType(Text)[0].props.children).toBe(
+    'Customers',
+  );
 
   act(() => {
     firstOption.props.onPress();
@@ -33,4 +55,46 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
     catalogOption.props.onPress();
   });
   expect(onNavigate).toHaveBeenCalledWith('customerViewProducts');
+  act(() => {
+    productCatalogOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('catalog');
+
+  act(() => {
+    billingOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('billing');
+
+  act(() => {
+    completeLoansOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('completeLoans');
+
+  act(() => {
+    customersOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('loanCustomers');
+});
+
+test('renders More menu option cards at a consistent height', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(<More onNavigate={jest.fn()} />);
+  });
+
+  const cards = renderer.root.findAll(
+    node =>
+      typeof node.props.testID === 'string' &&
+      node.props.testID.startsWith('admin-more-option-'),
+  );
+  expect(cards.length).toBeGreaterThan(1);
+  expect(cards.map(card => card.props.style.height)).toEqual(
+    cards.map(() => 72),
+  );
+  expect(
+    cards.every(card =>
+      card.findAllByType(Text).some(text => text.props.numberOfLines === 1),
+    ),
+  ).toBe(true);
 });

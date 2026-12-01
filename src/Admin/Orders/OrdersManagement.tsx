@@ -38,6 +38,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import api from '../../api';
 import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import InnerHeader from '../../Components/InnerHeader';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { mediaUrl, parseArray as parseImageArray } from '../Products/inventory';
 import DashboardMetricCard, {
@@ -598,12 +599,16 @@ type OrdersManagementProps = {
   requestedSection?: Section;
   sectionRequestKey?: number;
   onFormVisibilityChange?: (visible: boolean) => void;
+  onBack?: () => void;
+  refreshKey?: number;
 };
 
 export default function OrdersManagement({
   requestedSection,
   sectionRequestKey = 0,
   onFormVisibilityChange,
+  onBack,
+  refreshKey,
 }: OrdersManagementProps) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
@@ -803,6 +808,16 @@ export default function OrdersManagement({
   useEffect(() => {
     if (section === 'billing' && billPage === 'list') void loadBills();
   }, [billPage, loadBills, section]);
+
+  const lastRefreshKeyRef = useRef(refreshKey);
+  useEffect(() => {
+    if (refreshKey !== undefined && refreshKey !== lastRefreshKeyRef.current) {
+      lastRefreshKeyRef.current = refreshKey;
+      if (section === 'billing' && billPage === 'list') {
+        void loadBills();
+      }
+    }
+  }, [billPage, loadBills, refreshKey, section]);
 
   useEffect(() => {
     if (section === 'orders' && ordersPage === 'list') void loadOrders();
@@ -1579,9 +1594,19 @@ export default function OrdersManagement({
 
   const renderBillList = () => (
     <>
-    <View testID="billing-page-heading" className="px-4 pb-2 pt-3">
-      <Text className="text-xl font-black text-[#173F35]">Billing</Text>
-    </View>
+    {onBack ? (
+      <InnerHeader
+        title="Billing"
+        sectionLabel="More"
+        onBack={onBack}
+        backAccessibilityLabel="Back to More"
+        bottomSpacing={false}
+      />
+    ) : (
+      <View testID="billing-page-heading" className="px-4 pb-2 pt-3">
+        <Text className="text-xl font-black text-[#173F35]">Billing</Text>
+      </View>
+    )}
     <ScrollView
         className="flex-1"
         keyboardShouldPersistTaps="handled"
@@ -1693,7 +1718,7 @@ export default function OrdersManagement({
                 accessibilityLabel={`Print bill ${bill.invoice_no}`}
                 disabled={printingBillId !== null}
                 onPress={() => printBill(bill)}
-                className="min-h-10 flex-row items-center rounded-lg bg-[#EAF3EF] px-3 disabled:opacity-50">
+                className="min-h-10 flex-row items-center rounded-lg border border-[#D7DED9] bg-white px-3 disabled:opacity-50">
                 {printingBillId === String(bill.id) ? (
                   <ActivityIndicator size="small" color="#07564B" />
                 ) : (
@@ -1714,22 +1739,11 @@ export default function OrdersManagement({
                   <Text className="ml-1.5 text-xs font-bold text-white">Collect</Text>
                 </Pressable>
               ) : null}
-              {Number(bill.paid_amount) > 0 ? (
-                <Pressable
-                  testID={`refund-bill-${String(bill.id)}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Refund payment for ${bill.invoice_no}`}
-                  onPress={() => startBillPayment(bill, 'REFUND')}
-                  className="min-h-10 flex-row items-center rounded-lg bg-rose-50 px-3">
-                  <RefreshCw size={14} color="#B42332" />
-                  <Text className="ml-1.5 text-xs font-bold text-rose-700">Refund</Text>
-                </Pressable>
-              ) : null}
               <Pressable
                 testID={`view-bill-${String(bill.id)}`}
                 accessibilityRole="button"
                 onPress={() => setViewingBill(bill)}
-                className="min-h-10 flex-row items-center rounded-lg bg-[#EAF3EF] px-3">
+                className="min-h-10 flex-row items-center rounded-lg bg-[#DDF1E7] px-3">
                 <FileText size={14} color="#07564B" />
                 <Text className="ml-1.5 text-xs font-bold text-[#07564B]">View</Text>
               </Pressable>
@@ -1832,23 +1846,58 @@ export default function OrdersManagement({
         onScroll={onScroll}
         scrollEventThrottle={16}>
         <View className="p-4">
-          <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
-            <View>
+          {billFormStep === 'products' && !billDraft.tackOrder ? (
+            <View
+              testID="billing-progress-actions"
+              className="mx-2 mb-4 flex-row items-stretch gap-2">
+              <View
+                testID="billing-step-progress"
+                style={{ flex: 1.5 }}
+                className="min-h-14 justify-center rounded-xl bg-[#EAF3EF] px-3 py-1.5">
+                <Text numberOfLines={1} className="text-[11px] font-extrabold text-[#07564B]">
+                  Step 1 of 2 · Products
+                </Text>
+                <View className="mt-1 flex-row items-center">
+                  <Text
+                    numberOfLines={1}
+                    className="mr-1 flex-1 text-[10px] leading-4 text-[#52645F]">
+                    Choose products
+                  </Text>
+                  <Text className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[9px] font-extrabold text-[#07564B]">
+                    {billDraft.items.length} product{billDraft.items.length === 1 ? '' : 's'}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                testID="billing-view-cards"
+                accessibilityRole="button"
+                accessibilityLabel="View billing cards"
+                onPress={returnToBillsList}
+                style={{ flex: 1 }}
+                className="min-h-14 flex-row items-center justify-center rounded-xl border border-[#07564B] bg-white px-2">
+                <FileText size={14} color="#07564B" />
+                <Text
+                  numberOfLines={2}
+                  className="ml-1 flex-1 text-center text-[9px] font-extrabold text-[#07564B]">
+                  View billing cards
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
+              <View>
+                <Text className="text-xs font-extrabold text-[#07564B]">
+                  Step 2 of 2 · Bill details
+                </Text>
+                <Text className="mt-0.5 text-[10px] text-[#52645F]">
+                  Enter customer, payment and tax details.
+                </Text>
+              </View>
               <Text className="text-xs font-extrabold text-[#07564B]">
-                {billFormStep === 'products' && !billDraft.tackOrder
-                  ? 'Step 1 of 2 · Products'
-                  : 'Step 2 of 2 · Bill details'}
-              </Text>
-              <Text className="mt-0.5 text-[10px] text-[#52645F]">
-                {billFormStep === 'products' && !billDraft.tackOrder
-                  ? 'Choose products and review quantities.'
-                  : 'Enter customer, payment and tax details.'}
+                {billDraft.items.length} product{billDraft.items.length === 1 ? '' : 's'}
               </Text>
             </View>
-            <Text className="text-xs font-extrabold text-[#07564B]">
-              {billDraft.items.length} product{billDraft.items.length === 1 ? '' : 's'}
-            </Text>
-          </View>
+          )}
 
           {billFormStep === 'products' && !billDraft.tackOrder ? (
             <>
@@ -2285,18 +2334,6 @@ export default function OrdersManagement({
                 </Text>
               </Pressable>
             ) : null}
-            <Pressable
-              testID="billing-view-cards"
-              accessibilityRole="button"
-              accessibilityLabel="View billing cards"
-              onPress={returnToBillsList}
-              className="min-h-14 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white px-1">
-              <Text
-                numberOfLines={2}
-                className="text-center text-[10px] font-extrabold text-[#07564B]">
-                View billing cards
-              </Text>
-            </Pressable>
             <Pressable
               testID="billing-next-button"
               accessibilityRole="button"
@@ -3067,11 +3104,6 @@ export default function OrdersManagement({
                     <Text className="text-xs font-extrabold text-white">Collect payment</Text>
                   </Pressable>
                 ) : null}
-                {Number(viewingBill.paid_amount) > 0 ? (
-                  <Pressable onPress={() => startBillPayment(viewingBill, 'REFUND')} className="min-h-11 flex-1 items-center justify-center rounded-xl bg-rose-700">
-                    <Text className="text-xs font-extrabold text-white">Refund</Text>
-                  </Pressable>
-                ) : null}
               </View>
             </View>
           ) : null}
@@ -3235,15 +3267,28 @@ export default function OrdersManagement({
                   )}
                 </Text>
               </View>
-              {selectedProductsModal === 'orders' ? (
+              {selectedProductsModal ? (
                 <Pressable
-                  testID="take-order-selected-products-next"
+                  testID={
+                    selectedProductsModal === 'billing'
+                      ? 'billing-selected-products-next'
+                      : 'take-order-selected-products-next'
+                  }
                   accessibilityRole="button"
                   accessibilityLabel="Next details"
-                  disabled={orderDraft.items.length === 0}
+                  disabled={
+                    selectedProductsModal === 'billing'
+                      ? billDraft.items.length === 0
+                      : orderDraft.items.length === 0
+                  }
                   onPress={() => {
+                    const target = selectedProductsModal;
                     setSelectedProductsModal(null);
-                    setOrderFormStep('details');
+                    if (target === 'billing') {
+                      setBillFormStep('details');
+                    } else {
+                      setOrderFormStep('details');
+                    }
                   }}
                   className="min-h-11 flex-row items-center justify-center rounded-xl bg-white px-4 disabled:opacity-50">
                   <Text className="text-sm font-extrabold text-[#07564B]">

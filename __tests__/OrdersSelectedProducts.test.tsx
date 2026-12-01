@@ -203,11 +203,27 @@ test('opens a new bill from the Orders Billing shortcut and keeps Next Details',
   ).toEqual({ paddingBottom: 12 });
   for (const testID of [
     'billing-view-selected-products',
-    'billing-view-cards',
     'billing-next-button',
   ]) {
     expect(billingProductActions.findByProps({ testID })).toBeDefined();
   }
+  expect(
+    renderer.root
+      .findByProps({ testID: 'billing-form-scroll' })
+      .findByProps({ testID: 'billing-view-cards' }),
+  ).toBeDefined();
+  const billingProgressActions = renderer.root.findByProps({
+    testID: 'billing-progress-actions',
+  });
+  expect(
+    billingProgressActions.findByProps({ testID: 'billing-step-progress' }),
+  ).toBeDefined();
+  expect(
+    billingProgressActions.findByProps({ testID: 'billing-view-cards' }),
+  ).toBeDefined();
+  expect(
+    billingProductActions.findAllByProps({ testID: 'billing-view-cards' }),
+  ).toHaveLength(0);
   await act(async () => {
     renderer.root.findByProps({ testID: 'billing-next-button' }).props.onPress();
   });
@@ -494,3 +510,98 @@ test(
   },
   15000,
 );
+
+test('renders Billing with a Back to More header when opened from More', async () => {
+  mockGet.mockResolvedValue({ data: [] });
+  const onBack = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement requestedSection="billing" onBack={onBack} />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  const backButton = renderer.root.findByProps({
+    accessibilityLabel: 'Back to More',
+  });
+  expect(backButton).toBeDefined();
+  expect(
+    renderer.root.findByProps({ testID: 'billing-new-button' }),
+  ).toBeDefined();
+
+  act(() => {
+    backButton.props.onPress();
+  });
+  expect(onBack).toHaveBeenCalledTimes(1);
+
+  act(() => renderer.unmount());
+});
+
+test('shows Next Details in the billing Selected products modal and navigates to customer details', async () => {
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/products/mine'
+        ? {
+            data: {
+              products: [
+                {
+                  id: 14,
+                  name: 'Necklace',
+                  product_code: 'GO-14',
+                  category: 'Necklace',
+                  metal_type: 'Gold',
+                  purity: '22K',
+                  net_weight: '20',
+                  status: 'Active',
+                },
+              ],
+              pagination: { totalPages: 1 },
+            },
+          }
+        : { data: [] },
+    ),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement requestedSection="billing" sectionRequestKey={1} />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Add Necklace to bill' })
+      .props.onPress();
+  });
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'billing-view-selected-products' })
+      .props.onPress();
+  });
+
+  const nextDetailsButton = renderer.root.findByProps({
+    testID: 'billing-selected-products-next',
+  });
+  expect(nextDetailsButton.props.disabled).toBe(false);
+
+  await act(async () => {
+    nextDetailsButton.props.onPress();
+  });
+
+  expect(
+    renderer.root.findByProps({ testID: 'billing-customer-details' }),
+  ).toBeDefined();
+
+  act(() => renderer.unmount());
+});

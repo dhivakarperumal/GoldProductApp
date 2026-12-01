@@ -227,7 +227,7 @@ export default function OverdueLoans() {
     <View className="flex-1 bg-[#F8F7F2]">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-4 pb-8 pt-4"
+        contentContainerClassName="px-4 pb-28 pt-4"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

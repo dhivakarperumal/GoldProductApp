@@ -244,6 +244,18 @@ export function CustomDropdown({
   );
 }
 
+export function formatDisplayDate(value: string) {
+  if (!value) return '';
+  const parsed = new Date(`${value}T00:00:00`);
+  return Number.isNaN(parsed.getTime())
+    ? ''
+    : parsed.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      });
+}
+
 export function DatePicker({
   label,
   value,
@@ -267,9 +279,7 @@ export function DatePicker({
   const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? new Date(`${value}T00:00:00`)
     : initialDate;
-  const dateLabel = value
-    ? new Date(`${value}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' })
-    : `Select ${label.toLowerCase()}`;
+  const dateLabel = formatDisplayDate(value) || `Select ${label.toLowerCase()}`;
 
   const formatDate = (date: Date) => {
     const year = date.getFullYear();
@@ -447,16 +457,18 @@ export function ChoiceChips({
   value,
   options,
   onSelect,
+  required = true,
 }: {
   label: string;
   value: string;
   options: Array<{ value: string; label: string }>;
   onSelect: (value: string) => void;
+  required?: boolean;
 }) {
   return (
     <View className="mb-4">
       <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-[#173F35]">
-        {label} *
+        {label}{required ? ' *' : ''}
       </Text>
       <View className="flex-row flex-wrap gap-2">
         {options.map(option => {
@@ -484,26 +496,32 @@ export function SubmitButton({
   loading,
   onPress,
   compact = false,
+  testID,
 }: {
   label: string;
   loading: boolean;
   onPress: () => void;
   compact?: boolean;
+  testID?: string;
 }) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       disabled={loading}
       onPress={onPress}
       className={`flex-row items-center justify-center border border-[#DDBB57] bg-[#07564B] disabled:opacity-60 ${
         compact
-          ? 'min-h-10 rounded-xl px-3 py-2'
+          ? 'min-h-14 rounded-xl px-4 py-3'
           : 'mb-6 min-h-12 rounded-2xl px-4 py-3'
       }`}>
       {loading ? (
         <ActivityIndicator color="#FFFFFF" />
       ) : (
-        <Text className="text-sm font-extrabold text-white">{label}</Text>
+        <Text
+          className={`${compact ? 'text-base' : 'text-sm'} font-extrabold text-white`}>
+          {label}
+        </Text>
       )}
     </Pressable>
   );

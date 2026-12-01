@@ -20,6 +20,7 @@ import {
   Field,
   SubmitButton,
   errorMessage,
+  formatDisplayDate,
 } from './FormControls';
 
 type Customer = {
@@ -1446,7 +1447,7 @@ export default function CreateLoan({
             label="Maturity Date"
             value={
               isValidDate(form.maturity_date)
-                ? parseLocalDate(form.maturity_date).toLocaleDateString('en-US')
+                ? formatDisplayDate(form.maturity_date)
                 : ''
             }
             onChangeText={() => {}}

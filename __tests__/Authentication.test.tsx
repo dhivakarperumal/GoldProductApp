@@ -69,6 +69,18 @@ jest.mock('react-native-html-to-pdf', () => ({
   generatePDF: jest.fn(),
 }));
 
+jest.mock('react-native-share', () => ({
+  __esModule: true,
+  default: { open: jest.fn() },
+}));
+
+jest.mock('react-native-print', () => ({
+  __esModule: true,
+  default: {
+    print: jest.fn(),
+  },
+}));
+
 jest.mock('react-native-razorpay', () => ({
   __esModule: true,
   default: {
@@ -257,6 +269,44 @@ test('does not redirect to login when session storage cannot be read', async () 
   expect(mockRemoveItem).not.toHaveBeenCalled();
 });
 
+test('allows returning to sign in from the account verification error', async () => {
+  mockGetItem.mockImplementation((key: unknown) =>
+    Promise.resolve(key === 'hasSeenWelcomeScreen' ? 'true' : 'saved-token'),
+  );
+  mockGet.mockImplementation((path: unknown) =>
+    path === '/auth/me'
+      ? Promise.reject({
+          status: 'network_error',
+          message: 'Cannot connect to the server. Check your internet connection and try again.',
+        })
+      : Promise.resolve({ data: [] }),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(<App />);
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(
+    renderer.root.findByProps({ children: 'Unable to verify your account' }),
+  ).toBeDefined();
+
+  await act(async () => {
+    const backButton = renderer.root.find(
+      node =>
+        node.props.accessibilityRole === 'button' &&
+        typeof node.props.onPress === 'function' &&
+        node.findAllByProps({ children: 'Back to sign in' }).length > 0,
+    );
+    await backButton.props.onPress();
+  });
+
+  expect(mockRemoveItem).toHaveBeenCalledWith('userToken');
+  expect(mockClearTokenCache).toHaveBeenCalled();
+  expect(renderer.root.findByProps({ children: 'Sign In' })).toBeDefined();
+});
+
 test('persists the token after a successful login', async () => {
   mockPost.mockResolvedValue({
     data: {
@@ -425,6 +475,7 @@ test('routes shop admins to the admin dashboard and its API', async () => {
                   name: 'Dashboard Ring',
                   cat: 'Bangles',
                   price: '99840.00',
+                  img: '/uploads/products/dashboard-ring.jpg',
                 },
               ],
               goldRates: [
@@ -445,6 +496,9 @@ test('routes shop admins to the admin dashboard and its API', async () => {
                   customer_name: 'Dashboard Customer',
                   jewellery_type: 'Ring',
                   principal_amount: '1000.00',
+                  outstanding_principal: '850.00',
+                  maturity_date: '2000-01-01',
+                  grace_period_days: 0,
                   loan_status: 'Active',
                   loan_date: '2026-11-25',
                 },
@@ -528,7 +582,18 @@ test('routes shop admins to the admin dashboard and its API', async () => {
   expect(renderer.root.findByProps({ children: 'Admin Dashboard' })).toBeDefined();
   expect(renderer.root.findByProps({ testID: 'admin-home' })).toBeDefined();
   expect(renderer.root.findByProps({ children: 'Dashboard Customer' })).toBeDefined();
+  expect(
+    renderer.root.findByProps({
+      accessibilityLabel: 'View overdue loan for Dashboard Customer',
+    }),
+  ).toBeDefined();
   expect(renderer.root.findByProps({ children: 'Dashboard Ring' })).toBeDefined();
+  const dashboardProductImage = renderer.root.findByProps({
+    accessibilityLabel: 'Dashboard Ring product image',
+  });
+  expect(dashboardProductImage.props.source.uri).toContain(
+    '/uploads/products/dashboard-ring.jpg',
+  );
   expect(renderer.root.findByProps({ children: 'Overview' })).toBeDefined();
   expect(
     renderer.root.findByProps({ testID: 'dashboard-metric-total_customers' }),
