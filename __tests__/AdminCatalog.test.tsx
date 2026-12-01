@@ -14,6 +14,7 @@ jest.mock('../src/api', () => ({
   default: {
     get: (...args: unknown[]) => mockGet(...args),
   },
+  API_BASE_URL: 'http://192.168.1.3:5000/api',
 }));
 
 jest.mock('react-native-safe-area-context', () => {
