@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Ellipsis,
   Eye,
   Pencil,
   Plus,
@@ -304,6 +305,7 @@ export default function AllGoldShop({
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const [actionMenuShopId, setActionMenuShopId] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -832,91 +834,145 @@ export default function AllGoldShop({
                   />
                 </View>
 
-                <View className="mt-4 flex-row items-center justify-end border-t border-[#F3F4F6] pt-3">
-                  {(shop.approval_status || 'pending') === 'pending' ? (
-                    <>
+                <View className="mt-4 border-t border-[#F3F4F6] pt-3">
+                  <View className="flex-row flex-wrap items-center justify-end gap-2">
+                    {(shop.approval_status || 'pending') === 'pending' ? (
+                      <>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Approve ${shop.shop_name}`}
+                          disabled={approvalLoading || approvalSubmitting}
+                          onPress={() => {
+                            setActionMenuShopId(null);
+                            approveShop(shop);
+                          }}
+                          className="flex-row items-center rounded-lg bg-[#DCFCE7] px-3 py-2 disabled:opacity-40"
+                        >
+                          <CheckCircle2 size={14} color="#166534" />
+                          <Text className="ml-1 text-[10px] font-bold text-[#166534]">
+                            Approve
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Reject ${shop.shop_name}`}
+                          onPress={() => {
+                            setActionMenuShopId(null);
+                            rejectShop(shop);
+                          }}
+                          className="flex-row items-center rounded-lg bg-[#FFE4E6] px-3 py-2"
+                        >
+                          <X size={14} color="#9F1239" />
+                          <Text className="ml-1 text-[10px] font-bold text-[#9F1239]">
+                            Reject
+                          </Text>
+                        </Pressable>
+                      </>
+                    ) : null}
+                    {['pending', 'unpaid'].includes(
+                      String(
+                        shop.current_payment_status ||
+                          shop.payment_status ||
+                          '',
+                      ).toLowerCase(),
+                    ) ? (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Approve ${shop.shop_name}`}
-                        disabled={approvalLoading || approvalSubmitting}
-                        onPress={() => approveShop(shop)}
-                        className="mr-1 rounded-lg bg-[#DCFCE7] px-2.5 py-2"
+                        accessibilityLabel={`Verify payment for ${shop.shop_name}`}
+                        onPress={() => {
+                          setActionMenuShopId(null);
+                          openPaymentVerification(shop);
+                        }}
+                        className="flex-row items-center rounded-lg bg-[#FEF3C7] px-3 py-2"
                       >
-                        <Text className="text-[10px] font-bold text-[#166534]">
-                          Approve
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Reject ${shop.shop_name}`}
-                        onPress={() => rejectShop(shop)}
-                        className="mr-1 rounded-lg bg-[#FFE4E6] px-2.5 py-2"
-                      >
-                        <Text className="text-[10px] font-bold text-[#9F1239]">
-                          Reject
-                        </Text>
-                      </Pressable>
-                    </>
-                  ) : null}
-                  {['pending', 'unpaid'].includes(
-                    String(
-                      shop.current_payment_status || shop.payment_status || '',
-                    ).toLowerCase(),
-                  ) ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Verify payment for ${shop.shop_name}`}
-                      onPress={() => openPaymentVerification(shop)}
-                      className="mr-1 rounded-lg bg-[#FEF3C7] px-2.5 py-2"
-                    >
-                      <View className="flex-row items-center">
                         <CreditCard size={14} color="#92400E" />
                         <Text className="ml-1 text-[10px] font-bold text-[#92400E]">
                           Verify
                         </Text>
-                      </View>
+                      </Pressable>
+                    ) : null}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Shop actions for ${shop.shop_name}`}
+                      accessibilityState={{
+                        expanded: actionMenuShopId === shop.id,
+                      }}
+                      onPress={() =>
+                        setActionMenuShopId(current =>
+                          current === shop.id ? null : shop.id,
+                        )
+                      }
+                      className="h-10 w-10 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white"
+                    >
+                      <Ellipsis size={20} color="#4B5563" />
                     </Pressable>
+                  </View>
+                  {actionMenuShopId === shop.id ? (
+                    <View className="mt-2 flex-row flex-wrap justify-end gap-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-2">
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`View ${shop.shop_name}`}
+                        onPress={() => {
+                          setActionMenuShopId(null);
+                          setSelected(shop);
+                          onFullScreenShopPageChange(true);
+                        }}
+                        className="flex-row items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-2"
+                      >
+                        <Eye size={14} color="#4B5563" />
+                        <Text className="ml-1 text-[10px] font-bold text-[#4B5563]">
+                          View
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit ${shop.shop_name}`}
+                        disabled={editLoadingId !== null}
+                        onPress={() => {
+                          setActionMenuShopId(null);
+                          openEditShop(shop);
+                        }}
+                        className="flex-row items-center rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 disabled:opacity-40"
+                      >
+                        {editLoadingId === shop.id ? (
+                          <ActivityIndicator size="small" color="#2563EB" />
+                        ) : (
+                          <Pencil size={14} color="#2563EB" />
+                        )}
+                        <Text className="ml-1 text-[10px] font-bold text-[#2563EB]">
+                          Edit
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Change status for ${shop.shop_name}`}
+                        onPress={() => {
+                          setActionMenuShopId(null);
+                          changeStatus(shop);
+                        }}
+                        className="flex-row items-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2"
+                      >
+                        <CheckCircle2 size={14} color="#08745D" />
+                        <Text className="ml-1 text-[10px] font-bold text-[#08745D]">
+                          {shop.status === 'active' ? 'Suspend' : 'Activate'}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Archive ${shop.shop_name}`}
+                        onPress={() => {
+                          setActionMenuShopId(null);
+                          archiveShop(shop);
+                        }}
+                        className="flex-row items-center rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-3 py-2"
+                      >
+                        <Trash2 size={14} color="#BE123C" />
+                        <Text className="ml-1 text-[10px] font-bold text-[#BE123C]">
+                          Archive
+                        </Text>
+                      </Pressable>
+                    </View>
                   ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${shop.shop_name}`}
-                    onPress={() => {
-                      setSelected(shop);
-                      onFullScreenShopPageChange(true);
-                    }}
-                    className="mr-1 rounded-lg border border-[#E5E7EB] bg-white p-2"
-                  >
-                    <Eye size={17} color="#4B5563" />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit ${shop.shop_name}`}
-                    disabled={editLoadingId !== null}
-                    onPress={() => openEditShop(shop)}
-                    className="mr-1 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-2 disabled:opacity-40"
-                  >
-                    {editLoadingId === shop.id ? (
-                      <ActivityIndicator size="small" color="#2563EB" />
-                    ) : (
-                      <Pencil size={17} color="#2563EB" />
-                    )}
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Change status for ${shop.shop_name}`}
-                    onPress={() => changeStatus(shop)}
-                    className="mr-1 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-2"
-                  >
-                    <CheckCircle2 size={17} color="#08745D" />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Archive ${shop.shop_name}`}
-                    onPress={() => archiveShop(shop)}
-                    className="rounded-lg border border-[#FECDD3] bg-[#FFF1F2] p-2"
-                  >
-                    <Trash2 size={17} color="#BE123C" />
-                  </Pressable>
                 </View>
               </View>
             ))}
