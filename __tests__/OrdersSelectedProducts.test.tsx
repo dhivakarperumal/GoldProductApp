@@ -494,3 +494,33 @@ test(
   },
   15000,
 );
+
+test('renders Billing with a Back to More header when opened from More', async () => {
+  mockGet.mockResolvedValue({ data: [] });
+  const onBack = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement requestedSection="billing" onBack={onBack} />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  const backButton = renderer.root.findByProps({
+    accessibilityLabel: 'Back to More',
+  });
+  expect(backButton).toBeDefined();
+  expect(
+    renderer.root.findByProps({ testID: 'billing-new-button' }),
+  ).toBeDefined();
+
+  act(() => {
+    backButton.props.onPress();
+  });
+  expect(onBack).toHaveBeenCalledTimes(1);
+
+  act(() => renderer.unmount());
+});

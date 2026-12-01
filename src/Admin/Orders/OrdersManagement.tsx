@@ -38,6 +38,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import api from '../../api';
 import useKeyboardScroll from '../../Auth/useKeyboardScroll';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import InnerHeader from '../../Components/InnerHeader';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { mediaUrl, parseArray as parseImageArray } from '../Products/inventory';
 import DashboardMetricCard, {
@@ -598,12 +599,16 @@ type OrdersManagementProps = {
   requestedSection?: Section;
   sectionRequestKey?: number;
   onFormVisibilityChange?: (visible: boolean) => void;
+  onBack?: () => void;
+  refreshKey?: number;
 };
 
 export default function OrdersManagement({
   requestedSection,
   sectionRequestKey = 0,
   onFormVisibilityChange,
+  onBack,
+  refreshKey,
 }: OrdersManagementProps) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
@@ -803,6 +808,16 @@ export default function OrdersManagement({
   useEffect(() => {
     if (section === 'billing' && billPage === 'list') void loadBills();
   }, [billPage, loadBills, section]);
+
+  const lastRefreshKeyRef = useRef(refreshKey);
+  useEffect(() => {
+    if (refreshKey !== undefined && refreshKey !== lastRefreshKeyRef.current) {
+      lastRefreshKeyRef.current = refreshKey;
+      if (section === 'billing' && billPage === 'list') {
+        void loadBills();
+      }
+    }
+  }, [billPage, loadBills, refreshKey, section]);
 
   useEffect(() => {
     if (section === 'orders' && ordersPage === 'list') void loadOrders();
@@ -1579,9 +1594,19 @@ export default function OrdersManagement({
 
   const renderBillList = () => (
     <>
-    <View testID="billing-page-heading" className="px-4 pb-2 pt-3">
-      <Text className="text-xl font-black text-[#173F35]">Billing</Text>
-    </View>
+    {onBack ? (
+      <InnerHeader
+        title="Billing"
+        sectionLabel="More"
+        onBack={onBack}
+        backAccessibilityLabel="Back to More"
+        bottomSpacing={false}
+      />
+    ) : (
+      <View testID="billing-page-heading" className="px-4 pb-2 pt-3">
+        <Text className="text-xl font-black text-[#173F35]">Billing</Text>
+      </View>
+    )}
     <ScrollView
         className="flex-1"
         keyboardShouldPersistTaps="handled"

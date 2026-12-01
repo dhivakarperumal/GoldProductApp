@@ -222,6 +222,8 @@ function AppContent() {
     null,
   );
   const [adminMoreScreen, setAdminMoreScreen] = useState<MoreScreen>('home');
+  const [adminBillingMoreRefreshKey, setAdminBillingMoreRefreshKey] =
+    useState(0);
   const [adminCustomerProductId, setAdminCustomerProductId] = useState<
     number | string | null
   >(null);
@@ -540,6 +542,9 @@ function AppContent() {
 
   const navigateAdminMore = (screen: MoreScreen) => {
     setAdminMoreScreen(screen);
+    if (screen === 'billing') {
+      setAdminBillingMoreRefreshKey(key => key + 1);
+    }
     setVisitedAdminScreens(current => new Set(current).add(`More:${screen}`));
   };
 
@@ -955,6 +960,17 @@ function AppContent() {
             active={activeAdminScreen === 'More:home'}
           >
             <More onNavigate={navigateAdminMore} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-billing"
+            visited={visitedAdminScreens.has('More:billing')}
+            active={activeAdminScreen === 'More:billing'}
+          >
+            <OrdersManagement
+              requestedSection="billing"
+              onBack={() => navigateAdminMore('home')}
+              refreshKey={adminBillingMoreRefreshKey}
+            />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-funds"

@@ -3,6 +3,7 @@ import {
   CircleDollarSign,
   ClipboardList,
   ChartNoAxesColumnIncreasing,
+  CreditCard,
   Gem,
   Package,
   ReceiptText,
@@ -14,6 +15,7 @@ import {
 
 export type MoreScreen =
   | 'home'
+  | 'billing'
   | 'funds'
   | 'dailyRates'
   | 'receiptSettings'
@@ -46,6 +48,12 @@ const OPTIONS: Array<{
     title: 'Customer View Products',
     description: 'Preview your live catalog the way customers see it.',
     icon: Package,
+  },
+  {
+    screen: 'billing',
+    title: 'Billing',
+    description: 'View invoices, create bills, and collect or refund payments.',
+    icon: CreditCard,
   },
   {
     screen: 'funds',

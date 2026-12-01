@@ -411,42 +411,18 @@ export default function CustomerViewProducts({
           ]}
         />
 
-        <View className="mb-4 rounded-2xl border border-[#E6EBE5] bg-white p-3 shadow-sm">
-          <FilterSearchBar
-            search={search}
-            onSearchChange={value => {
-              setSearch(value);
-              setCurrentPage(1);
-            }}
-            searchAccessibilityLabel="Search customer view products"
-            searchPlaceholder="Search product, category, metal or code"
-            onOpenFilters={() => setFiltersVisible(true)}
-            activeFilterCount={activeFilterCount}
-            testIDPrefix="customer-products"
-          />
-        </View>
-
-        <View className="mb-3 flex-row items-center justify-between rounded-2xl border border-white bg-white/80 px-4 py-3">
-          <View>
-            <Text className="text-sm font-bold text-[#173F35]">
-              {loading
-                ? 'Loading products...'
-                : `${filteredProducts.length} ${
-                    filteredProducts.length === 1 ? 'product' : 'products'
-                  } found`}
-            </Text>
-          </View>
-          {hasActiveFilters ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={resetFilters}
-              className="rounded-lg px-2 py-2">
-              <Text className="text-xs font-bold text-[#07564B]">
-                Clear filters
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <FilterSearchBar
+          search={search}
+          onSearchChange={value => {
+            setSearch(value);
+            setCurrentPage(1);
+          }}
+          searchAccessibilityLabel="Search name or product code"
+          searchPlaceholder="Search name or product code"
+          onOpenFilters={() => setFiltersVisible(true)}
+          activeFilterCount={activeFilterCount}
+          testIDPrefix="customer-products"
+        />
 
         {loading && products.length === 0 ? (
           <View
