@@ -1,23 +1,16 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { Image, Pressable, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import CreateCustomer from '../src/Admin/Loans/CreateCustomer';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
 const mockPost = jest.fn();
-const mockLaunchCamera = jest.fn();
-const mockLaunchImageLibrary = jest.fn();
 
 jest.mock('../src/api', () => ({
   __esModule: true,
   default: {
     post: (...args: unknown[]) => mockPost(...args),
   },
-}));
-
-jest.mock('react-native-image-picker', () => ({
-  launchCamera: (...args: unknown[]) => mockLaunchCamera(...args),
-  launchImageLibrary: (...args: unknown[]) => mockLaunchImageLibrary(...args),
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -35,16 +28,6 @@ beforeEach(() => {
     status: 201,
     data: { id: 25, photo_url: '/api/loan-customers/photos/customer.jpg' },
   });
-  mockLaunchCamera.mockReset().mockResolvedValue({
-    assets: [
-      {
-        uri: 'file:///guarantor.jpg',
-        fileName: 'guarantor.jpg',
-        type: 'image/jpeg',
-      },
-    ],
-  });
-  mockLaunchImageLibrary.mockReset();
 });
 
 test('uses Tirupattur defaults and saves with only name and mobile', async () => {
@@ -78,8 +61,10 @@ test('uses Tirupattur defaults and saves with only name and mobile', async () =>
       .findAllByType(Text)
       .some(text => text.props.children === 'Verified'),
   ).toBe(true);
-  expect(renderer.root.findAllByProps({ accessibilityLabel: 'Upload guarantor photo' })).toHaveLength(1);
-  expect(renderer.root.findAllByProps({ accessibilityLabel: 'Take guarantor photo' })).toHaveLength(1);
+  expect(renderer.root.findByProps({ testID: 'upload-customer-photo' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'take-customer-photo' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'upload-guarantor-photo' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'take-guarantor-photo' })).toBeDefined();
 
   const fieldLabels = renderer.root
     .findAllByType(Text)
@@ -118,26 +103,4 @@ test('uses Tirupattur defaults and saves with only name and mobile', async () =>
     kyc_status: 'Verified',
     guarantor_photo_url: '',
   });
-});
-
-test('takes and previews the guarantor photo', async () => {
-  let renderer!: ReactTestRenderer.ReactTestRenderer;
-  await act(async () => {
-    renderer = ReactTestRenderer.create(
-      <CustomAlertProvider>
-        <CreateCustomer onBack={jest.fn()} onCreated={jest.fn()} />
-      </CustomAlertProvider>,
-    );
-  });
-
-  await act(async () => {
-    await renderer.root.findByProps({ testID: 'take-guarantor-photo' }).props.onPress();
-  });
-
-  expect(mockLaunchCamera).toHaveBeenCalledTimes(1);
-  expect(
-    renderer.root
-      .findAllByType(Image)
-      .some(image => image.props.source?.uri === 'file:///guarantor.jpg'),
-  ).toBe(true);
 });

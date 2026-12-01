@@ -288,6 +288,7 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
               <Image source={{ uri: photo.uri }} className="h-14 w-14 rounded-xl" />
             ) : null}
             <Pressable
+              testID="upload-customer-photo"
               accessibilityRole="button"
               accessibilityLabel="Choose customer photo"
               onPress={() => pickImage('photo')}
@@ -297,6 +298,7 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
               </Text>
             </Pressable>
             <Pressable
+              testID="take-customer-photo"
               accessibilityRole="button"
               accessibilityLabel="Take customer photo"
               onPress={() => pickImage('photo', true)}
