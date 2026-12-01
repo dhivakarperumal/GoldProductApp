@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -16,6 +17,10 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type SelectOption = { value: string; label: string };
+
+const dropdownOptionsStyles = StyleSheet.create({
+  list: { flexShrink: 1 },
+});
 
 export function CustomDropdown({
   label,
@@ -40,12 +45,35 @@ export function CustomDropdown({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const insets = useSafeAreaInsets();
   const isGlass = variant === 'glass';
   const selectedLabel = options.find(option => option.value === value)?.label;
   const filteredOptions = searchable
     ? options.filter(option => option.label.toLowerCase().includes(search.trim().toLowerCase()))
     : options;
+  const optionsContentStyle = {
+    paddingBottom: keyboardHeight > 0 ? keyboardHeight + 16 : 12,
+  };
+
+  useEffect(() => {
+    if (!open || !searchable) {
+      return;
+    }
+
+    const showSubscription = Keyboard.addListener('keyboardDidShow', event => {
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [open, searchable]);
+
   return (
     <View className="mb-4">
       <Text
@@ -67,6 +95,7 @@ export function CustomDropdown({
         style={isGlass ? glassStyles.trigger : undefined}
         onPress={() => {
           setSearch('');
+          setKeyboardHeight(0);
           setOpen(true);
         }}
         className={`min-h-12 flex-row items-center justify-between py-3 ${
@@ -149,6 +178,8 @@ export function CustomDropdown({
               ) : null}
               <ScrollView
                 className="shrink"
+                style={dropdownOptionsStyles.list}
+                contentContainerStyle={optionsContentStyle}
                 keyboardShouldPersistTaps="handled"
                 automaticallyAdjustKeyboardInsets
               >

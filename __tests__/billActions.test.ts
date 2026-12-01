@@ -1,7 +1,7 @@
 const mockGet = jest.fn();
 const mockGeneratePDF = jest.fn();
 const mockExists = jest.fn();
-const mockChooser = jest.fn();
+const mockPrint = jest.fn();
 
 jest.mock('react-native-html-to-pdf', () => ({
   generatePDF: (...args: unknown[]) => mockGeneratePDF(...args),
@@ -9,7 +9,11 @@ jest.mock('react-native-html-to-pdf', () => ({
 
 jest.mock('react-native-blob-util', () => ({
   fs: { exists: (...args: unknown[]) => mockExists(...args) },
-  open: { chooser: (...args: unknown[]) => mockChooser(...args) },
+}));
+
+jest.mock('react-native-print', () => ({
+  __esModule: true,
+  default: { print: (...args: unknown[]) => mockPrint(...args) },
 }));
 
 jest.mock('../src/api', () => ({
@@ -17,7 +21,10 @@ jest.mock('../src/api', () => ({
   default: { get: (...args: unknown[]) => mockGet(...args) },
 }));
 
-import { printBillReceipt } from '../src/Admin/Orders/billActions';
+import {
+  printBillReceipt,
+  printTakeOrderReceipt,
+} from '../src/Admin/Orders/billActions';
 
 const bill = {
   id: 8,
@@ -57,6 +64,44 @@ const bill = {
   created_at: '2026-11-27T09:00:00.000Z',
 };
 
+const takeOrder = {
+  order_no: 'TO-009',
+  order_status: 'Ready',
+  payment_status: 'PARTIAL',
+  customer: {
+    name: 'A & B Jewellers',
+    phone: '9876543210',
+    email: '',
+    address: 'Main Street',
+    city: 'Tirupattur',
+    district: 'Vellore',
+    state: 'Tamil Nadu',
+    pincode: '635601',
+  },
+  items: [{
+    product_name: 'Gold Necklace',
+    category: 'Necklace',
+    purity: '22K / 916',
+    variant_color: 'Yellow',
+    variant_size: 'M',
+    quantity: 2,
+    price: 25000,
+    total_price: 50000,
+    net_gold_weight: 20,
+  }],
+  sub_total: 50000,
+  gst_included: false,
+  gst_rate: 3,
+  gst_amount: 1500,
+  discount_type: 'Fixed',
+  discount_value: 1000,
+  discount_amount: 1000,
+  total_amount: 50500,
+  advance_amount: 10000,
+  balance_due: 40500,
+  created_at: '2026-11-27T09:00:00.000Z',
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockGet.mockResolvedValue({
@@ -72,6 +117,7 @@ beforeEach(() => {
   });
   mockGeneratePDF.mockResolvedValue({ filePath: '/documents/bill-INV-008.pdf' });
   mockExists.mockResolvedValue(true);
+  mockPrint.mockResolvedValue('bill-INV-008');
 });
 
 test('creates a receipt PDF with invoice, exchange, totals, and shop settings', async () => {
@@ -85,14 +131,19 @@ test('creates a receipt PDF with invoice, exchange, totals, and shop settings', 
   };
   expect(generated.fileName).toBe('bill-INV-008');
   expect(generated.html).toContain('Sri Golds');
+  expect(generated.html).toContain('src="https://images.example.test/logo.png"');
+  expect(generated.html).toContain('Tirupattur');
+  expect(generated.html).toContain('GSTIN: GST-123');
+  expect(generated.html).toContain('04179-12345 · shop@example.test');
+  expect(generated.html).toContain('Thank you for shopping with us.');
   expect(generated.html).toContain('A &amp; B Jewellers');
   expect(generated.html).toContain('Gold Jewellery · Gold · 916');
   expect(generated.html).toContain('−₹40,500.00');
   expect(generated.html).toContain('Balance due');
-  expect(mockChooser).toHaveBeenCalledWith(
-    '/documents/bill-INV-008.pdf',
-    expect.objectContaining({ mime: 'application/pdf' }),
-  );
+  expect(mockPrint).toHaveBeenCalledWith({
+    filePath: '/documents/bill-INV-008.pdf',
+    jobName: 'INV-008',
+  });
 });
 
 test('reports when the generated receipt PDF is missing', async () => {
@@ -101,5 +152,52 @@ test('reports when the generated receipt PDF is missing', async () => {
   await expect(printBillReceipt(bill)).rejects.toThrow(
     'The bill PDF could not be generated.',
   );
-  expect(mockChooser).not.toHaveBeenCalled();
+  expect(mockPrint).not.toHaveBeenCalled();
+});
+
+test('uses an uploaded data URI logo from receipt settings', async () => {
+  mockGet.mockResolvedValueOnce({
+    data: {
+      shopName: 'Sri Golds',
+      logoUrl: 'data:image/png;base64,c2FtcGxl',
+      address: 'Tirupattur',
+      gstNumber: 'GST-123',
+      phone: '04179-12345',
+      email: 'shop@example.test',
+      footerMessage: 'Thank you for shopping with us.',
+    },
+  });
+
+  await printBillReceipt(bill);
+
+  const generated = mockGeneratePDF.mock.calls[0][0] as { html: string };
+  expect(generated.html).toContain('src="data:image/png;base64,c2FtcGxl"');
+});
+
+test('creates a take-order PDF with customer, items, status, and payment details', async () => {
+  mockGeneratePDF.mockResolvedValueOnce({
+    filePath: '/documents/take-order-TO-009.pdf',
+  });
+  const filePath = await printTakeOrderReceipt(takeOrder);
+
+  expect(filePath).toBe('/documents/take-order-TO-009.pdf');
+  expect(mockGet).toHaveBeenCalledWith('/receipt-settings');
+  const generated = mockGeneratePDF.mock.calls[0][0] as {
+    html: string;
+    fileName: string;
+  };
+  expect(generated.fileName).toBe('take-order-TO-009');
+  expect(generated.html).toContain('Take Order');
+  expect(generated.html).toContain('Sri Golds');
+  expect(generated.html).toContain('GSTIN: GST-123');
+  expect(generated.html).toContain('04179-12345 · shop@example.test');
+  expect(generated.html).toContain('Thank you for shopping with us.');
+  expect(generated.html).toContain('A &amp; B Jewellers');
+  expect(generated.html).toContain('Yellow · M · 20 g');
+  expect(generated.html).toContain('Status: Ready');
+  expect(generated.html).toContain('Balance due');
+  expect(mockPrint).toHaveBeenCalledWith({
+    filePath: '/documents/take-order-TO-009.pdf',
+    jobName: 'TO-009',
+  });
 });

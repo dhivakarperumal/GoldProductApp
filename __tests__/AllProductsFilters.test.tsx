@@ -21,6 +21,36 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 24, left: 0 }),
 }));
 
+test('shows a loading skeleton shaped like the All Products page', () => {
+  mockGet.mockImplementation(() => new Promise(() => {}));
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <AllProducts onNavigate={jest.fn()} />
+      </CustomAlertProvider>,
+    );
+  });
+
+  expect(
+    renderer.root.findByProps({ testID: 'products-loading-skeleton' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({ testID: 'products-loading-metric' }).length,
+  ).toBeGreaterThanOrEqual(4);
+  expect(
+    renderer.root.findByProps({ testID: 'products-loading-search' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({ testID: 'products-loading-card' }).length,
+  ).toBeGreaterThanOrEqual(3);
+  expect(
+    renderer.root.findByProps({ testID: 'products-loading-pagination' }),
+  ).toBeDefined();
+  act(() => renderer.unmount());
+});
+
 test(
   'opens product filters from search and applies selected filter chips',
   async () => {

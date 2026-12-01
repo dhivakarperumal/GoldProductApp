@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AdminTabBar, {
@@ -60,6 +61,16 @@ test('removes the empty spacer above the bottom bar while keeping the orders but
   ).toBeDefined();
   expect(
     renderer.root.findByProps({
+      testID: 'admin-tab-background-Orders',
+    }).props.className,
+  ).toBe('h-full w-[76px] items-center justify-end pb-[7px]');
+  expect(
+    renderer.root
+      .findAllByType(Text)
+      .filter(node => node.props.children === 'Orders'),
+  ).toHaveLength(0);
+  expect(
+    renderer.root.findByProps({
       className: 'absolute rounded-full bg-[#F8F7F2] p-[3.5px]',
     }).props.style[0],
   ).toMatchObject({ left: '50%', top: -14 });
@@ -85,31 +96,26 @@ test('switches side tabs directly and opens bottom sheet on plus tap for Billing
         renderer.root.findByProps({
           testID: `admin-tab-background-${tab}`,
         }).props.style,
-      ).toMatchObject({
-        borderRadius: 12,
-        backgroundColor:
-          label === activeLabel
-            ? 'rgba(244, 201, 93, 0.2)'
-            : 'transparent',
-      });
+      ).toMatchObject(
+        tab === 'Orders'
+          ? { backgroundColor: 'transparent' }
+          : {
+              borderRadius: 12,
+              backgroundColor:
+                label === activeLabel
+                  ? 'rgba(244, 201, 93, 0.2)'
+                  : 'transparent',
+            },
+      );
     }
   };
-  const expectActiveIndicatorRounded = (label: string) => {
-    const indicator = renderer.root.findByProps({
-      testID: `admin-tab-indicator-${tabLabels.find(tab => tab.label === label)?.tab}`,
-    });
-    expect(indicator.props.style).toMatchObject({ borderRadius: 16 });
-  };
-
   expectOnlyActive('Home');
-  expectActiveIndicatorRounded('Home');
 
   for (const label of ['Loans', 'Products', 'More']) {
     await act(async () => {
       renderer.root.findByProps({ accessibilityLabel: label }).props.onPress();
     });
     expectOnlyActive(label);
-    expectActiveIndicatorRounded(label);
   }
 
   await act(async () => {
@@ -158,6 +164,11 @@ test('keeps the active Orders button yellow without a border', async () => {
     backgroundColor: 'transparent',
   });
   expect(ordersBackground.props.style.borderWidth).toBeUndefined();
+  expect(
+    renderer.root.findByProps({
+      className: 'absolute rounded-full bg-[#F8F7F2] p-[3.5px]',
+    }),
+  ).toBeDefined();
 
   const ordersButton = renderer.root.findByProps({
     accessibilityLabel: 'Orders',

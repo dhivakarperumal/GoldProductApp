@@ -27,6 +27,11 @@ jest.mock('react-native-blob-util', () => ({
   open: jest.fn(),
 }));
 
+jest.mock('react-native-print', () => ({
+  __esModule: true,
+  default: { print: jest.fn() },
+}));
+
 jest.mock('react-native-html-to-pdf', () => ({
   generatePDF: jest.fn(),
 }));
@@ -77,6 +82,20 @@ test('edits take-order net weight in the selected products sheet and keeps its f
       .findByProps({ accessibilityLabel: 'Add Necklace to take order' })
       .props.onPress();
   });
+  const takeOrderProductActions = renderer.root.findByProps({
+    testID: 'take-order-product-actions',
+  });
+  expect(takeOrderProductActions.props.className).toContain('flex-row');
+  for (const testID of [
+    'take-order-view-selected-products',
+    'take-order-next-button',
+  ]) {
+    expect(takeOrderProductActions.findByProps({ testID })).toBeDefined();
+  }
+  expect(
+    renderer.root.findByProps({ testID: 'take-order-form-action-footer' }).props
+      .style,
+  ).toEqual({ paddingBottom: 12 });
   await act(async () => {
     renderer.root
       .findByProps({ testID: 'take-order-view-selected-products' })
@@ -95,6 +114,11 @@ test('edits take-order net weight in the selected products sheet and keeps its f
     renderer.root.findByProps({ testID: 'selected-products-modal-footer' })
       .props.style,
   ).toEqual({ paddingBottom: 24 });
+  expect(
+    renderer.root.findByProps({
+      testID: 'take-order-selected-products-next',
+    }),
+  ).toBeDefined();
 
   await act(async () => {
     weightInput.props.onChangeText('25.5');
@@ -103,7 +127,15 @@ test('edits take-order net weight in the selected products sheet and keeps its f
     renderer.root.findByProps({ accessibilityLabel: 'Net weight for Necklace' })
       .props.value,
   ).toBe('25.5');
-});
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'take-order-selected-products-next' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findByProps({ testID: 'take-order-customer-details' }),
+  ).toBeDefined();
+}, 15000);
 
 test('opens a new bill from the Orders Billing shortcut and keeps Next Details', async () => {
   mockGet.mockImplementation((path: string) =>
@@ -161,6 +193,21 @@ test('opens a new bill from the Orders Billing shortcut and keeps Next Details',
   expect(
     renderer.root.findByProps({ testID: 'billing-next-button' }).props.disabled,
   ).toBe(false);
+  const billingProductActions = renderer.root.findByProps({
+    testID: 'billing-product-actions',
+  });
+  expect(billingProductActions.props.className).toContain('flex-row');
+  expect(
+    renderer.root.findByProps({ testID: 'billing-form-action-footer' }).props
+      .style,
+  ).toEqual({ paddingBottom: 12 });
+  for (const testID of [
+    'billing-view-selected-products',
+    'billing-view-cards',
+    'billing-next-button',
+  ]) {
+    expect(billingProductActions.findByProps({ testID })).toBeDefined();
+  }
   await act(async () => {
     renderer.root.findByProps({ testID: 'billing-next-button' }).props.onPress();
   });
@@ -211,6 +258,59 @@ test('opens the billing cards list from the bill product selection screen', asyn
   expect(onFormVisibilityChange).toHaveBeenLastCalledWith(false);
 });
 
+test('shows a green bill details header and keeps actions above the safe area', async () => {
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/billings'
+        ? {
+            data: [{
+              id: 8,
+              invoice_no: 'BILL-008',
+              customers: [{ name: 'Customer', phone: '9876543210' }],
+              products: [{ product_name: 'Anklets', quantity: 1, price: 39520 }],
+              exchanges: [],
+              payment_type: 'FULL_PAYMENT',
+              sub_total: 39520,
+              discount_amount: 0,
+              gst_amount: 0,
+              gst_rate: 0,
+              tax_mode: 'Tax Exclusive',
+              total_amount: 39520,
+              paid_amount: 25000,
+              balance_due: 14520,
+              payment_count: 1,
+            }],
+          }
+        : { data: [] },
+    ),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement requestedSection="billing" />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'view-bill-8' }).props.onPress();
+  });
+
+  expect(
+    renderer.root.findByProps({ testID: 'bill-details-header' }).props.className,
+  ).toContain('bg-[#07564B]');
+  expect(
+    renderer.root.findByProps({ testID: 'bill-details-action-footer' }).props
+      .style,
+  ).toEqual({ paddingBottom: 24 });
+  act(() => renderer.unmount());
+});
+
 test(
   'opens pinned filter sheets on billing and take-order lists',
   async () => {
@@ -225,6 +325,9 @@ test(
       );
       await new Promise<void>(resolve => setImmediate(resolve));
     });
+    expect(
+      renderer.root.findByProps({ testID: 'billing-page-heading' }),
+    ).toBeDefined();
     act(() => {
       renderer.root
         .findByProps({ testID: 'billing-filter-button' })
@@ -246,6 +349,9 @@ test(
       );
       await new Promise<void>(resolve => setImmediate(resolve));
     });
+    expect(
+      renderer.root.findByProps({ testID: 'take-orders-page-heading' }),
+    ).toBeDefined();
     act(() => {
       renderer.root
         .findByProps({ testID: 'take-orders-filter-button' })
@@ -256,6 +362,134 @@ test(
     ).toBeGreaterThan(0);
     expect(
       renderer.root.findByProps({ testID: 'filter-sheet-actions' }).props.style,
+    ).toEqual({ paddingBottom: 24 });
+  },
+  15000,
+);
+
+test(
+  'shows a print action for take orders',
+  async () => {
+    mockGet.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/tack-orders'
+          ? {
+              data: [{
+                id: 21,
+                order_no: 'TO-021',
+                order_status: 'Ready',
+                payment_status: 'PARTIAL',
+                customer: { name: 'Customer', phone: '9876543210' },
+                items: [{
+                  product_id: 14,
+                  product_name: 'Necklace',
+                  quantity: 1,
+                  price: 25000,
+                }],
+                sub_total: 25000,
+                gst_included: false,
+                gst_rate: 0,
+                gst_amount: 0,
+                discount_type: 'Percent',
+                discount_value: 0,
+                discount_amount: 0,
+                total_amount: 25000,
+                advance_amount: 5000,
+                balance_due: 20000,
+              }],
+            }
+          : { data: [] },
+      ),
+    );
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CustomAlertProvider>
+          <OrdersManagement requestedSection="orders" />
+        </CustomAlertProvider>,
+      );
+      await new Promise<void>(resolve => setImmediate(resolve));
+    });
+
+    expect(
+      renderer.root.findByProps({ testID: 'print-take-order-21' }).props
+        .accessibilityLabel,
+    ).toBe('Print take order TO-021');
+    const printStatusRow = renderer.root.findByProps({
+      testID: 'take-order-print-status-row-21',
+    });
+    expect(printStatusRow.props.className).toContain('flex-row');
+    expect(
+      printStatusRow.findByProps({ accessibilityLabel: 'Update order status' }),
+    ).toBeDefined();
+  },
+  15000,
+);
+
+test(
+  'shows the green payment sheet header and safe-area-aware keyboard form',
+  async () => {
+    mockGet.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/billings'
+          ? {
+              data: [{
+                id: 8,
+                invoice_no: 'INV-008',
+                customers: [{ name: 'Customer', phone: '9876543210' }],
+                products: [],
+                exchanges: [],
+                payment_type: 'FULL_PAYMENT',
+                sub_total: 100,
+                discount_amount: 0,
+                gst_amount: 0,
+                gst_rate: 0,
+                tax_mode: 'Tax Exclusive',
+                total_amount: 100,
+                paid_amount: 40,
+                balance_due: 60,
+                payment_status: 'PARTIAL',
+                payment_count: 1,
+                created_at: '2026-11-30T10:00:00.000Z',
+              }],
+            }
+          : { data: [] },
+      ),
+    );
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CustomAlertProvider>
+          <OrdersManagement requestedSection="billing" />
+        </CustomAlertProvider>,
+      );
+      await new Promise<void>(resolve => setImmediate(resolve));
+    });
+
+    act(() => {
+      renderer.root.findByProps({ testID: 'collect-bill-8' }).props.onPress();
+    });
+    expect(
+      renderer.root.findByProps({ testID: 'bill-payment-modal-header' })
+        .props.className,
+    ).toContain('bg-[#07564B]');
+    expect(
+      renderer.root.findByProps({ testID: 'bill-payment-keyboard-avoiding-view' })
+        .props.behavior,
+    ).toBeDefined();
+    expect(
+      renderer.root.findByProps({ testID: 'bill-payment-form-scroll' }).props,
+    ).toEqual(
+      expect.objectContaining({
+        automaticallyAdjustKeyboardInsets: true,
+        keyboardShouldPersistTaps: 'handled',
+      }),
+    );
+    expect(
+      renderer.root.findByProps({ testID: 'bill-payment-modal-footer' }).props
+        .style,
     ).toEqual({ paddingBottom: 24 });
   },
   15000,

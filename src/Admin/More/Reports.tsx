@@ -3,7 +3,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  Share,
   Text,
   View,
 } from 'react-native';
@@ -11,7 +10,7 @@ import {
   FileSpreadsheet,
   Gem,
   Package,
-  Share2,
+  Printer,
   UsersRound,
   Wallet,
 } from 'lucide-react-native';
@@ -22,41 +21,10 @@ import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import { CustomDropdown, DatePicker } from '../Loans/FormControls';
 import { shareCsvFile } from '../../utils/shareCsv';
+import { printReport, type ReportsData } from './reportActions';
 
 type Props = { onBack: () => void };
 type DateRange = { preset: string; startDate: string; endDate: string };
-type ReportMetric = {
-  id: string;
-  label: string;
-  value: string | number;
-  trend?: string;
-};
-type RevenueTrend = { label: string; date?: string; revenue: number | string };
-type ReportLoan = {
-  id: number | string;
-  customer?: string;
-  jewellery?: string;
-  amount?: string | number;
-  rawAmount?: number;
-  status?: string;
-  date?: string;
-};
-type ReportProduct = {
-  id: number | string;
-  name: string;
-  cat?: string;
-  sales?: number | string;
-  price?: number | string | null;
-  amount?: number | string | null;
-};
-type ReportsData = {
-  stats: ReportMetric[];
-  loanStatusCounts?: Record<string, number>;
-  totalLoansCount?: number;
-  recentLoans?: ReportLoan[];
-  topProducts?: ReportProduct[];
-  revenueTrends?: RevenueTrend[];
-};
 
 const RANGE_OPTIONS = [
   { value: 'all', label: 'All Time' },
@@ -191,6 +159,7 @@ export default function Reports({ onBack }: Props) {
   });
   const [reportsData, setReportsData] = useState<ReportsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [printing, setPrinting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [rangeError, setRangeError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
@@ -235,17 +204,15 @@ export default function Reports({ onBack }: Props) {
   const statsById = new Map((reportsData?.stats || []).map(metric => [metric.id, metric]));
   const statuses = reportsData?.loanStatusCounts || {};
 
-  const shareSummary = async () => {
+  const handlePrintReport = async () => {
     if (!reportsData) return;
-    const message = [
-      `Gold Shop Report — ${rangeLabel}`,
-      ...reportsData.stats.map(metric => `${metric.label}: ${metric.value}`),
-      `Total loans: ${reportsData.totalLoansCount ?? 0}`,
-    ].join('\n');
+    setPrinting(true);
     try {
-      await Share.share({ title: 'Gold Shop Report', message });
+      await printReport(reportsData, rangeLabel);
     } catch (error) {
-      showAlert('Could not share report', getErrorMessage(error), { variant: 'error' });
+      showAlert('Could not print report', getErrorMessage(error), { variant: 'error' });
+    } finally {
+      setPrinting(false);
     }
   };
 
@@ -509,11 +476,14 @@ export default function Reports({ onBack }: Props) {
             <View className="mb-4 flex-row gap-3">
               <Pressable
                 accessibilityRole="button"
-                disabled={loading}
-                onPress={shareSummary}
+                accessibilityLabel="Print report"
+                disabled={loading || printing}
+                onPress={handlePrintReport}
                 className="min-h-12 flex-1 flex-row items-center justify-center rounded-xl bg-[#07564B] px-3">
-                <Share2 size={17} color="white" />
-                <Text className="ml-2 text-sm font-bold text-white">Share Report</Text>
+                <Printer size={17} color="white" />
+                <Text className="ml-2 text-sm font-bold text-white">
+                  {printing ? 'Preparing…' : 'Print Report'}
+                </Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"

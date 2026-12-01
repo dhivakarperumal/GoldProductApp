@@ -1,5 +1,6 @@
-import { fs, open } from 'react-native-blob-util';
+import { fs } from 'react-native-blob-util';
 import { generatePDF } from 'react-native-html-to-pdf';
+import RNPrint from 'react-native-print';
 import api from '../../api';
 
 export type LoanAgreementData = {
@@ -308,9 +309,9 @@ export async function printLoanAgreement(
   if (!pdf.filePath || !(await fs.exists(pdf.filePath))) {
     throw new Error('The loan agreement PDF could not be generated.');
   }
-  await open.chooser(pdf.filePath, {
-    mime: 'application/pdf',
-    title: 'Print or share loan agreement PDF',
+  await RNPrint.print({
+    filePath: pdf.filePath,
+    jobName: String(loan.loan_number || loan.id),
   });
   return pdf.filePath;
 }
