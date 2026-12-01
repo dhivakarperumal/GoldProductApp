@@ -1,5 +1,6 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
+  ChevronRight,
   CircleDollarSign,
   ClipboardList,
   ChartNoAxesColumnIncreasing,
@@ -126,6 +127,10 @@ const OPTIONS: Array<{
   },
 ];
 
+const styles = StyleSheet.create({
+  optionCard: { height: 104 },
+});
+
 export default function More({ onNavigate }: Props) {
   return (
     <ScrollView className="flex-1 bg-[#F8F7F2]" contentContainerClassName="px-4 py-5">
@@ -143,16 +148,24 @@ export default function More({ onNavigate }: Props) {
           key={screen}
           testID={`admin-more-option-${screen}`}
           accessibilityRole="button"
+          accessibilityLabel={`${title}. ${description}`}
           onPress={() => onNavigate(screen)}
-          className="mb-3 flex-row items-center rounded-2xl border border-[#ECE7D8] bg-white p-4">
-          <View className="h-12 w-12 items-center justify-center rounded-xl bg-[#EAF3EF]">
-            <Icon size={22} color="#07564B" />
+          style={styles.optionCard}
+          className="mb-3 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-3 shadow-sm">
+          <View className="h-11 w-11 items-center justify-center rounded-xl border border-[#D8E9DF] bg-[#EAF3EF]">
+            <Icon size={21} color="#07564B" strokeWidth={2.2} />
           </View>
-          <View className="ml-3 flex-1">
-            <Text className="font-extrabold text-[#173F35]">{title}</Text>
-            <Text className="mt-1 text-xs leading-5 text-[#6B7E76]">{description}</Text>
+          <View className="ml-3 mr-2 flex-1 justify-center">
+            <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">
+              {title}
+            </Text>
+            <Text numberOfLines={2} className="mt-1 text-xs leading-4 text-[#6B7E76]">
+              {description}
+            </Text>
           </View>
-          <Text className="ml-2 text-lg font-bold text-[#A77B15]">›</Text>
+          <View className="h-8 w-8 items-center justify-center rounded-full bg-[#F8F3E4]">
+            <ChevronRight size={17} color="#A77B15" strokeWidth={2.5} />
+          </View>
         </Pressable>
       ))}
     </ScrollView>

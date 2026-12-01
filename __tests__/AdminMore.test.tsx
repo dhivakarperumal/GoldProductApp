@@ -65,3 +65,26 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
   });
   expect(onNavigate).toHaveBeenLastCalledWith('loanCustomers');
 });
+
+test('renders More menu option cards at a consistent height', () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(<More onNavigate={jest.fn()} />);
+  });
+
+  const cards = renderer.root.findAll(
+    node =>
+      typeof node.props.testID === 'string' &&
+      node.props.testID.startsWith('admin-more-option-'),
+  );
+  expect(cards.length).toBeGreaterThan(1);
+  expect(cards.map(card => card.props.style.height)).toEqual(
+    cards.map(() => 104),
+  );
+  expect(
+    cards.every(card =>
+      card.findAllByType(Text).some(text => text.props.numberOfLines === 1),
+    ),
+  ).toBe(true);
+});
