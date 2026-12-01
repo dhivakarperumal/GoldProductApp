@@ -95,10 +95,16 @@ function ProductRowCard({ opacity }: { opacity: Animated.Value }) {
   );
 }
 
-function CustomerProductCard({ opacity }: { opacity: Animated.Value }) {
+function CustomerProductCard({
+  opacity,
+  index,
+}: {
+  opacity: Animated.Value;
+  index: number;
+}) {
   return (
     <View
-      testID="customer-products-loading-card"
+      testID={`customer-products-loading-card-${index}`}
       className="mb-3 w-[48.5%] self-start overflow-hidden rounded-2xl border border-[#E6EBE5] bg-white">
       <SkeletonBlock opacity={opacity} className="h-28 w-full rounded-none" />
       <View className="h-[76px] justify-between bg-[#FFFCF5] px-2.5 py-2">
@@ -311,7 +317,7 @@ export default function AdminLoadingSkeleton({
           </View>
           <View className="flex-row flex-wrap justify-between">
             {placeholders.map(index => (
-              <CustomerProductCard key={index} opacity={opacity} />
+              <CustomerProductCard key={index} opacity={opacity} index={index} />
             ))}
           </View>
         </>

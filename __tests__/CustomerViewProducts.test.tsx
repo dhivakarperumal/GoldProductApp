@@ -35,11 +35,13 @@ test('shows the customer catalog skeleton while products load', () => {
       testID: 'customer-products-loading-skeleton',
     }),
   ).toBeDefined();
-  expect(
-    renderer.root.findAllByProps({
-      testID: 'customer-products-loading-card',
-    }),
-  ).toHaveLength(4);
+  for (let index = 0; index < 4; index += 1) {
+    expect(
+      renderer.root.findByProps({
+        testID: `customer-products-loading-card-${index}`,
+      }),
+    ).toBeDefined();
+  }
   expect(
     renderer.root.findByProps({
       testID: 'customer-products-loading-search',
@@ -70,18 +72,21 @@ test('shows ten catalog products per page', async () => {
     );
   });
 
-  const productCards = () =>
-    renderer.root.findAll(node =>
-      String(node.props.testID || '').startsWith('customer-product-card-'),
+  const visibleProductIds = () =>
+    Array.from({ length: 11 }, (_, index) => index + 1).filter(
+      id =>
+        renderer.root.findAllByProps({
+          testID: `customer-product-card-${id}`,
+        }).length > 0,
     );
-  expect(productCards()).toHaveLength(10);
+  expect(visibleProductIds()).toHaveLength(10);
 
   act(() => {
     renderer.root
       .findByProps({ accessibilityLabel: 'Next products page' })
       .props.onPress();
   });
-  expect(productCards()).toHaveLength(1);
+  expect(visibleProductIds()).toHaveLength(1);
   expect(
     renderer.root.findAllByType(Text).some(text => {
       const children = text.props.children;
