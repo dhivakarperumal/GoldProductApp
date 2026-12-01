@@ -85,7 +85,11 @@ beforeEach(() => {
               ]
             : [],
         pagination: { totalPages: 1 },
-        filters: { categories: ['Necklaces', 'Rings'] },
+        stats: { total: 20, lowStock: 2, outOfStock: 3 },
+        filters: {
+          categories: ['Necklaces', 'Rings'],
+          purities: ['22K', '24K'],
+        },
       },
     });
   });
@@ -124,16 +128,32 @@ test('renders a separate web-style product catalog with category filtering', asy
         page: 1,
         limit: 100,
         status: 'All',
-        category: '',
-        search: '',
-        sortBy: 'name',
-        sortOrder: 'asc',
+        sortBy: 'created_at',
+        sortOrder: 'desc',
       }),
     }),
   );
   expect(
+    renderer.root.findAllByProps({ children: 'Total Products' }).length,
+  ).toBeGreaterThan(0);
+  expect(
     renderer.root.findByProps({ testID: 'catalog-download-pdf' }).props.disabled,
   ).toBe(false);
+
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Search catalog products' })
+      .props.onChangeText('Gold Necklace');
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setTimeout(resolve, 300));
+  });
+  expect(mockGet).toHaveBeenLastCalledWith(
+    '/products/mine',
+    expect.objectContaining({
+      params: expect.objectContaining({ search: 'Gold Necklace' }),
+    }),
+  );
 
   jest.mocked(generatePDF).mockResolvedValue({
     filePath: '/data/user/0/app/cache/catalog.pdf',
@@ -196,7 +216,18 @@ test('renders a separate web-style product catalog with category filtering', asy
 
   act(() => {
     renderer.root
-      .findByProps({ testID: 'catalog-category-Rings' })
+      .findByProps({ testID: 'catalog-filter-button' })
+      .props.onPress();
+  });
+  expect(renderer.root.findByProps({ testID: 'filter-bottom-sheet' })).toBeDefined();
+  act(() => {
+    renderer.root
+      .findByProps({ testID: 'filter-chip-Rings' })
+      .props.onPress();
+  });
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Apply filters' })
       .props.onPress();
   });
   await act(async () => {
@@ -205,7 +236,12 @@ test('renders a separate web-style product catalog with category filtering', asy
   expect(mockGet).toHaveBeenLastCalledWith(
     '/products/mine',
     expect.objectContaining({
-      params: expect.objectContaining({ category: 'Rings' }),
+      params: expect.objectContaining({
+        category: 'Rings',
+        search: 'Gold Necklace',
+        sortBy: 'created_at',
+        sortOrder: 'desc',
+      }),
     }),
   );
   act(() => renderer.unmount());

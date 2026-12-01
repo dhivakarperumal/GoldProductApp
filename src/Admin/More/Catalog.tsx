@@ -8,16 +8,30 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
-import { Download, ImageOff, Package, Search, Share2 } from 'lucide-react-native';
+import {
+  Activity,
+  CheckCircle2,
+  Download,
+  ImageOff,
+  Package,
+  Share2,
+  XCircle,
+} from 'lucide-react-native';
 import { generatePDF } from 'react-native-html-to-pdf';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Share from 'react-native-share';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
+import {
+  FilterChipGroup,
+  default as FilterBottomSheet,
+  type FilterOption,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
+import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import {
   currency,
   inventoryError,
@@ -27,6 +41,31 @@ import {
 
 const PRODUCTS_PAGE_SIZE = 100;
 const REQUEST_BATCH_SIZE = 4;
+
+type CatalogFilters = {
+  category: string;
+  purity: string;
+  stockStatus: string;
+  lastPriceUpdate: string;
+  sortBy: string;
+  sortOrder: string;
+};
+
+const DEFAULT_FILTERS: CatalogFilters = {
+  category: 'all',
+  purity: 'all',
+  stockStatus: 'all',
+  lastPriceUpdate: 'all',
+  sortBy: 'created_at',
+  sortOrder: 'desc',
+};
+
+const STOCK_FILTERS: FilterOption[] = [
+  { value: 'all', label: 'All stock' },
+  { value: 'in-stock', label: 'In Stock' },
+  { value: 'low-stock', label: 'Low Stock' },
+  { value: 'out-of-stock', label: 'Out of Stock' },
+];
 
 type CatalogProduct = Product & {
   sku_barcode?: string;
@@ -41,8 +80,9 @@ type CatalogProduct = Product & {
 
 type CatalogResponse = {
   products?: CatalogProduct[];
-  pagination?: { totalPages?: number };
-  filters?: { categories?: string[] };
+  pagination?: { totalPages?: number; total?: number };
+  stats?: { total?: number; lowStock?: number; outOfStock?: number };
+  filters?: { categories?: string[]; purities?: string[] };
 };
 
 type ReceiptSettings = {
@@ -306,15 +346,20 @@ function catalogPdfHtml(
   </style></head><body>${productRows}</body></html>`;
 }
 
-async function fetchCatalog(search: string, category: string) {
-  const params = {
+async function fetchCatalog(search: string, filters: CatalogFilters) {
+  const params: Record<string, string | number> = {
     limit: PRODUCTS_PAGE_SIZE,
     status: 'All',
-    category,
-    search,
-    sortBy: 'name',
-    sortOrder: 'asc',
+    sortBy: filters.sortBy,
+    sortOrder: filters.sortOrder,
   };
+  if (search.trim()) params.search = search.trim();
+  if (filters.category !== 'all') params.category = filters.category;
+  if (filters.purity !== 'all') params.purity = filters.purity;
+  if (filters.stockStatus !== 'all') params.stockStatus = filters.stockStatus;
+  if (filters.lastPriceUpdate !== 'all') {
+    params.lastPriceUpdate = filters.lastPriceUpdate;
+  }
   const getPage = async (page: number) => {
     const response = await api.get<CatalogResponse>('/products/mine', {
       params: { ...params, page },
@@ -361,6 +406,22 @@ async function fetchCatalog(search: string, category: string) {
     categories: Array.isArray(firstPage.filters?.categories)
       ? firstPage.filters.categories
       : [],
+    purities: Array.isArray(firstPage.filters?.purities)
+      ? firstPage.filters.purities
+      : [],
+    stats: {
+      total:
+        Number(firstPage.stats?.total ?? firstPage.pagination?.total) ||
+        products.length,
+      lowStock:
+        Number(firstPage.stats?.lowStock) ||
+        products.filter(product => product.stock_status?.toLowerCase() === 'low stock')
+          .length,
+      outOfStock:
+        Number(firstPage.stats?.outOfStock) ||
+        products.filter(product => product.stock_status?.toLowerCase() === 'out of stock')
+          .length,
+    },
   };
 }
 
@@ -476,8 +537,13 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
   const { showAlert } = useCustomAlert();
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
+  const [purities, setPurities] = useState<string[]>([]);
+  const [stats, setStats] = useState({ total: 0, lowStock: 0, outOfStock: 0 });
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
+  const [filters, setFilters] = useState<CatalogFilters>(DEFAULT_FILTERS);
+  const [draftFilters, setDraftFilters] =
+    useState<CatalogFilters>(DEFAULT_FILTERS);
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -516,10 +582,12 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
       setLoading(true);
       setLoadError('');
       try {
-        const result = await fetchCatalog(search.trim(), category);
+        const result = await fetchCatalog(search, filters);
         if (!active) return;
         setProducts(result.products);
         setCategories(result.categories);
+        setPurities(result.purities);
+        setStats(result.stats);
       } catch (error) {
         if (!active) return;
         const message = inventoryError(error);
@@ -539,7 +607,38 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [category, reloadCount, search]);
+  }, [filters, reloadCount, search]);
+
+  const categoryOptions = useMemo<FilterOption[]>(
+    () => [
+      { value: 'all', label: 'All categories' },
+      ...categories.map(value => ({ value, label: value })),
+    ],
+    [categories],
+  );
+
+  const activeFilterCount = [
+    filters.category !== 'all',
+    filters.purity !== 'all',
+    filters.stockStatus !== 'all',
+    filters.lastPriceUpdate !== 'all',
+    filters.sortBy !== DEFAULT_FILTERS.sortBy,
+    filters.sortOrder !== DEFAULT_FILTERS.sortOrder,
+  ].filter(Boolean).length;
+
+  const openFilterSheet = () => {
+    setDraftFilters(filters);
+    setFilterSheetVisible(true);
+  };
+
+  const updateDraftFilter = (key: keyof CatalogFilters, value: string) => {
+    setDraftFilters(current => ({ ...current, [key]: value }));
+  };
+
+  const applyFilters = () => {
+    setFilters(draftFilters);
+    setFilterSheetVisible(false);
+  };
 
   const generateCatalogPdf = useCallback(async () => {
     const fileName = `product-catalog-${new Date()
@@ -547,7 +646,7 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
       .slice(0, 10)}`;
     const pdf = await generatePDF({
       html: catalogPdfHtml(products, receiptSettings, {
-        category,
+        category: filters.category === 'all' ? '' : filters.category,
         search: search.trim(),
       }),
       fileName,
@@ -559,7 +658,7 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
       throw new Error('The product catalog PDF could not be generated.');
     }
     return { fileName, filePath: pdf.filePath };
-  }, [category, products, receiptSettings, search]);
+  }, [filters.category, products, receiptSettings, search]);
 
   const handleDownload = useCallback(async () => {
     if (pdfAction || !products.length) return;
@@ -636,9 +735,9 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
     }
   }, [generateCatalogPdf, pdfAction, products.length, showAlert]);
 
-  const displayCategories = useMemo(
-    () => [...new Set(categories.map(String))].sort((a, b) => a.localeCompare(b)),
-    [categories],
+  const inStockCount = Math.max(
+    0,
+    stats.total - stats.lowStock - stats.outOfStock,
   );
 
   return (
@@ -728,6 +827,45 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
           </View>
         </View>
 
+        <DashboardMetricGrid
+          metrics={[
+            {
+              id: 'catalog-total',
+              label: 'Total Products',
+              value: stats.total,
+              icon: Package,
+              palette: 'total_products',
+              trend: 'Inventory items',
+            },
+            {
+              id: 'catalog-in-stock',
+              label: 'In Stock',
+              value: inStockCount,
+              icon: CheckCircle2,
+              palette: 'total_customers',
+              trend: 'Available items',
+            },
+            {
+              id: 'catalog-low-stock',
+              label: 'Low Stock',
+              value: stats.lowStock,
+              icon: Activity,
+              palette: 'low_stock_products',
+              trend: 'Below 10 units',
+              trendUp: false,
+            },
+            {
+              id: 'catalog-out-of-stock',
+              label: 'Out of Stock',
+              value: stats.outOfStock,
+              icon: XCircle,
+              palette: 'today_collection',
+              trend: 'No units available',
+              trendUp: false,
+            },
+          ]}
+        />
+
         {receiptSettingsError ? (
           <Text
             accessibilityRole="alert"
@@ -737,62 +875,15 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
           </Text>
         ) : null}
 
-        <View className="mb-4 rounded-2xl border border-[#E2E8E3] bg-white p-3 shadow-sm">
-          <View className="min-h-11 flex-row items-center rounded-xl border border-[#E2E8E3] px-3">
-            <Search size={17} color="#89948D" />
-            <TextInput
-              accessibilityLabel="Search products"
-              value={search}
-              onChangeText={setSearch}
-              editable={pdfAction === null}
-              placeholder="Search name, code, category, or purity"
-              placeholderTextColor="#9AA39D"
-              className="ml-2 min-w-0 flex-1 py-2 text-sm text-[#173F35]"
-            />
-          </View>
-          <Text className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-[#52645F]">
-            Category
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <Pressable
-              testID="catalog-category-all"
-              accessibilityRole="button"
-              accessibilityState={{ selected: !category }}
-              onPress={() => setCategory('')}
-              className={`mr-2 rounded-full border px-3 py-2 ${
-                !category
-                  ? 'border-[#07564B] bg-[#07564B]'
-                  : 'border-[#E2E8E3] bg-white'
-              }`}>
-              <Text
-                className={`text-xs font-bold ${
-                  !category ? 'text-white' : 'text-[#52645F]'
-                }`}>
-                All categories
-              </Text>
-            </Pressable>
-            {displayCategories.map(option => (
-              <Pressable
-                key={option}
-                testID={`catalog-category-${option}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: category === option }}
-                onPress={() => setCategory(option)}
-                className={`mr-2 rounded-full border px-3 py-2 ${
-                  category === option
-                    ? 'border-[#07564B] bg-[#07564B]'
-                    : 'border-[#E2E8E3] bg-white'
-                }`}>
-                <Text
-                  className={`text-xs font-bold ${
-                    category === option ? 'text-white' : 'text-[#52645F]'
-                  }`}>
-                  {option}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
+        <FilterSearchBar
+          search={search}
+          onSearchChange={setSearch}
+          searchAccessibilityLabel="Search catalog products"
+          searchPlaceholder="Search name or product code"
+          onOpenFilters={openFilterSheet}
+          activeFilterCount={activeFilterCount}
+          testIDPrefix="catalog"
+        />
 
         <Text
           accessibilityLiveRegion="polite"
@@ -848,6 +939,67 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
           </View>
         )}
       </ScrollView>
+      <FilterBottomSheet
+        visible={filterSheetVisible}
+        title="Product filters"
+        description="Choose options, then apply to your catalog."
+        onClose={() => setFilterSheetVisible(false)}
+        onReset={() => setDraftFilters(DEFAULT_FILTERS)}
+        onApply={applyFilters}>
+        <FilterChipGroup
+          label="Category"
+          value={draftFilters.category}
+          options={categoryOptions}
+          onSelect={value => updateDraftFilter('category', value)}
+        />
+        <FilterChipGroup
+          label="Sort order"
+          value={draftFilters.sortOrder}
+          options={[
+            { value: 'desc', label: 'Newest / highest first' },
+            { value: 'asc', label: 'Oldest / lowest first' },
+          ]}
+          onSelect={value => updateDraftFilter('sortOrder', value)}
+        />
+        <FilterChipGroup
+          label="Purity"
+          value={draftFilters.purity}
+          options={[
+            { value: 'all', label: 'All purities' },
+            ...purities.map(value => ({ value, label: value })),
+          ]}
+          onSelect={value => updateDraftFilter('purity', value)}
+        />
+        <FilterChipGroup
+          label="Stock"
+          value={draftFilters.stockStatus}
+          options={STOCK_FILTERS}
+          onSelect={value => updateDraftFilter('stockStatus', value)}
+        />
+        <FilterChipGroup
+          label="Price update"
+          value={draftFilters.lastPriceUpdate}
+          options={[
+            { value: 'all', label: 'All updates' },
+            { value: 'updated', label: 'Updated' },
+            { value: 'not-updated', label: 'Not updated' },
+          ]}
+          onSelect={value => updateDraftFilter('lastPriceUpdate', value)}
+        />
+        <FilterChipGroup
+          label="Sort by"
+          value={draftFilters.sortBy}
+          options={[
+            { value: 'created_at', label: 'Recently added' },
+            { value: 'name', label: 'Name' },
+            { value: 'product_code', label: 'Product code' },
+            { value: 'final_selling_price', label: 'Price' },
+            { value: 'total_stock', label: 'Stock' },
+            { value: 'updated_at', label: 'Recently updated' },
+          ]}
+          onSelect={value => updateDraftFilter('sortBy', value)}
+        />
+      </FilterBottomSheet>
     </View>
   );
 }
