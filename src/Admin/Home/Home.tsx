@@ -1323,7 +1323,7 @@ export default function Home({ onNavigate }: HomeProps) {
       <View className="mb-4 flex-row gap-2">
         {[
           {
-            label: 'Orders',
+            label: 'Billing',
             tab: 'Orders' as const,
             icon: ShoppingBag,
           },
