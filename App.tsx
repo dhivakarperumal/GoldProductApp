@@ -49,6 +49,7 @@ import DealerPurchases from './src/Admin/More/DealerPurchases';
 import Reports from './src/Admin/More/Reports';
 import CustomerViewProducts from './src/Admin/More/CustomerViewProducts';
 import CustomerViewProductDetail from './src/Admin/More/CustomerViewProductDetail';
+import LoanCustomers from './src/Admin/More/LoanCustomers';
 import InnerHeader from './src/Components/InnerHeader';
 import AdminHeader, {
   AdminDrawerTarget,
@@ -1049,6 +1050,13 @@ function AppContent() {
               />
               <CompleteLoan />
             </>
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-loanCustomers"
+            visited={visitedAdminScreens.has('More:loanCustomers')}
+            active={activeAdminScreen === 'More:loanCustomers'}
+          >
+            <LoanCustomers onBack={() => navigateAdminMore('home')} />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-profile"

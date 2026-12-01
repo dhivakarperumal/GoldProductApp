@@ -10,6 +10,7 @@ import {
   Shapes,
   Settings2,
   Store,
+  Users,
   UserRound,
 } from 'lucide-react-native';
 
@@ -26,6 +27,7 @@ export type MoreScreen =
   | 'stockDetails'
   | 'reports'
   | 'completeLoans'
+  | 'loanCustomers'
   | 'profile'
   | 'customerViewProducts'
   | 'customerViewProductDetail';
@@ -61,6 +63,12 @@ const OPTIONS: Array<{
     title: 'Complete Loan',
     description: 'Review completed loans and their gold release status.',
     icon: ClipboardList,
+  },
+  {
+    screen: 'loanCustomers',
+    title: 'Customers',
+    description: 'Browse the customers added to your shop.',
+    icon: Users,
   },
   {
     screen: 'funds',
