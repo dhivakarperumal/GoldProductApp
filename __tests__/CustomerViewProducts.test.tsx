@@ -48,6 +48,10 @@ test('loads the catalog and opens the selected product detail', async () => {
   expect(mockGet).toHaveBeenCalledWith('/products/mine', {
     params: { page: 1, limit: 100, status: 'All' },
   });
+  const searchInput = renderer.root.findByProps({
+    accessibilityLabel: 'Search name or product code',
+  });
+  expect(searchInput?.props.placeholder).toBe('Search name or product code');
   const card = renderer.root.findByProps({
     testID: 'customer-product-card-7',
   });
@@ -64,6 +68,7 @@ test('loads the catalog and opens the selected product detail', async () => {
     .map(text => text.props.children)
     .map(children => (Array.isArray(children) ? children.join('') : children))
     .filter((value): value is string => typeof value === 'string');
+  expect(cardText).not.toContain('1 product found');
   expect(cardText).toContain('Save 10%');
   expect(cardText).not.toContain('10% OFF');
   expect(cardText.indexOf('Save 10%')).toBeLessThan(

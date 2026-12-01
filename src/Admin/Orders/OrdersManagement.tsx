@@ -641,6 +641,16 @@ export default function OrdersManagement({
       }
     }
   }, [onFormVisibilityChange, requestedSection, sectionRequestKey]);
+
+  useEffect(() => {
+    if (listRequestKey > 0) {
+      setSection('billing');
+      setOrdersPage('list');
+      setEditingBillId(null);
+      setBillPage('list');
+      onFormVisibilityChange?.(false);
+    }
+  }, [listRequestKey, onFormVisibilityChange]);
   const [orders, setOrders] = useState<TackOrder[]>([]);
   const [bills, setBills] = useState<Bill[]>([]);
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
@@ -807,7 +817,7 @@ export default function OrdersManagement({
 
   useEffect(() => {
     if (section === 'billing' && billPage === 'list') void loadBills();
-  }, [billPage, loadBills, section]);
+  }, [billPage, listRequestKey, loadBills, section]);
 
   const lastRefreshKeyRef = useRef(refreshKey);
   useEffect(() => {

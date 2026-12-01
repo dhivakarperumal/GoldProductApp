@@ -54,6 +54,7 @@ const cardStyles = StyleSheet.create({
   },
   productInfo: {
     height: 76,
+    marginBottom: 6,
   },
   priceRibbon: {
     height: 36,
@@ -326,7 +327,6 @@ export default function CustomerViewProducts({
     Number(Boolean(availability)) +
     Number(minimumPrice !== null || maximumPrice !== null) +
     Number(sortBy !== 'newest');
-  const hasActiveFilters = activeFilterCount > 0;
 
   const resetFilters = () => {
     setSearch('');
@@ -561,7 +561,7 @@ export default function CustomerViewProducts({
                         </View>
                       </View>
                     ) : null}
-                    <View className="relative min-w-0 flex-1 justify-center bg-[#064522] px-2.5">
+                    <View className="relative min-w-0 flex-1 justify-center bg-[#064522] pl-4 pr-1">
                       {discount > 0 ? (
                         <View
                           pointerEvents="none"
