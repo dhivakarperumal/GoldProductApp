@@ -85,11 +85,26 @@ function emptyCustomer(): CustomerForm {
   };
 }
 
+async function uploadCustomerPhoto(image: PickedImage) {
+  const photoData = new FormData();
+  photoData.append('photo', image);
+  const uploadResponse = await api.post('/loan-customers/photos', photoData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  const photoReference = uploadResponse.data?.photo_url;
+  if (typeof photoReference !== 'string' || !photoReference) {
+    throw new Error('The server did not return the uploaded photo reference.');
+  }
+  return photoReference;
+}
+
 export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProps) {
   const { showAlert } = useCustomAlert();
   const [form, setForm] = useState<CustomerForm>(emptyCustomer);
   const [photo, setPhoto] = useState<PickedImage | null>(null);
   const [photoUrl, setPhotoUrl] = useState('');
+  const [guarantorPhoto, setGuarantorPhoto] = useState<PickedImage | null>(null);
+  const [guarantorPhotoUrl, setGuarantorPhotoUrl] = useState('');
   const [documentType, setDocumentType] = useState('');
   const [documentImages, setDocumentImages] = useState<Record<string, PickedImage | null>>({
     front: null,
@@ -117,7 +132,10 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
     setForm(current => ({ ...current, [field]: value }));
   };
 
-  const pickImage = async (side: 'photo' | 'front' | 'back', camera = false) => {
+  const pickImage = async (
+    side: 'photo' | 'guarantorPhoto' | 'front' | 'back',
+    camera = false,
+  ) => {
     try {
       const { launchCamera, launchImageLibrary } = await import('react-native-image-picker');
       const result = await (camera ? launchCamera : launchImageLibrary)({
@@ -150,6 +168,9 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
       if (side === 'photo') {
         setPhoto(image);
         setPhotoUrl('');
+      } else if (side === 'guarantorPhoto') {
+        setGuarantorPhoto(image);
+        setGuarantorPhotoUrl('');
       } else {
         setDocumentImages(current => ({ ...current, [side]: image }));
       }
@@ -171,16 +192,14 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
     try {
       let savedPhotoUrl = photoUrl;
       if (!savedPhotoUrl && photo) {
-        const photoData = new FormData();
-        photoData.append('photo', photo);
-        const uploadResponse = await api.post('/loan-customers/photos', photoData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
-        savedPhotoUrl = uploadResponse.data?.photo_url;
-        if (typeof savedPhotoUrl !== 'string' || !savedPhotoUrl) {
-          throw new Error('The server did not return the uploaded photo reference.');
-        }
+        savedPhotoUrl = await uploadCustomerPhoto(photo);
         setPhotoUrl(savedPhotoUrl);
+      }
+
+      let savedGuarantorPhotoUrl = guarantorPhotoUrl;
+      if (!savedGuarantorPhotoUrl && guarantorPhoto) {
+        savedGuarantorPhotoUrl = await uploadCustomerPhoto(guarantorPhoto);
+        setGuarantorPhotoUrl(savedGuarantorPhotoUrl);
       }
 
       const response = await api.post('/loan-customers', {
@@ -190,6 +209,7 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
         email: form.email.trim(),
         password: customerPassword,
         photo_url: savedPhotoUrl,
+        guarantor_photo_url: savedGuarantorPhotoUrl,
         kyc_status: form.kyc_status,
       });
       if (response.status < 200 || response.status >= 300) {
@@ -259,6 +279,32 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
           onSelect={value => setField('gender', value)}
           required={false}
         />
+        <View className="mb-5 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+          <Text className="mb-3 text-base font-extrabold text-[#173F35]">
+            Customer photo
+          </Text>
+          <View className="flex-row items-center gap-3">
+            {photo ? (
+              <Image source={{ uri: photo.uri }} className="h-14 w-14 rounded-xl" />
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose customer photo"
+              onPress={() => pickImage('photo')}
+              className="min-h-11 flex-1 items-center justify-center rounded-xl border border-[#A7BDB4] bg-[#F8FAF8] px-3">
+              <Text className="text-xs font-bold text-[#07564B]">
+                {photo ? 'Choose replacement' : 'Upload photo'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Take customer photo"
+              onPress={() => pickImage('photo', true)}
+              className="min-h-11 flex-1 items-center justify-center rounded-xl bg-[#07564B] px-3">
+              <Text className="text-xs font-bold text-white">Take photo</Text>
+            </Pressable>
+          </View>
+        </View>
         <Field label="Residential address" value={form.address} onChangeText={value => setField('address', value)} multiline />
         <View className="flex-row gap-3">
           <View className="flex-1">
@@ -282,30 +328,46 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
             <Field label="PIN Code" value={form.pincode} onChangeText={value => setField('pincode', value)} keyboardType="numeric" />
           </View>
         </View>
-        <Text className="mb-3 mt-1 text-sm font-extrabold text-[#173F35]">
-          Guarantor details
-        </Text>
-        <Field label="Guarantor name" value={form.guarantor_name} onChangeText={value => setField('guarantor_name', value)} />
-        <Field label="Guarantor mobile" value={form.guarantor_mobile} onChangeText={value => setField('guarantor_mobile', value)} keyboardType="phone-pad" />
-        <Field label="Relationship" value={form.guarantor_relationship} onChangeText={value => setField('guarantor_relationship', value)} />
-        <Field label="Guarantor address" value={form.guarantor_address} onChangeText={value => setField('guarantor_address', value)} multiline />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Choose customer photo"
-          onPress={() => pickImage('photo')}
-          className="mb-5 min-h-14 flex-row items-center justify-center rounded-xl border border-dashed border-[#A7BDB4] bg-white px-4 py-3">
-          {photo ? <Image source={{ uri: photo.uri }} className="mr-3 h-12 w-12 rounded-lg" /> : null}
-          <Text className="text-sm font-bold text-[#07564B]">
-            {photo ? 'Change customer photo' : 'Choose customer photo'}
+        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+          <View className="mb-3 border-b border-[#E6E9E3] pb-3">
+            <Text className="text-lg font-extrabold text-[#173F35]">
+              Guarantor Details
+            </Text>
+            <Text className="mt-1 text-xs text-[#6B7E76]">
+              Optional contact and photo information
+            </Text>
+          </View>
+          <Field label="Guarantor name" value={form.guarantor_name} onChangeText={value => setField('guarantor_name', value)} />
+          <Field label="Guarantor mobile" value={form.guarantor_mobile} onChangeText={value => setField('guarantor_mobile', value)} keyboardType="phone-pad" />
+          <Field label="Relationship" value={form.guarantor_relationship} onChangeText={value => setField('guarantor_relationship', value)} />
+          <Field label="Guarantor address" value={form.guarantor_address} onChangeText={value => setField('guarantor_address', value)} multiline />
+          <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-[#52645F]">
+            Guarantor photo
           </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Take customer photo"
-          onPress={() => pickImage('photo', true)}
-          className="mb-5 min-h-12 items-center justify-center rounded-xl border border-[#A7BDB4] bg-white px-4 py-3">
-          <Text className="text-sm font-bold text-[#07564B]">Take Photo</Text>
-        </Pressable>
+          <View className="flex-row items-center gap-3">
+            {guarantorPhoto ? (
+              <Image source={{ uri: guarantorPhoto.uri }} className="h-14 w-14 rounded-xl" />
+            ) : null}
+            <Pressable
+              testID="upload-guarantor-photo"
+              accessibilityRole="button"
+              accessibilityLabel="Upload guarantor photo"
+              onPress={() => pickImage('guarantorPhoto')}
+              className="min-h-11 flex-1 items-center justify-center rounded-xl border border-[#A7BDB4] bg-[#F8FAF8] px-3">
+              <Text className="text-xs font-bold text-[#07564B]">
+                {guarantorPhoto ? 'Choose replacement' : 'Upload photo'}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="take-guarantor-photo"
+              accessibilityRole="button"
+              accessibilityLabel="Take guarantor photo"
+              onPress={() => pickImage('guarantorPhoto', true)}
+              className="min-h-11 flex-1 items-center justify-center rounded-xl bg-[#07564B] px-3">
+              <Text className="text-xs font-bold text-white">Take photo</Text>
+            </Pressable>
+          </View>
+        </View>
         <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
           <Text className="text-sm font-extrabold text-[#173F35]">KYC Documents</Text>
           <Text className="mb-3 mt-1 text-xs leading-5 text-[#6B7280]">
