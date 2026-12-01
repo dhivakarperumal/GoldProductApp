@@ -354,7 +354,8 @@ export default function GoldShopDetails({
   );
 
   return (
-    <SafeAreaView edges={['bottom']} className="flex-1 bg-[#F8F7F2]">
+    <SafeAreaView edges={['bottom']} className="flex-1 bg-[#153B35]">
+      <View pointerEvents="none" className="absolute inset-0 bg-[#F8F7F2]" />
       <SafeAreaView edges={['top']} className="bg-[#153B35]">
         <View className="flex-row items-center bg-[#153B35] px-4 py-3">
           <Pressable

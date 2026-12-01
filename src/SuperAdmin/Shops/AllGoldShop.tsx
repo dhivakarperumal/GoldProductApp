@@ -176,6 +176,19 @@ function DetailRow({ label, value }: { label: string; value?: string }) {
   );
 }
 
+function CredentialRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="w-full rounded-xl border border-[#E5E7EB] bg-white p-3">
+      <Text className="text-[10px] font-bold uppercase tracking-wide text-[#6B7280]">
+        {label}
+      </Text>
+      <Text selectable className="mt-1 text-sm font-semibold text-[#1F2937]">
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 type SummaryCardProps = {
   label: string;
   value: number;
@@ -1323,22 +1336,34 @@ export default function AllGoldShop({
             </Text>
             <View className="mt-4 gap-2">
               {approvalCredentials?.mobile ? (
-                <DetailRow label="Login mobile" value={approvalCredentials.mobile} />
+                <CredentialRow
+                  label="Login mobile"
+                  value={approvalCredentials.mobile}
+                />
               ) : null}
               {approvalCredentials?.identifier ? (
-                <DetailRow label="Email" value={approvalCredentials.identifier} />
+                <CredentialRow
+                  label="Email"
+                  value={approvalCredentials.identifier}
+                />
               ) : null}
               {approvalCredentials?.username ? (
-                <DetailRow label="Username" value={approvalCredentials.username} />
+                <CredentialRow
+                  label="Username"
+                  value={approvalCredentials.username}
+                />
               ) : null}
               {approvalCredentials?.userId ? (
-                <DetailRow label="User ID" value={approvalCredentials.userId} />
+                <CredentialRow
+                  label="User ID"
+                  value={approvalCredentials.userId}
+                />
               ) : null}
               {approvalCredentials?.name ? (
-                <DetailRow label="Name" value={approvalCredentials.name} />
+                <CredentialRow label="Name" value={approvalCredentials.name} />
               ) : null}
               {approvalCredentials?.temporaryPassword ? (
-                <DetailRow
+                <CredentialRow
                   label="Temporary password"
                   value={approvalCredentials.temporaryPassword}
                 />
