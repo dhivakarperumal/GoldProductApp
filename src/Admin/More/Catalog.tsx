@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   PermissionsAndroid,
   Pressable,
@@ -17,6 +16,7 @@ import { generatePDF } from 'react-native-html-to-pdf';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Share from 'react-native-share';
 import api from '../../api';
+import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
 import {
   currency,
@@ -429,6 +429,7 @@ function CatalogProductCard({ product }: { product: CatalogProduct }) {
 }
 
 export default function Catalog({ onBack }: { onBack: () => void }) {
+  const { showAlert } = useCustomAlert();
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -538,9 +539,10 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
         if (!savedUri) {
           throw new Error('The PDF could not be saved to the Downloads folder.');
         }
-        Alert.alert(
+        showAlert(
           'Catalog downloaded',
           'The PDF was saved to your Downloads folder.',
+          { variant: 'success' },
         );
       } else {
         await Share.open({
@@ -554,14 +556,15 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
         });
       }
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'Could not download catalog PDF',
         inventoryError(error),
+        { variant: 'error' },
       );
     } finally {
       setPdfAction(null);
     }
-  }, [generateCatalogPdf, pdfAction, products.length]);
+  }, [generateCatalogPdf, pdfAction, products.length, showAlert]);
 
   const handleShare = useCallback(async () => {
     if (pdfAction || !products.length) return;
@@ -577,14 +580,15 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
         failOnCancel: false,
       });
     } catch (error) {
-      Alert.alert(
+      showAlert(
         'Could not share catalog PDF',
         inventoryError(error),
+        { variant: 'error' },
       );
     } finally {
       setPdfAction(null);
     }
-  }, [generateCatalogPdf, pdfAction, products.length]);
+  }, [generateCatalogPdf, pdfAction, products.length, showAlert]);
 
   const displayCategories = useMemo(
     () => [...new Set(categories.map(String))].sort((a, b) => a.localeCompare(b)),

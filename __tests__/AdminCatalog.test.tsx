@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { generatePDF } from 'react-native-html-to-pdf';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import Share from 'react-native-share';
+import { CustomAlertProvider } from '../src/Components/CustomAlert';
 import Catalog from '../src/Admin/More/Catalog';
 
 const mockGet = jest.fn();
@@ -88,7 +89,11 @@ test('renders a separate web-style product catalog with category filtering', asy
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
   act(() => {
-    renderer = ReactTestRenderer.create(<Catalog onBack={jest.fn()} />);
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <Catalog onBack={jest.fn()} />
+      </CustomAlertProvider>,
+    );
   });
   await act(async () => {
     await new Promise<void>(resolve => setTimeout(resolve, 300));
