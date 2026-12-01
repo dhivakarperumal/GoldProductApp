@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import { Text } from 'react-native';
 import LoanCustomers from '../src/Admin/More/LoanCustomers';
 
 const mockGet = jest.fn();
@@ -57,6 +58,12 @@ test('shows saved customers from the loan-customer API and supports searching', 
   expect(mockGet).toHaveBeenCalledWith('/loan-customers');
   expect(renderer.root.findByProps({ testID: 'loan-customer-21' })).toBeDefined();
   expect(renderer.root.findByProps({ testID: 'loan-customer-22' })).toBeDefined();
+  const renderedText = renderer.root
+    .findAllByType(Text)
+    .map(text => text.props.children);
+  expect(renderedText).toContain('Total Customers');
+  expect(renderedText).toContain('KYC Verified');
+  expect(renderedText).not.toContain('Customer directory');
 
   await act(async () => {
     renderer.root
@@ -64,6 +71,28 @@ test('shows saved customers from the loan-customer API and supports searching', 
       .props.onChangeText('Meena');
   });
 
+  expect(renderer.root.findByProps({ testID: 'loan-customer-21' })).toBeDefined();
+  expect(renderer.root.findAllByProps({ testID: 'loan-customer-22' })).toHaveLength(0);
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Clear search' })
+      .props.onPress();
+  });
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'loan-customers-filter-button' })
+      .props.onPress();
+  });
+  const verifiedChip = renderer.root.findByProps({
+    testID: 'filter-chip-verified',
+  });
+  await act(async () => {
+    verifiedChip.props.onPress();
+  });
+  await act(async () => {
+    renderer.root.findByProps({ accessibilityLabel: 'Apply filters' }).props.onPress();
+  });
   expect(renderer.root.findByProps({ testID: 'loan-customer-21' })).toBeDefined();
   expect(renderer.root.findAllByProps({ testID: 'loan-customer-22' })).toHaveLength(0);
 });

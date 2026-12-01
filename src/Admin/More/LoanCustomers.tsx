@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+  CheckCircle2,
+  Clock3,
+  Mail,
+  MapPin,
+  Users,
+  XCircle,
+} from 'lucide-react-native';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
+import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { errorMessage } from '../Loans/FormControls';
+import FilterBottomSheet, {
+  FilterChipGroup,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
 
 type Customer = {
   id: number | string;
@@ -22,6 +28,7 @@ type Customer = {
   district?: string | null;
   state?: string | null;
   kyc_status?: string | null;
+  created_at?: string | null;
 };
 
 type Props = { onBack: () => void };
@@ -32,6 +39,9 @@ export default function LoanCustomers({ onBack }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
+  const [kycFilter, setKycFilter] = useState('all');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const [draftKycFilter, setDraftKycFilter] = useState('all');
 
   const loadCustomers = useCallback(async () => {
     setLoadError('');
@@ -50,23 +60,35 @@ export default function LoanCustomers({ onBack }: Props) {
   }, []);
 
   useEffect(() => {
-    void loadCustomers();
+    loadCustomers();
   }, [loadCustomers]);
 
   const filteredCustomers = useMemo(() => {
     const search = query.trim().toLowerCase();
-    if (!search) return customers;
     return customers.filter(customer =>
-      [
-        customer.full_name,
-        customer.mobile,
-        customer.customer_code,
-        customer.email,
-        customer.city,
-        customer.district,
-      ].some(value => String(value || '').toLowerCase().includes(search)),
+      (kycFilter === 'all' ||
+        String(customer.kyc_status || 'Pending').toLowerCase() === kycFilter) &&
+      (!search ||
+        [
+          customer.full_name,
+          customer.mobile,
+          customer.customer_code,
+          customer.email,
+          customer.city,
+          customer.district,
+        ].some(value => String(value || '').toLowerCase().includes(search))),
     );
-  }, [customers, query]);
+  }, [customers, kycFilter, query]);
+
+  const verifiedCount = customers.filter(
+    customer => customer.kyc_status?.toLowerCase() === 'verified',
+  ).length;
+  const pendingCount = customers.filter(
+    customer => !customer.kyc_status || customer.kyc_status.toLowerCase() === 'pending',
+  ).length;
+  const rejectedCount = customers.filter(
+    customer => customer.kyc_status?.toLowerCase() === 'rejected',
+  ).length;
 
   return (
     <View className="flex-1 bg-[#F8F7F2]">
@@ -84,33 +106,81 @@ export default function LoanCustomers({ onBack }: Props) {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
-              void loadCustomers();
+              loadCustomers();
             }}
             tintColor="#07564B"
           />
         }>
-        <View className="mb-4 rounded-2xl bg-[#173F35] p-4">
-          <Text className="text-xs font-bold uppercase tracking-wider text-[#EAD78A]">
-            Customer directory
-          </Text>
-          <Text className="mt-1 text-xl font-extrabold text-white">
-            Added customers
-          </Text>
-          <Text className="mt-1 text-xs text-[#DCE8E4]">
-            Browse the customers registered for your shop.
-          </Text>
-        </View>
-
-        <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-white px-3">
-          <TextInput
-            accessibilityLabel="Search added customers"
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search name, mobile or code"
-            placeholderTextColor="#9AA6A1"
-            className="min-h-12 flex-1 text-sm text-[#173F35]"
+        <DashboardMetricGrid
+          metrics={[
+            {
+              id: 'loan-customers-total',
+              label: 'Total Customers',
+              value: loading || loadError ? '—' : customers.length,
+              icon: Users,
+              palette: 'total_customers',
+              trend: 'Registered customers',
+            },
+            {
+              id: 'loan-customers-verified',
+              label: 'KYC Verified',
+              value: loading || loadError ? '—' : verifiedCount,
+              icon: CheckCircle2,
+              palette: 'active_gold_loans',
+              trend: 'Verified profiles',
+            },
+            {
+              id: 'loan-customers-pending',
+              label: 'KYC Pending',
+              value: loading || loadError ? '—' : pendingCount,
+              icon: Clock3,
+              palette: 'gold_stock_value',
+              trend: 'Awaiting verification',
+            },
+            {
+              id: 'loan-customers-rejected',
+              label: 'KYC Rejected',
+              value: loading || loadError ? '—' : rejectedCount,
+              icon: XCircle,
+              palette: 'low_stock_products',
+              trend: 'Rejected profiles',
+              trendUp: false,
+            },
+          ]}
+        />
+        <FilterSearchBar
+          search={query}
+          onSearchChange={setQuery}
+          searchAccessibilityLabel="Search added customers"
+          searchPlaceholder="Search name, mobile or code..."
+          activeFilterCount={kycFilter === 'all' ? 0 : 1}
+          onOpenFilters={() => {
+            setDraftKycFilter(kycFilter);
+            setFilterSheetVisible(true);
+          }}
+          testIDPrefix="loan-customers"
+        />
+        <FilterBottomSheet
+          visible={filterSheetVisible}
+          title="Customer filters"
+          onClose={() => setFilterSheetVisible(false)}
+          onReset={() => setDraftKycFilter('all')}
+          onApply={() => {
+            setKycFilter(draftKycFilter);
+            setFilterSheetVisible(false);
+          }}>
+          <FilterChipGroup
+            label="KYC status"
+            value={draftKycFilter}
+            options={[
+              { value: 'all', label: 'All statuses' },
+              { value: 'verified', label: 'Verified' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'rejected', label: 'Rejected' },
+            ]}
+            onSelect={setDraftKycFilter}
           />
-        </View>
+        </FilterBottomSheet>
 
         {loading ? (
           <AdminLoadingSkeleton variant="list" count={3} />
@@ -126,7 +196,7 @@ export default function LoanCustomers({ onBack }: Props) {
               accessibilityRole="button"
               onPress={() => {
                 setLoading(true);
-                void loadCustomers();
+                loadCustomers();
               }}
               className="mt-4 rounded-lg bg-[#07564B] px-4 py-2">
               <Text className="text-xs font-bold text-white">Try again</Text>
@@ -149,58 +219,69 @@ export default function LoanCustomers({ onBack }: Props) {
               {filteredCustomers.length} customer{filteredCustomers.length === 1 ? '' : 's'}
             </Text>
             {filteredCustomers.map(customer => {
-              const initials = customer.full_name
-                .trim()
-                .split(/\s+/)
-                .slice(0, 2)
-                .map(part => part[0] || '')
-                .join('')
-                .toUpperCase();
               const location = [customer.city, customer.district, customer.state]
                 .filter(Boolean)
                 .filter((value, index, list) => list.indexOf(value) === index)
                 .join(', ');
+              const status = customer.kyc_status || 'Pending';
+              const statusClasses =
+                status.toLowerCase() === 'verified'
+                  ? 'border-[#CFE6D5] bg-[#EFF9F5] text-[#07564B]'
+                  : status.toLowerCase() === 'rejected'
+                    ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B42332]'
+                    : 'border-[#F2D98B] bg-[#FFF8E7] text-[#8A5A00]';
+              const statusClassParts = statusClasses.split(' ');
               return (
                 <View
                   key={String(customer.id)}
                   testID={`loan-customer-${String(customer.id)}`}
-                  className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-                  <View className="flex-row items-center">
-                    <View className="mr-3 h-12 w-12 items-center justify-center rounded-full bg-[#EAF3EF]">
-                      <Text className="text-sm font-extrabold text-[#07564B]">
-                        {initials || '?'}
-                      </Text>
+                  className="mb-3 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
+                  <View className="flex-row items-start">
+                    <View className="mr-3 mt-1 h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#E2B94F] bg-[#07564B] shadow-sm">
+                      <Users size={21} color="#FFE08A" strokeWidth={2.2} />
                     </View>
-                    <View className="min-w-0 flex-1">
-                      <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">
+                    <View className="flex-1 pr-2">
+                      <View className="self-start rounded-full border border-[#F2D98B] bg-[#FFF3C4] px-3 py-1">
+                        <Text className="text-[11px] font-bold uppercase tracking-wide text-[#8A5A00]">
+                          {customer.customer_code || `Customer ${customer.id}`}
+                        </Text>
+                      </View>
+                      <Text numberOfLines={1} className="mt-1 text-base font-extrabold text-[#173F35]">
                         {customer.full_name}
                       </Text>
-                      <Text className="mt-1 text-xs font-semibold text-[#52645F]">
+                      <Text className="mt-0.5 text-xs text-[#6B7280]">
                         {customer.mobile}
                       </Text>
                     </View>
-                    {customer.kyc_status ? (
-                      <View className="ml-2 rounded-full bg-[#EAF3EF] px-2.5 py-1">
-                        <Text className="text-[10px] font-bold text-[#07564B]">
-                          {customer.kyc_status}
+                    <View className={`rounded-full border px-2.5 py-1.5 ${statusClassParts.slice(0, 2).join(' ')}`}>
+                      <Text className={`text-[10px] font-bold ${statusClassParts[2]}`}>
+                        {status}
+                      </Text>
+                    </View>
+                  </View>
+                  <View className="mt-4 flex-row border-t border-[#E8D596] pt-3">
+                    <View className="min-w-0 flex-1 flex-row items-center border-r border-[#E8D596] pr-2">
+                      <MapPin size={18} color="#07564B" />
+                      <View className="ml-1.5 min-w-0 flex-1">
+                        <Text numberOfLines={1} className="text-[9px] font-semibold text-[#8A8F8B]">
+                          LOCATION
+                        </Text>
+                        <Text numberOfLines={2} className="mt-1 text-[10px] font-bold text-[#52645F]">
+                          {location || 'Not provided'}
                         </Text>
                       </View>
-                    ) : null}
-                  </View>
-                  <View className="mt-3 border-t border-[#EEF0EC] pt-3">
-                    <Text className="text-[10px] font-bold uppercase tracking-wide text-[#8A9892]">
-                      {customer.customer_code || `Customer #${customer.id}`}
-                    </Text>
-                    {customer.email ? (
-                      <Text numberOfLines={1} className="mt-1 text-xs text-[#52645F]">
-                        {customer.email}
-                      </Text>
-                    ) : null}
-                    {location ? (
-                      <Text numberOfLines={1} className="mt-1 text-xs text-[#52645F]">
-                        {location}
-                      </Text>
-                    ) : null}
+                    </View>
+                    <View className="min-w-0 flex-1 flex-row items-center pl-2">
+                      <Mail size={18} color="#A77B15" />
+                      <View className="ml-1.5 min-w-0 flex-1">
+                        <Text numberOfLines={1} className="text-[9px] font-semibold text-[#8A8F8B]">
+                          EMAIL
+                        </Text>
+                        <Text numberOfLines={2} className="mt-1 text-[10px] font-bold text-[#52645F]">
+                          {customer.email || 'Not provided'}
+                        </Text>
+                      </View>
+                    </View>
                   </View>
                 </View>
               );

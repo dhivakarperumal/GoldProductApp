@@ -87,6 +87,7 @@ export function FilterChipGroup({
           return (
             <Pressable
               key={option.value}
+              testID={`filter-chip-${option.value}`}
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onSelect(option.value)}
