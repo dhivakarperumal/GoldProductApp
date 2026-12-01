@@ -244,6 +244,57 @@ function formatDate(value: string | undefined) {
       });
 }
 
+function getStatusTone(status: string) {
+  const normalizedStatus = status.toLowerCase();
+  if (
+    normalizedStatus.includes('overdue') ||
+    normalizedStatus.includes('reject') ||
+    normalizedStatus.includes('late')
+  ) {
+    return {
+      dot: 'bg-rose-500',
+      badge: 'bg-rose-50',
+      text: 'text-rose-700',
+    };
+  }
+  if (
+    normalizedStatus.includes('active') ||
+    normalizedStatus.includes('verified')
+  ) {
+    return {
+      dot: 'bg-emerald-500',
+      badge: 'bg-emerald-50',
+      text: 'text-emerald-700',
+    };
+  }
+  if (
+    normalizedStatus.includes('complete') ||
+    normalizedStatus.includes('closed') ||
+    normalizedStatus.includes('paid')
+  ) {
+    return {
+      dot: 'bg-sky-500',
+      badge: 'bg-sky-50',
+      text: 'text-sky-700',
+    };
+  }
+  if (
+    normalizedStatus.includes('pending') ||
+    normalizedStatus.includes('process')
+  ) {
+    return {
+      dot: 'bg-amber-500',
+      badge: 'bg-amber-50',
+      text: 'text-amber-700',
+    };
+  }
+  return {
+    dot: 'bg-slate-400',
+    badge: 'bg-slate-100',
+    text: 'text-slate-600',
+  };
+}
+
 function getTrialDaysRemaining(accountPlan?: DashboardAccountPlan | null) {
   const configuredValue = accountPlan?.trial_days_remaining;
   const configuredDays =
@@ -515,7 +566,12 @@ export default function Home({ onNavigate }: HomeProps) {
   };
 
   const revenueTrends = dashboard?.revenueTrends || [];
-  const maxRevenue = Math.max(...revenueTrends.map(item => item.revenue), 1);
+  const visibleRevenueTrends = revenueTrends.slice(-6);
+  const maxRevenue = Math.max(
+    ...visibleRevenueTrends.map(item => item.revenue),
+    1,
+  );
+  const latestRevenue = visibleRevenueTrends[visibleRevenueTrends.length - 1];
   const loanStatuses = Object.entries(dashboard?.loanStatusCounts || {});
   const recentLoans = (
     loans.length > 0 ? loans : dashboard?.recentLoans || []
@@ -703,159 +759,281 @@ export default function Home({ onNavigate }: HomeProps) {
         )}
       </View>
 
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <Text className="text-base font-bold text-[#173F35]">
-          Revenue Overview
-        </Text>
-        <Text className="mt-1 text-xs text-[#6B7280]">
-          Shop billing activity
-        </Text>
-        <View className="mt-5 h-36 flex-row items-end justify-between">
-          {revenueTrends.length > 0 ? (
-            revenueTrends.slice(-6).map((item, index) => (
+      <View className="mb-5 overflow-hidden rounded-[26px] border border-[#1B6556] bg-[#073F35] p-4 shadow-sm">
+        <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center">
+            <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-white/10">
+              <IndianRupee size={21} color="#FFE08A" strokeWidth={2.5} />
+            </View>
+            <View>
+              <Text className="text-base font-extrabold text-white">
+                Revenue Overview
+              </Text>
+              <Text className="mt-0.5 text-xs text-[#C6D9D3]">
+                Shop billing activity
+              </Text>
+            </View>
+          </View>
+          <View className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5">
+            <Text className="text-[10px] font-bold text-[#FFE08A]">
+              LAST 6 PERIODS
+            </Text>
+          </View>
+        </View>
+        {latestRevenue ? (
+          <View className="mt-4 flex-row items-end justify-between rounded-2xl bg-white/10 px-4 py-3">
+            <View>
+              <Text className="text-[10px] font-semibold uppercase tracking-wide text-[#C6D9D3]">
+                Latest revenue
+              </Text>
+              <Text className="mt-1 text-2xl font-black text-white">
+                {formatCurrency(latestRevenue.revenue)}
+              </Text>
+            </View>
+            <Text className="pb-1 text-xs font-semibold text-[#FFE08A]">
+              {latestRevenue.label}
+            </Text>
+          </View>
+        ) : null}
+        <View className="mt-4 h-[82px] flex-row items-end justify-between border-t border-white/10 pt-2">
+          {visibleRevenueTrends.length > 0 ? (
+            visibleRevenueTrends.map((item, index) => (
               <View
                 key={`${item.label}-${index}`}
                 className="flex-1 items-center">
-                <Text className="mb-1 text-[9px] font-bold text-[#6B7280]">
-                  ₹{Math.round(item.revenue).toLocaleString('en-IN')}
-                </Text>
                 <View
-                  className="w-[55%] rounded-t-lg bg-[#B8860B]"
+                  className="w-[48%] rounded-t-lg bg-[#F5C45E]"
                   style={{
-                    height: Math.max((item.revenue / maxRevenue) * 112, 8),
+                    height: Math.max(
+                      (Math.max(item.revenue, 0) / maxRevenue) * 48,
+                      5,
+                    ),
                   }}
                 />
                 <Text
                   numberOfLines={1}
-                  className="mt-2 text-[9px] text-[#6B7280]">
+                  className="mt-2 text-[9px] font-medium text-[#D8E5E0]">
                   {item.label}
                 </Text>
               </View>
             ))
           ) : (
-            <Text className="m-auto text-sm text-[#9CA3AF]">
+            <Text className="m-auto text-sm text-[#C6D9D3]">
               No revenue data available
             </Text>
           )}
         </View>
       </View>
 
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <Text className="mb-3 text-base font-bold text-[#173F35]">
-          Loan Status
-        </Text>
+      <View className="mb-5 rounded-[26px] border border-[#E6E9E3] bg-white p-4 shadow-sm">
+        <View className="mb-4 flex-row items-center justify-between">
+          <View>
+            <Text className="text-base font-extrabold text-[#173F35]">
+              Loan Status
+            </Text>
+            <Text className="mt-0.5 text-xs text-[#87918B]">
+              Portfolio breakdown
+            </Text>
+          </View>
+          <View className="h-10 w-10 items-center justify-center rounded-2xl bg-[#F3F6F2]">
+            <CreditCard size={19} color="#07564B" />
+          </View>
+        </View>
         {loanStatuses.length > 0 ? (
-          loanStatuses.map(([status, count]) => (
-            <View
-              key={status}
-              className="flex-row justify-between border-b border-[#F1F2EE] py-3 last:border-b-0">
-              <Text className="text-sm text-[#6B7280]">{status}</Text>
-              <Text className="text-sm font-bold text-[#173F35]">
-                {Number(count).toLocaleString('en-IN')}
-              </Text>
-            </View>
-          ))
+          <View className="flex-row flex-wrap gap-2.5">
+            {loanStatuses.map(([status, count]) => {
+              const tone = getStatusTone(status);
+              return (
+                <View
+                  key={status}
+                  className="min-w-[45%] flex-1 rounded-2xl border border-[#EEF0EC] bg-[#F8FAF8] p-3">
+                  <View className="flex-row items-center justify-between">
+                    <View className="mr-2 flex-1 flex-row items-center">
+                      <View
+                        className={`mr-2 h-2 w-2 rounded-full ${tone.dot}`}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        className="flex-1 text-xs font-semibold text-[#59615D]">
+                        {status}
+                      </Text>
+                    </View>
+                    <View
+                      className={`min-w-8 items-center rounded-xl px-2 py-1 ${tone.badge}`}>
+                      <Text className={`text-sm font-extrabold ${tone.text}`}>
+                        {Number(count).toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
         ) : (
-          <Text className="py-3 text-sm text-[#9CA3AF]">
+          <Text className="rounded-2xl bg-[#F8FAF8] px-3 py-4 text-sm text-[#9CA3AF]">
             No loan data available
           </Text>
         )}
       </View>
 
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-base font-bold text-[#173F35]">
-            Recent Loans
-          </Text>
+      <View className="mb-5 rounded-[26px] border border-[#E6E9E3] bg-white p-4 shadow-sm">
+        <View className="mb-4 flex-row items-center justify-between">
+          <View className="flex-row items-center">
+            <View className="mr-3 h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF5D6]">
+              <Users size={19} color="#A77B15" />
+            </View>
+            <View>
+              <Text className="text-base font-extrabold text-[#173F35]">
+                Recent Loans
+              </Text>
+              <Text className="mt-0.5 text-xs text-[#87918B]">
+                Latest customer activity
+              </Text>
+            </View>
+          </View>
           <Pressable
             accessibilityRole="button"
-            onPress={() => onNavigate('Loans')}>
-            <Text className="text-xs font-bold text-[#A77B15]">View all</Text>
+            onPress={() => onNavigate('Loans')}
+            className="flex-row items-center rounded-full bg-[#F5F7F4] py-2 pl-3 pr-2">
+            <Text className="text-xs font-bold text-[#07564B]">View all</Text>
+            <ChevronRight size={15} color="#07564B" />
           </Pressable>
         </View>
         {recentLoans.length > 0 ? (
-          recentLoans.map(loan => (
-            <View
-              key={loan.id}
-              className="border-b border-[#F1F2EE] py-3 last:border-b-0">
-              <View className="flex-row items-center justify-between">
-                <Text
-                  numberOfLines={1}
-                  className="flex-1 pr-2 text-sm font-bold text-[#173F35]">
-                  {loan.customer_name || loan.customer || 'Customer'}
-                </Text>
-                <Text className="text-xs font-bold text-[#173F35]">
-                  {typeof loan.amount === 'string' && loan.amount.includes('₹')
-                    ? loan.amount
-                    : formatCurrency(loan.amount ?? loan.principal_amount)}
-                </Text>
-              </View>
-              <View className="mt-1 flex-row justify-between">
-                <Text numberOfLines={1} className="text-xs text-[#6B7280]">
-                  {[loan.jewellery_type, loan.gold_purity]
-                    .filter(Boolean)
-                    .join(' · ') ||
-                    loan.jewellery ||
-                    loan.loan_number ||
-                    `Loan ${loan.id}`}
-                </Text>
-                <Text className="ml-2 text-xs text-[#8A8F8B]">
-                  {loan.loan_status || loan.status || '—'} ·{' '}
-                  {loan.date || formatDate(loan.loan_date)}
-                </Text>
-              </View>
-            </View>
-          ))
+          <View className="gap-2.5">
+            {recentLoans.map(loan => {
+              const status = loan.loan_status || loan.status || '—';
+              const tone = getStatusTone(status);
+              return (
+                <View
+                  key={loan.id}
+                  className="rounded-2xl border border-[#EDF0EB] bg-[#F8FAF8] p-3">
+                  <View className="flex-row items-center justify-between">
+                    <Text
+                      numberOfLines={1}
+                      className="mr-2 flex-1 text-[10px] font-bold uppercase tracking-wide text-[#8A8F8B]">
+                      {loan.loan_number || `Loan ${loan.id}`}
+                    </Text>
+                    <View
+                      className={`flex-row items-center rounded-full px-2.5 py-1 ${tone.badge}`}>
+                      <View className={`mr-1.5 h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+                      <Text className={`text-[10px] font-bold ${tone.text}`}>
+                        {status}
+                      </Text>
+                    </View>
+                  </View>
+                  <View className="mt-2 flex-row items-center justify-between">
+                    <View className="mr-3 flex-1">
+                      <Text
+                        numberOfLines={1}
+                        className="text-sm font-extrabold text-[#173F35]">
+                        {loan.customer_name || loan.customer || 'Customer'}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        className="mt-1 text-xs text-[#7D8781]">
+                        {[loan.jewellery_type, loan.gold_purity]
+                          .filter(Boolean)
+                          .join(' · ') ||
+                          loan.jewellery ||
+                          'Gold loan'}
+                      </Text>
+                    </View>
+                    <Text className="text-sm font-extrabold text-[#07564B]">
+                      {typeof loan.amount === 'string' &&
+                      loan.amount.includes('₹')
+                        ? loan.amount
+                        : formatCurrency(
+                            loan.amount ?? loan.principal_amount,
+                          )}
+                    </Text>
+                  </View>
+                  <View className="mt-3 flex-row items-center border-t border-[#E9EDE8] pt-2.5">
+                    <CalendarDays size={13} color="#8A8F8B" />
+                    <Text className="ml-1.5 text-[11px] font-medium text-[#7D8781]">
+                      {loan.date || formatDate(loan.loan_date)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
         ) : (
-          <Text className="py-3 text-sm text-[#9CA3AF]">
+          <Text className="rounded-2xl bg-[#F8FAF8] px-3 py-4 text-sm text-[#9CA3AF]">
             No recent loans
           </Text>
         )}
       </View>
 
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-base font-bold text-[#173F35]">
-            Latest Products
-          </Text>
-          <Package size={18} color="#A77B15" />
-        </View>
-        {products.length > 0 ? (
-          products.map(product => (
-            <View
-              key={product.id}
-              className="flex-row items-center justify-between border-b border-[#F1F2EE] py-3 last:border-b-0">
-              <View className="flex-1 pr-3">
-                <Text
-                  numberOfLines={1}
-                  className="text-sm font-bold text-[#173F35]">
-                  {product.name}
-                </Text>
-                <Text className="mt-1 text-xs text-[#8A8F8B]">
-                  {product.category || product.cat || 'Jewellery'}
-                  {product.total_stock !== undefined
-                    ? ` · ${product.total_stock} in stock`
-                    : ''}
-                </Text>
-              </View>
-              <Text className="text-sm font-extrabold text-[#173F35]">
-                {formatCurrency(
-                  product.final_selling_price ??
-                    product.offer_price ??
-                    product.mrp ??
-                    product.price,
-                )}
+      <View className="mb-5 rounded-[26px] border border-[#E6E9E3] bg-white p-4 shadow-sm">
+        <View className="mb-4 flex-row items-center justify-between">
+          <View className="flex-row items-center">
+            <View className="mr-3 h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF5D6]">
+              <Package size={19} color="#A77B15" />
+            </View>
+            <View>
+              <Text className="text-base font-extrabold text-[#173F35]">
+                Latest Products
+              </Text>
+              <Text className="mt-0.5 text-xs text-[#87918B]">
+                Recently added to your store
               </Text>
             </View>
-          ))
+          </View>
+          <View className="rounded-full bg-[#F5F7F4] px-3 py-1.5">
+            <Text className="text-[10px] font-bold text-[#07564B]">
+              {products.length} ITEMS
+            </Text>
+          </View>
+        </View>
+        {products.length > 0 ? (
+          <View className="gap-2.5">
+            {products.map(product => (
+              <View
+                key={product.id}
+                className="flex-row items-center rounded-2xl border border-[#EDF0EB] bg-[#F8FAF8] p-3">
+                <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
+                  <Gem size={18} color="#A77B15" />
+                </View>
+                <View className="mr-2 flex-1">
+                  <Text
+                    numberOfLines={1}
+                    className="text-sm font-extrabold text-[#173F35]">
+                    {product.name}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    className="mt-1 text-xs text-[#7D8781]">
+                    {product.category || product.cat || 'Jewellery'}
+                    {product.total_stock !== undefined
+                      ? ` · ${product.total_stock} in stock`
+                      : ''}
+                  </Text>
+                </View>
+                <View className="items-end">
+                  <Text className="text-[9px] font-semibold uppercase tracking-wide text-[#8A8F8B]">
+                    Price
+                  </Text>
+                  <Text className="mt-0.5 text-sm font-extrabold text-[#07564B]">
+                    {formatCurrency(
+                      product.final_selling_price ??
+                        product.offer_price ??
+                        product.mrp ??
+                        product.price,
+                    )}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
         ) : (
-          <Text className="py-3 text-sm text-[#9CA3AF]">
+          <Text className="rounded-2xl bg-[#F8FAF8] px-3 py-4 text-sm text-[#9CA3AF]">
             No products found.
           </Text>
         )}
       </View>
 
-      <View className="mb-2 flex-row flex-wrap gap-3">
+      <View className="mb-2 flex-row flex-wrap gap-2.5">
         {[
           {
             label: 'Orders',
@@ -869,9 +1047,11 @@ export default function Home({ onNavigate }: HomeProps) {
             key={label}
             accessibilityRole="button"
             onPress={() => onNavigate(tab)}
-            className="min-h-[88px] flex-1 basis-[100px] items-center justify-center rounded-xl border border-[#DDBB57] bg-[#07564B] px-2 shadow-sm">
-            <Icon size={22} color="#FFE08A" />
-            <Text className="mt-2 text-center text-xs font-bold text-white">
+            className="min-h-[88px] flex-1 basis-[100px] items-center justify-center rounded-2xl border border-[#E6E9E3] bg-white px-2 shadow-sm">
+            <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#EAF3EF]">
+              <Icon size={19} color="#07564B" />
+            </View>
+            <Text className="mt-2 text-center text-xs font-bold text-[#173F35]">
               {label}
             </Text>
           </Pressable>
