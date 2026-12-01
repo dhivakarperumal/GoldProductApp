@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import {
-  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Package,
@@ -27,6 +26,8 @@ import {
 import FilterBottomSheet from '../Components/FilterBottomSheet';
 import {
   currency,
+  catalogProductDiscountPercentage,
+  catalogProductPrice,
   inventoryError,
   mediaUrl,
   parseArray,
@@ -47,9 +48,13 @@ const PRICE_RANGES = [
 ];
 
 const cardStyles = StyleSheet.create({
+  productImage: {
+    width: '100%',
+    aspectRatio: 1.6,
+  },
   priceRibbonAccent: {
     position: 'absolute',
-    right: -5,
+    left: -5,
     top: -4,
     bottom: -4,
     width: 12,
@@ -74,25 +79,6 @@ type ProductResponse = {
 };
 
 type SortOption = 'newest' | 'oldest' | 'price-low' | 'price-high' | 'name';
-
-function priceOf(product: CustomerProduct) {
-  return Number(
-    product.offer_price ??
-      product.final_selling_price ??
-      product.final_price ??
-      product.mrp ??
-      0,
-  );
-}
-
-function discountOf(product: CustomerProduct) {
-  const discount = Number(product.discount) || 0;
-  if (discount > 0) return discount;
-  const mrp = Number(product.mrp) || 0;
-  return mrp > 0
-    ? Math.max(0, Math.round(((mrp - priceOf(product)) / mrp) * 100))
-    : 0;
-}
 
 function stockOf(product: CustomerProduct) {
   return Number(product.total_stock ?? product.stock ?? 0) > 0;
@@ -269,14 +255,15 @@ export default function CustomerViewProducts({
         !selectedMetals.length ||
         selectedMetals.includes(String(product.metal_type || ''));
       const matchesOffer =
-        !offerThreshold || discountOf(product) >= offerThreshold;
+        !offerThreshold ||
+        catalogProductDiscountPercentage(product) >= offerThreshold;
       const matchesRating =
         !minimumRating || Number(product.rating || 0) >= minimumRating;
       const inStock = stockOf(product);
       const matchesAvailability =
         !availability ||
         (availability === 'in-stock' ? inStock : !inStock);
-      const price = priceOf(product);
+      const price = catalogProductPrice(product);
       const matchesMinimum = minimumPrice === null || price >= minimumPrice;
       const matchesMaximum = maximumPrice === null || price <= maximumPrice;
       return (
@@ -292,8 +279,12 @@ export default function CustomerViewProducts({
     });
 
     return filtered.sort((first, second) => {
-      if (sortBy === 'price-low') return priceOf(first) - priceOf(second);
-      if (sortBy === 'price-high') return priceOf(second) - priceOf(first);
+      if (sortBy === 'price-low') {
+        return catalogProductPrice(first) - catalogProductPrice(second);
+      }
+      if (sortBy === 'price-high') {
+        return catalogProductPrice(second) - catalogProductPrice(first);
+      }
       if (sortBy === 'name') {
         return String(first.name || '').localeCompare(String(second.name || ''));
       }
@@ -487,9 +478,9 @@ export default function CustomerViewProducts({
             {visibleProducts.map(product => {
               const productId = String(product.id ?? product.product_id);
               const image = mediaUrl(firstImage(product));
-              const price = priceOf(product);
+              const price = catalogProductPrice(product);
               const mrp = Number(product.mrp) || 0;
-              const discount = discountOf(product);
+              const discount = catalogProductDiscountPercentage(product);
               const weight = Number(product.gross_weight) > 0
                 ? product.gross_weight
                 : product.net_gold_weight;
@@ -506,8 +497,10 @@ export default function CustomerViewProducts({
                   accessibilityRole="button"
                   accessibilityLabel={`View ${product.name || 'product'} details`}
                   onPress={() => onProductPress(product.id)}
-                  className="mb-3 w-[48.5%] overflow-hidden rounded-2xl border border-[#E6EBE5] bg-white shadow-sm">
-                  <View className="aspect-[8/5] w-full items-center justify-center bg-[#F4F0E7]">
+                  className="mb-3 w-[48.5%] self-start overflow-hidden rounded-2xl border border-[#E6EBE5] bg-white shadow-sm">
+                  <View
+                    style={cardStyles.productImage}
+                    className="w-full items-center justify-center bg-[#F4F0E7]">
                     {image ? (
                       <Image
                         source={{ uri: image }}
@@ -531,16 +524,13 @@ export default function CustomerViewProducts({
                       </Text>
                     </View>
                   </View>
-                  <View className="min-h-[104px] flex-1 bg-[#FFFCF5] p-2.5">
+                  <View className="bg-[#FFFCF5] px-2.5 pb-2 pt-2">
                     <View className="flex-row items-center justify-between">
                       <Text
                         numberOfLines={2}
                         className="min-h-10 flex-1 text-sm font-extrabold leading-5 text-[#173F35]">
                         {product.name || 'Unnamed product'}
                       </Text>
-                      <View className="ml-1 h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EDF0D9]">
-                        <ArrowUpRight size={15} color="#164B35" />
-                      </View>
                     </View>
                     <View className="mt-1 h-3">
                       {product.product_code ? (
@@ -570,23 +560,8 @@ export default function CustomerViewProducts({
                     </View>
                   </View>
                   <View className="flex-row items-stretch bg-[#FFFAEB]">
-                    <View className="relative min-w-0 flex-[1.65] justify-center bg-[#064522] px-2.5 py-1.5">
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.75}
-                        className="text-sm font-black tracking-tight text-white">
-                        {currency(price)}
-                      </Text>
-                      {discount > 0 ? (
-                        <View
-                          pointerEvents="none"
-                          style={cardStyles.priceRibbonAccent}
-                        />
-                      ) : null}
-                    </View>
                     {discount > 0 ? (
-                      <View className="min-w-[66px] flex-1 items-end justify-center px-2 py-1">
+                      <View className="min-w-[66px] flex-1 items-start justify-center px-2 py-1">
                         {mrp > price ? (
                           <Text
                             numberOfLines={1}
@@ -595,13 +570,27 @@ export default function CustomerViewProducts({
                           </Text>
                         ) : null}
                         <View className="flex-row items-center">
-                          <ArrowUpRight size={10} color="#164B35" />
-                          <Text className="ml-0.5 text-[9px] font-extrabold text-[#164B35]">
+                          <Text className="text-[9px] font-extrabold text-[#164B35]">
                             Save {discount}%
                           </Text>
                         </View>
                       </View>
                     ) : null}
+                    <View className="relative min-w-0 flex-[1.65] justify-center bg-[#064522] px-2.5 py-1.5">
+                      {discount > 0 ? (
+                        <View
+                          pointerEvents="none"
+                          style={cardStyles.priceRibbonAccent}
+                        />
+                      ) : null}
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                        className="text-sm font-black tracking-tight text-white">
+                        {currency(price)}
+                      </Text>
+                    </View>
                   </View>
                 </Pressable>
               );

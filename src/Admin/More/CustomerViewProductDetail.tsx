@@ -17,6 +17,8 @@ import {
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
 import {
+  catalogProductDiscountPercentage,
+  catalogProductPrice,
   currency,
   inventoryError,
   mediaUrl,
@@ -171,17 +173,9 @@ export default function CustomerViewProductDetail({
     ];
   }, [product, variants]);
 
-  const price = Number(
-    product?.offer_price ??
-      product?.final_selling_price ??
-      product?.mrp ??
-      0,
-  );
+  const price = product ? catalogProductPrice(product) : 0;
   const mrp = Number(product?.mrp) || 0;
-  const explicitDiscount = Number(product?.discount) || 0;
-  const discount =
-    explicitDiscount ||
-    (mrp > 0 ? Math.max(0, Math.round(((mrp - price) / mrp) * 100)) : 0);
+  const discount = product ? catalogProductDiscountPercentage(product) : 0;
   const stock = Number(product?.total_stock ?? product?.stock ?? 0);
   const stockStatus =
     product?.stock_status || (stock > 0 ? 'In Stock' : 'Out of Stock');

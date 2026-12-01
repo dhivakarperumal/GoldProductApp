@@ -30,6 +30,7 @@ test('loads the catalog and opens the selected product detail', async () => {
           total_stock: 2,
           mrp: 50000,
           offer_price: 45000,
+          discount: 4992,
         },
       ],
       pagination: { totalPages: 1 },
@@ -57,6 +58,10 @@ test('loads the catalog and opens the selected product detail', async () => {
     .filter((value): value is string => typeof value === 'string');
   expect(cardText).toContain('Save 10%');
   expect(cardText).not.toContain('10% OFF');
+  expect(cardText.indexOf('Save 10%')).toBeLessThan(
+    cardText.indexOf('₹45,000'),
+  );
+  expect(card.props.className).toContain('self-start');
   act(() => card.props.onPress());
   expect(onProductPress).toHaveBeenCalledWith(7);
   expect(

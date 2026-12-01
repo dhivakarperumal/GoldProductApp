@@ -76,6 +76,30 @@ export function mediaUrl(path: unknown): string | undefined {
   return `${origin}/${path.replace(/^\/+/, '')}`;
 }
 
+export function catalogProductPrice(product: Product): number {
+  const prices = [
+    product.offer_price,
+    product.final_selling_price,
+    product.final_price,
+    product.mrp,
+  ];
+  for (const value of prices) {
+    if (value == null || value === '') continue;
+    const price = Number(value);
+    if (Number.isFinite(price) && price > 0) return price;
+  }
+  return 0;
+}
+
+export function catalogProductDiscountPercentage(product: Product): number {
+  const mrp = Number(product.mrp);
+  const price = catalogProductPrice(product);
+  if (!Number.isFinite(mrp) || mrp <= 0 || !Number.isFinite(price) || price >= mrp) {
+    return 0;
+  }
+  return Math.min(100, Math.round(((mrp - price) / mrp) * 100));
+}
+
 export function inventoryError(error: unknown): string {
   if (
     typeof error === 'object' &&
