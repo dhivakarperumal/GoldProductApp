@@ -160,7 +160,7 @@ test('asks for confirmation before deleting a customer and removes it after succ
   );
   const alertOptions = mockShowAlert.mock.calls[
     mockShowAlert.mock.calls.length - 1
-  ][2] as { buttons?: Array<{ onPress?: () => void }> };
+  ][2] as { buttons?: Array<{ text: string; onPress?: () => void }> };
   expect(alertOptions.buttons?.[1]?.text).toBe('Delete');
 
   await act(async () => {
