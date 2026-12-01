@@ -205,28 +205,8 @@ function catalogPdfHtml(
     .filter(Boolean)
     .map(escapeHtml)
     .join(' · ');
-  const productRows = products
-    .map(product => {
-      const image = productImage(product);
-      const specifications = productSpecifications(product);
-      const code = product.product_code || product.sku_barcode || '—';
-      return `<article class="product">
-        <div class="product-heading">
-          ${image ? `<img src="${escapeHtml(image)}" alt="">` : '<div class="image-empty">Image unavailable</div>'}
-          <div class="product-info">
-            <h2>${escapeHtml(product.name || 'Unnamed product')}</h2>
-            <p class="meta">Code: ${escapeHtml(code)} · Category: ${escapeHtml(product.category || 'Uncategorized')} · Stock: ${Number(product.total_stock || 0)} · Status: ${escapeHtml(product.status || 'Unknown')}</p>
-            <p>${escapeHtml(product.full_description || product.description || 'No description provided.')}</p>
-            <div class="prices">
-              <span><small>MRP</small><strong>${escapeHtml(currency(product.mrp || 0))}</strong></span>
-              <span><small>Offer price</small><strong>${Number(product.offer_price) > 0 ? escapeHtml(currency(product.offer_price)) : '—'}</strong></span>
-            </div>
-          </div>
-        </div>
-        ${specifications.length ? `<ul>${specifications.map(specification => `<li>${escapeHtml(specification)}</li>`).join('')}</ul>` : ''}
-      </article>`;
-    })
-    .join('');
+  const fallbackLogo = catalogImageUrl(DEFAULT_RECEIPT_SETTINGS.logoUrl);
+  const logo = catalogImageUrl(settings.logoUrl) || fallbackLogo;
   const appliedFilters = [
     filters.category ? `Category: ${filters.category}` : '',
     filters.search ? `Search: ${filters.search}` : '',
@@ -234,32 +214,96 @@ function catalogPdfHtml(
     .filter(Boolean)
     .map(escapeHtml)
     .join(' · ');
-  const logo = catalogImageUrl(settings.logoUrl);
+  const productRows = products
+    .map((product, index) => {
+      const image = productImage(product);
+      const specifications = productSpecifications(product).slice(0, 10);
+      const code = product.product_code || product.sku_barcode || '—';
+      const logoMarkup = logo
+        ? `<img class="brand-logo" src="${escapeHtml(logo)}" alt="${escapeHtml(settings.shopName)}" onerror="if(!this.dataset.fallback){this.dataset.fallback='true';this.src='${escapeHtml(fallbackLogo)}'}else{this.style.display='none'}">`
+        : '';
+      return `<article class="product-page">
+        <header class="brand-header">
+          <div class="brand-mark">
+            ${logoMarkup}
+            <span class="brand-fallback">${escapeHtml((settings.shopName || 'SG').slice(0, 2).toUpperCase())}</span>
+          </div>
+          <div class="brand-copy">
+            <p class="shop-name">${escapeHtml(settings.shopName || 'Shop')}</p>
+            <h1>PRODUCT CATALOG</h1>
+            <p class="brand-subtitle">${escapeHtml(appliedFilters || 'Fine jewellery collection')}</p>
+          </div>
+          <div class="page-count">${index + 1} / ${products.length}</div>
+        </header>
+        <div class="gold-rule"></div>
+        <section class="product-content">
+          <div class="product-title">
+            <div class="title-copy">
+              <h2>${escapeHtml(product.name || 'Unnamed product')}</h2>
+              <p class="meta">Code: ${escapeHtml(code)} · ${escapeHtml(product.category || 'Uncategorized')}</p>
+            </div>
+            <span class="status">${escapeHtml(product.status || 'Unknown')}</span>
+          </div>
+          <div class="product-image">
+            ${image ? `<img src="${escapeHtml(image)}" alt="${escapeHtml(product.name || 'Product image')}">` : '<div class="image-empty">Image unavailable</div>'}
+          </div>
+          <p class="description">${escapeHtml(product.full_description || product.description || 'No description provided.')}</p>
+          <div class="prices">
+            <span><small>MRP</small><strong>${escapeHtml(currency(product.mrp || 0))}</strong></span>
+            <span><small>Offer price</small><strong>${Number(product.offer_price) > 0 ? escapeHtml(currency(product.offer_price)) : '—'}</strong></span>
+            <span><small>Stock</small><strong>${Number(product.total_stock || 0)}</strong></span>
+          </div>
+          <section class="specifications">
+            <h3>Product specifications</h3>
+            ${specifications.length
+              ? `<ul>${specifications.map(specification => `<li>${escapeHtml(specification)}</li>`).join('')}</ul>`
+              : '<p class="no-specifications">No additional specifications provided.</p>'}
+          </section>
+        </section>
+        <footer>
+          ${settings.footerMessage ? `<p>${escapeHtml(settings.footerMessage)}</p>` : ''}
+          ${details ? `<p>${details}</p>` : ''}
+          <small>Generated ${escapeHtml(new Date().toLocaleDateString('en-IN'))}</small>
+        </footer>
+      </article>`;
+    })
+    .join('');
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    *{box-sizing:border-box}body{margin:0;padding:24px;color:#1f2937;font:12px Arial,sans-serif;background:#fbfaf7}
-    header{background:#003b3b;color:white;padding:28px 20px;text-align:center;border-radius:12px}
-    header img{width:64px;height:64px;object-fit:contain;background:white;border-radius:8px;padding:4px}
-    header h1{font-size:24px;margin:12px 0 6px}header p{margin:4px 0;color:#dce8e4}
-    .summary{padding:14px 0;color:#52645f}.product{background:white;border:1px solid #e2dccf;border-radius:10px;padding:14px;margin:0 0 14px;page-break-inside:avoid}
-    .product-heading{display:flex;gap:14px}.product-heading img,.image-empty{width:120px;height:120px;object-fit:contain;background:#f8f6ef;border-radius:8px;flex-shrink:0}
-    .image-empty{display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:10px}.product-info{flex:1}
-    h2{font-size:16px;margin:0 0 6px;color:#111827}.meta{font-size:10px;color:#6b7280}
-    .prices{display:flex;gap:12px;margin-top:12px}.prices span{flex:1;background:#f8f6ef;padding:8px;border-radius:6px}
-    .prices small,.prices strong{display:block}.prices small{color:#6b7280;text-transform:uppercase;font-size:9px}.prices strong{margin-top:4px}
-    ul{padding-left:18px;margin:12px 0 0;color:#52645f}li{margin:4px 0}
-    footer{margin-top:18px;text-align:center;color:#6b7280;font-size:10px}
-    @media print{body{padding:12px}.product{break-inside:avoid}}
-  </style></head><body>
-    <header>${logo ? `<img src="${escapeHtml(logo)}" alt="">` : ''}
-      <p>${escapeHtml(settings.shopName || 'Shop')}</p><h1>Product Catalog</h1>
-      <p>A complete collection of our available products</p>
-    </header>
-    <p class="summary">${products.length.toLocaleString('en-IN')} products · Generated ${escapeHtml(new Date().toLocaleDateString('en-IN'))}${appliedFilters ? ` · ${appliedFilters}` : ''}</p>
-    ${productRows || '<p>No products found.</p>'}
-    ${settings.footerMessage ? `<footer>${escapeHtml(settings.footerMessage)}</footer>` : ''}
-    ${details ? `<footer>${details}</footer>` : ''}
-  </body></html>`;
+    @page{size:A4;margin:0}
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;width:210mm;color:#1f2937;font:11px Arial,sans-serif;background:#fff}
+    .product-page{position:relative;width:210mm;height:297mm;overflow:hidden;padding:11mm 13mm 14mm;background:#fbfaf7;page-break-after:always;break-after:page}
+    .product-page:last-child{page-break-after:auto;break-after:auto}
+    .brand-header{height:30mm;display:flex;align-items:center;gap:5mm;padding:4mm 5mm;background:#003b3b;color:#fff;border-radius:4mm}
+    .brand-mark{position:relative;display:flex;flex:0 0 22mm;width:22mm;height:22mm;align-items:center;justify-content:center;overflow:hidden;border-radius:3mm;background:#fff}
+    .brand-logo,.brand-fallback{position:absolute;inset:0;width:100%;height:100%}
+    .brand-logo{z-index:1;object-fit:contain;padding:1mm;background:#fff}
+    .brand-fallback{z-index:0;display:flex;align-items:center;justify-content:center;background:#fff;color:#00594f;font-size:14px;font-weight:bold}
+    .brand-copy{min-width:0;flex:1}.shop-name{margin:0;color:#f2dfa0;font-size:10px;font-weight:bold;letter-spacing:1px}
+    .brand-copy h1{margin:2mm 0 1mm;color:#fff;font-size:16px}.brand-subtitle{margin:0;color:#dce8e4;font-size:8px}
+    .page-count{align-self:flex-end;padding-bottom:1mm;color:#e4d59e;font-size:9px}
+    .gold-rule{height:1mm;margin:4mm 0;background:#c39b43}
+    .product-content{height:220mm;overflow:hidden}
+    .product-title{display:flex;align-items:flex-start;justify-content:space-between;gap:3mm;margin:0 0 4mm}
+    .title-copy{min-width:0;flex:1}.product-title h2{display:-webkit-box;overflow:hidden;margin:0;color:#173f35;font-size:20px;line-height:1.2;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+    .meta{margin:2mm 0 0;color:#6b7280;font-size:9px}
+    .status{flex-shrink:0;padding:2mm 3mm;border-radius:10mm;background:#ecfdf3;color:#047857;font-size:8px;font-weight:bold}
+    .product-image{display:flex;width:100%;height:88mm;align-items:center;justify-content:center;overflow:hidden;border:1px solid #e2dccf;border-radius:3mm;background:#fff}
+    .product-image img{max-width:100%;max-height:100%;object-fit:contain}
+    .image-empty{color:#6b7280;font-size:10px}
+    .description{display:-webkit-box;overflow:hidden;max-height:20mm;margin:4mm 0;color:#52645f;font-size:10px;line-height:1.45;-webkit-box-orient:vertical;-webkit-line-clamp:4}
+    .prices{display:flex;gap:3mm;margin:3mm 0 4mm}.prices span{min-width:0;flex:1;padding:3mm;border-radius:2mm;background:#f2f4ef}
+    .prices small,.prices strong{display:block}.prices small{color:#6b7280;font-size:8px;font-weight:bold;text-transform:uppercase}
+    .prices strong{overflow:hidden;margin-top:1mm;color:#173f35;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+    .specifications{max-height:57mm;overflow:hidden;padding:3mm 4mm;border:1px solid #e2dccf;border-radius:3mm;background:#fff}
+    .specifications h3{margin:0 0 2mm;color:#07564b;font-size:10px}
+    ul{display:grid;grid-template-columns:1fr 1fr;gap:1mm 5mm;margin:0;padding-left:4mm;color:#52645f;font-size:8px;line-height:1.35}
+    li{overflow:hidden}.no-specifications{margin:0;color:#6b7280;font-size:9px}
+    footer{position:absolute;right:13mm;bottom:7mm;left:13mm;max-height:17mm;overflow:hidden;border-top:1px solid #d6c28a;padding-top:2mm;text-align:center;color:#6b7280;font-size:7px;line-height:1.35}
+    footer p{margin:0 0 1mm}
+    @media print{.product-page{page-break-after:always;break-after:page}.product-page:last-child{page-break-after:auto;break-after:auto}}
+  </style></head><body>${productRows}</body></html>`;
 }
 
 async function fetchCatalog(search: string, category: string) {
@@ -507,6 +551,8 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
         search: search.trim(),
       }),
       fileName,
+      width: 595,
+      height: 842,
       shouldPrintBackgrounds: true,
     });
     if (!pdf.filePath) {

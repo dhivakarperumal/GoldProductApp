@@ -51,7 +51,7 @@ beforeEach(() => {
   }) => {
     if (path === '/receipt-settings') {
       return Promise.resolve({
-        data: { shopName: 'Test Golds', logoUrl: '' },
+        data: { shopName: 'Test Golds', logoUrl: '/images/logo.png' },
       });
     }
     const page = config?.params?.page || 1;
@@ -72,6 +72,14 @@ beforeEach(() => {
                   offer_price: 45000,
                   metal_type: 'Gold',
                   purity: '22K',
+                },
+                {
+                  id: 2,
+                  name: 'Silver Ring',
+                  product_code: 'SR-002',
+                  category: 'Rings',
+                  status: 'Active',
+                  total_stock: 1,
                 },
               ]
             : [],
@@ -104,6 +112,9 @@ test('renders a separate web-style product catalog with category filtering', asy
   ).toBeGreaterThan(0);
   expect(
     renderer.root.findByProps({ testID: 'catalog-product-card-1' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findByProps({ testID: 'catalog-product-card-2' }),
   ).toBeDefined();
   expect(mockGet).toHaveBeenCalledWith(
     '/products/mine',
@@ -140,6 +151,15 @@ test('renders a separate web-style product catalog with category filtering', asy
   });
   expect(generatePDF).toHaveBeenCalledWith(
     expect.objectContaining({ html: expect.stringContaining('Gold Necklace') }),
+  );
+  const pdfHtml = String(jest.mocked(generatePDF).mock.calls[0][0].html);
+  expect(pdfHtml.match(/<article class="product-page">/g)).toHaveLength(2);
+  expect(pdfHtml.match(/<header class="brand-header">/g)).toHaveLength(2);
+  expect(pdfHtml).toContain('class="brand-logo"');
+  expect(pdfHtml).toContain('http://192.168.1.3:5000/images/logo.png');
+  expect(pdfHtml).toContain('page-break-after:always');
+  expect(generatePDF).toHaveBeenCalledWith(
+    expect.objectContaining({ width: 595, height: 842 }),
   );
   expect(generatePDF).not.toHaveBeenCalledWith(
     expect.objectContaining({ directory: expect.anything() }),
