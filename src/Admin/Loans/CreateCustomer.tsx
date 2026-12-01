@@ -425,6 +425,7 @@ export default function CreateCustomer({ onBack, onCreated }: CreateCustomerProp
       </ScrollView>
       <View className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 py-3">
         <SubmitButton
+          testID="create-customer-submit"
           label="Create Customer"
           loading={saving}
           onPress={saveCustomer}

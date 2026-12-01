@@ -486,14 +486,17 @@ export function SubmitButton({
   loading,
   onPress,
   compact = false,
+  testID,
 }: {
   label: string;
   loading: boolean;
   onPress: () => void;
   compact?: boolean;
+  testID?: string;
 }) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       disabled={loading}
       onPress={onPress}

@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { Pressable, Text } from 'react-native';
+import { Text } from 'react-native';
 import CreateCustomer from '../src/Admin/Loans/CreateCustomer';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
@@ -83,12 +83,11 @@ test('uses Tirupattur defaults and saves with only name and mobile', async () =>
     renderer.root.findByProps({ accessibilityLabel: 'Full name' }).props.onChangeText('A Customer');
     renderer.root.findByProps({ accessibilityLabel: 'Mobile' }).props.onChangeText('9876543210');
   });
-  const submitButton = renderer.root
-    .findAllByType(Pressable)
-    .find(button => button.findAllByType(Text).some(text => text.props.children === 'Create Customer'));
-  expect(submitButton).toBeDefined();
+  const submitButton = renderer.root.findByProps({
+    testID: 'create-customer-submit',
+  });
   await act(async () => {
-    await submitButton?.props.onPress();
+    await submitButton.props.onPress();
   });
 
   const createRequest = mockPost.mock.calls.find(([path]) => path === '/loan-customers');
