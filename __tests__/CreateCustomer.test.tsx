@@ -5,11 +5,15 @@ import CreateCustomer from '../src/Admin/Loans/CreateCustomer';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
 const mockPost = jest.fn();
+const mockGet = jest.fn();
+const mockPut = jest.fn();
 
 jest.mock('../src/api', () => ({
   __esModule: true,
   default: {
+    get: (...args: unknown[]) => mockGet(...args),
     post: (...args: unknown[]) => mockPost(...args),
+    put: (...args: unknown[]) => mockPut(...args),
   },
 }));
 
@@ -24,6 +28,8 @@ jest.mock('@react-native-community/datetimepicker', () => ({
 }));
 
 beforeEach(() => {
+  mockGet.mockReset();
+  mockPut.mockReset();
   mockPost.mockReset().mockResolvedValue({
     status: 201,
     data: { id: 25, photo_url: '/api/loan-customers/photos/customer.jpg' },
@@ -108,4 +114,66 @@ test('uses Tirupattur defaults and saves with only name and mobile', async () =>
     kyc_status: 'Verified',
     guarantor_photo_url: '',
   });
+});
+
+test('loads and updates an existing customer without sending a password', async () => {
+  const onSaved = jest.fn();
+  mockGet.mockResolvedValue({
+    data: {
+      id: 25,
+      full_name: 'Existing Customer',
+      mobile: '9876543210',
+      gender: 'Female',
+      city: 'Tirupattur',
+      district: 'Tirupattur',
+      state: 'Tamil Nadu',
+      pincode: '635601',
+      kyc_status: 'Verified',
+      customer_type: 'Individual',
+    },
+  });
+  mockPut.mockResolvedValue({
+    status: 200,
+    data: { id: 25 },
+  });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <CreateCustomer
+          customerId={25}
+          onBack={jest.fn()}
+          onCreated={onSaved}
+        />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(mockGet).toHaveBeenCalledWith('/loan-customers/25');
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Full name' }).props.value,
+  ).toBe('Existing Customer');
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Full name' })
+      .props.onChangeText('Updated Customer');
+  });
+  await act(async () => {
+    await renderer.root
+      .findByProps({ testID: 'create-customer-submit' })
+      .props.onPress();
+  });
+
+  expect(mockPut).toHaveBeenCalledWith(
+    '/loan-customers/25',
+    expect.objectContaining({
+      full_name: 'Updated Customer',
+      mobile: '9876543210',
+      customer_type: 'Individual',
+    }),
+  );
+  expect(mockPut.mock.calls[0][1]).not.toHaveProperty('password');
 });

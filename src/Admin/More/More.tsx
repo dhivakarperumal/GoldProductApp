@@ -29,6 +29,8 @@ export type MoreScreen =
   | 'reports'
   | 'completeLoans'
   | 'loanCustomers'
+  | 'loanCustomerDetail'
+  | 'editLoanCustomer'
   | 'profile'
   | 'customerViewProducts'
   | 'customerViewProductDetail';
