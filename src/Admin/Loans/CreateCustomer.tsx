@@ -554,6 +554,7 @@ export default function CreateCustomer({
           loading={saving || customerLoading}
           onPress={saveCustomer}
           compact
+          large
         />
       </View>
     </KeyboardAvoidingView>
