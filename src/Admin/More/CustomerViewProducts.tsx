@@ -20,6 +20,9 @@ import {
 } from 'lucide-react-native';
 import InnerHeader from '../../Components/InnerHeader';
 import api from '../../api';
+import DashboardMetricCard, {
+  dashboardMetricPalettes,
+} from '../Components/DashboardMetricCard';
 import {
   FilterChipGroup,
   FilterSearchBar,
@@ -379,25 +382,36 @@ export default function CustomerViewProducts({
             See how your live products look to customers. Search, sort, and
             explore your catalog.
           </Text>
-          <View className="mt-4 flex-row gap-2">
-            {[
-              { label: 'Products', value: products.length, icon: Package },
-              { label: 'In stock', value: inStockCount, icon: PackageCheck },
-              { label: 'Matches', value: filteredProducts.length, icon: Search },
-            ].map(({ label, value, icon: Icon }) => (
-              <View
-                key={label}
-                className="flex-1 rounded-2xl border border-white/15 bg-white/10 p-3">
-                <Icon size={16} color="#F6D98A" />
-                <Text className="mt-2 text-lg font-black text-white">
-                  {loading ? '—' : value}
-                </Text>
-                <Text className="text-[10px] font-semibold text-white/70">
-                  {label}
-                </Text>
-              </View>
-            ))}
-          </View>
+        </View>
+
+        <View className="mb-4 flex-row gap-2">
+          <DashboardMetricCard
+            id="customer-view-products"
+            label="Products"
+            value={loading ? '—' : products.length}
+            icon={Package}
+            palette={dashboardMetricPalettes.total_products}
+            compact
+            className="min-w-0 flex-1"
+          />
+          <DashboardMetricCard
+            id="customer-view-in-stock"
+            label="In stock"
+            value={loading ? '—' : inStockCount}
+            icon={PackageCheck}
+            palette={dashboardMetricPalettes.total_customers}
+            compact
+            className="min-w-0 flex-1"
+          />
+          <DashboardMetricCard
+            id="customer-view-matches"
+            label="Matches"
+            value={loading ? '—' : filteredProducts.length}
+            icon={Search}
+            palette={dashboardMetricPalettes.completed_loans}
+            compact
+            className="min-w-0 flex-1"
+          />
         </View>
 
         <View className="mb-4 rounded-2xl border border-[#E6EBE5] bg-white p-3 shadow-sm">
