@@ -212,6 +212,15 @@ test('opens a new bill from the Orders Billing shortcut and keeps Next Details',
       .findByProps({ testID: 'billing-form-scroll' })
       .findByProps({ testID: 'billing-view-cards' }),
   ).toBeDefined();
+  const billingProgressActions = renderer.root.findByProps({
+    testID: 'billing-progress-actions',
+  });
+  expect(
+    billingProgressActions.findByProps({ testID: 'billing-step-progress' }),
+  ).toBeDefined();
+  expect(
+    billingProgressActions.findByProps({ testID: 'billing-view-cards' }),
+  ).toBeDefined();
   expect(
     billingProductActions.findAllByProps({ testID: 'billing-view-cards' }),
   ).toHaveLength(0);

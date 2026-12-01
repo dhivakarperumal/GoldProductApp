@@ -1847,35 +1847,57 @@ export default function OrdersManagement({
         scrollEventThrottle={16}>
         <View className="p-4">
           {billFormStep === 'products' && !billDraft.tackOrder ? (
-            <Pressable
-              testID="billing-view-cards"
-              accessibilityRole="button"
-              accessibilityLabel="View billing cards"
-              onPress={returnToBillsList}
-              className="mb-3 min-h-10 self-end flex-row items-center justify-center rounded-lg border border-[#07564B] bg-white px-3">
-              <FileText size={14} color="#07564B" />
-              <Text className="ml-1.5 text-xs font-extrabold text-[#07564B]">
-                View billing cards
-              </Text>
-            </Pressable>
-          ) : null}
-          <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
-            <View>
+            <View
+              testID="billing-progress-actions"
+              className="mb-4 flex-row items-stretch gap-2">
+              <View
+                testID="billing-step-progress"
+                style={{ flex: 1.5 }}
+                className="min-h-16 justify-center rounded-xl bg-[#EAF3EF] px-3 py-2">
+                <Text numberOfLines={1} className="text-[11px] font-extrabold text-[#07564B]">
+                  Step 1 of 2 · Products
+                </Text>
+                <View className="mt-1 flex-row items-center">
+                  <Text
+                    numberOfLines={2}
+                    className="mr-1 flex-1 text-[10px] leading-4 text-[#52645F]">
+                    Choose products and review quantities.
+                  </Text>
+                  <Text className="shrink-0 rounded-full bg-white px-2 py-1 text-[9px] font-extrabold text-[#07564B]">
+                    {billDraft.items.length} product{billDraft.items.length === 1 ? '' : 's'}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                testID="billing-view-cards"
+                accessibilityRole="button"
+                accessibilityLabel="View billing cards"
+                onPress={returnToBillsList}
+                style={{ flex: 1 }}
+                className="min-h-16 flex-row items-center justify-center rounded-xl border border-[#07564B] bg-white px-2">
+                <FileText size={15} color="#07564B" />
+                <Text
+                  numberOfLines={2}
+                  className="ml-1.5 flex-1 text-center text-[10px] font-extrabold text-[#07564B]">
+                  View billing cards
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View className="mb-4 flex-row items-center justify-between rounded-xl bg-[#EAF3EF] p-3">
+              <View>
+                <Text className="text-xs font-extrabold text-[#07564B]">
+                  Step 2 of 2 · Bill details
+                </Text>
+                <Text className="mt-0.5 text-[10px] text-[#52645F]">
+                  Enter customer, payment and tax details.
+                </Text>
+              </View>
               <Text className="text-xs font-extrabold text-[#07564B]">
-                {billFormStep === 'products' && !billDraft.tackOrder
-                  ? 'Step 1 of 2 · Products'
-                  : 'Step 2 of 2 · Bill details'}
-              </Text>
-              <Text className="mt-0.5 text-[10px] text-[#52645F]">
-                {billFormStep === 'products' && !billDraft.tackOrder
-                  ? 'Choose products and review quantities.'
-                  : 'Enter customer, payment and tax details.'}
+                {billDraft.items.length} product{billDraft.items.length === 1 ? '' : 's'}
               </Text>
             </View>
-            <Text className="text-xs font-extrabold text-[#07564B]">
-              {billDraft.items.length} product{billDraft.items.length === 1 ? '' : 's'}
-            </Text>
-          </View>
+          )}
 
           {billFormStep === 'products' && !billDraft.tackOrder ? (
             <>
