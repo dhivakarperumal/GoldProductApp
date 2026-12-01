@@ -224,29 +224,6 @@ export default function Login({
     }
   };
 
-  const requestSuperAdminHelp = async () => {
-    if (subscriptionActionBusy) return;
-    setSubscriptionActionBusy(true);
-    setSubscriptionActionMessage('');
-    try {
-      const token = await requestSubscriptionAccess();
-      setCheckoutToken(token);
-      const response = await api.post(
-        '/subscriptions/requests',
-        {},
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      setSubscriptionActionMessage(
-        response.data?.message ||
-          'Your request has been sent to the Super Admin.',
-      );
-    } catch (error) {
-      setSubscriptionActionMessage(getErrorMessage(error));
-    } finally {
-      setSubscriptionActionBusy(false);
-    }
-  };
-
   const closeSubscriptionFailure = () => {
     setSubscriptionFailureCode(null);
     setExpiredAccountPlan(null);
@@ -660,16 +637,6 @@ export default function Login({
               )}
               <Text className="ml-2 text-sm font-extrabold text-white">
                 {subscriptionActionBusy ? 'Preparing checkout…' : 'Subscribe now'}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={subscriptionActionBusy}
-              onPress={requestSuperAdminHelp}
-              className="mt-2 min-h-11 flex-row items-center justify-center rounded-2xl border border-[#D8C27B] bg-[#FFFCF2] px-4">
-              <Store size={16} color="#8A6812" />
-              <Text className="ml-2 text-sm font-bold text-[#725614]">
-                Ask Super Admin
               </Text>
             </Pressable>
             <Pressable

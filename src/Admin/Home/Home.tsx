@@ -515,8 +515,6 @@ export default function Home({ onNavigate }: HomeProps) {
   const [errorMessage, setErrorMessage] = useState('');
   const [subscriptionCheckoutVisible, setSubscriptionCheckoutVisible] =
     useState(false);
-  const [subscriptionRequestBusy, setSubscriptionRequestBusy] = useState(false);
-  const [subscriptionRequestSent, setSubscriptionRequestSent] = useState(false);
   const [dismissedTrialReminderKey, setDismissedTrialReminderKey] =
     useState('');
 
@@ -704,26 +702,6 @@ export default function Home({ onNavigate }: HomeProps) {
     trialDaysRemaining < 3 &&
     dismissedTrialReminderKey !== trialReminderKey &&
     !subscriptionCheckoutVisible;
-
-  const requestSuperAdminHelp = async () => {
-    if (subscriptionRequestBusy || subscriptionRequestSent) return;
-    setSubscriptionRequestBusy(true);
-    try {
-      const { data } = await api.post('/subscriptions/requests', {});
-      setSubscriptionRequestSent(true);
-      Alert.alert(
-        'Request sent',
-        data?.message || 'Your request has been sent to the Super Admin.',
-      );
-    } catch (error) {
-      Alert.alert(
-        'Could not send request',
-        getErrorMessage(error, 'Could not send your request to the Super Admin.'),
-      );
-    } finally {
-      setSubscriptionRequestBusy(false);
-    }
-  };
 
   return (
     <>
@@ -1383,19 +1361,6 @@ export default function Home({ onNavigate }: HomeProps) {
             className="mt-5 min-h-12 items-center justify-center rounded-2xl bg-[#07564B] px-4">
             <Text className="text-sm font-extrabold text-white">
               Subscribe now
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            disabled={subscriptionRequestBusy || subscriptionRequestSent}
-            onPress={requestSuperAdminHelp}
-            className="mt-2 min-h-11 items-center justify-center rounded-2xl border border-[#D8C27B] bg-[#FFFCF2] px-4">
-            <Text className="text-sm font-bold text-[#725614]">
-              {subscriptionRequestBusy
-                ? 'Sending request…'
-                : subscriptionRequestSent
-                  ? 'Request sent'
-                  : 'Ask Super Admin'}
             </Text>
           </Pressable>
           <Pressable
