@@ -53,12 +53,14 @@ type ReceiptSettings = {
 
 const DEFAULT_RECEIPT_SETTINGS: ReceiptSettings = {
   shopName: 'Sri Golds',
-  logoUrl: '',
-  address: '',
+  logoUrl: '/images/logo.png',
+  address:
+    'Tirupattur – Singarapet Road, Tirupattur, Tirupathur, Tirupattur, Tamil Nadu, 635600, India',
   gstNumber: '',
   phone: '',
   email: '',
-  footerMessage: '',
+  footerMessage:
+    'Thank you for choosing us. We value your trust and look forward to serving you again.',
 };
 
 function escapeHtml(value: unknown) {
@@ -81,6 +83,16 @@ function normalizeArray(value: unknown): unknown[] {
   }
 }
 
+function catalogImageUrl(value: unknown) {
+  if (
+    typeof value === 'string' &&
+    /^(data:|blob:|https?:\/\/)/i.test(value.trim())
+  ) {
+    return value;
+  }
+  return mediaUrl(value);
+}
+
 function productImage(product: CatalogProduct) {
   const imageFrom = (value: unknown) =>
     normalizeArray(value).find(
@@ -94,7 +106,7 @@ function productImage(product: CatalogProduct) {
         : undefined,
     )
     .find(Boolean);
-  return mediaUrl(variantImage || imageFrom(product.images));
+  return catalogImageUrl(variantImage || imageFrom(product.images));
 }
 
 function specificationValue(value: unknown): string {
@@ -218,7 +230,7 @@ function catalogPdfHtml(
     .filter(Boolean)
     .map(escapeHtml)
     .join(' · ');
-  const logo = mediaUrl(settings.logoUrl);
+  const logo = catalogImageUrl(settings.logoUrl);
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     *{box-sizing:border-box}body{margin:0;padding:24px;color:#1f2937;font:12px Arial,sans-serif;background:#fbfaf7}
@@ -306,6 +318,7 @@ async function fetchCatalog(search: string, category: string) {
 
 function CatalogProductCard({ product }: { product: CatalogProduct }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [specificationsOpen, setSpecificationsOpen] = useState(false);
   const image = productImage(product);
   const specifications = productSpecifications(product);
   const code = product.product_code || product.sku_barcode || '—';
@@ -387,16 +400,23 @@ function CatalogProductCard({ product }: { product: CatalogProduct }) {
         </View>
         {specifications.length ? (
           <View className="mt-3 rounded-xl border border-[#EEF0EC] px-3 py-2">
-            <Text className="text-xs font-bold text-[#374151]">
-              Specifications ({specifications.length})
-            </Text>
-            {specifications.map(specification => (
-              <Text
-                key={specification}
-                className="mt-1 text-xs leading-4 text-[#59615D]">
-                • {specification}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: specificationsOpen }}
+              onPress={() => setSpecificationsOpen(open => !open)}>
+              <Text className="text-xs font-bold text-[#374151]">
+                Specifications ({specifications.length})
               </Text>
-            ))}
+            </Pressable>
+            {specificationsOpen
+              ? specifications.map(specification => (
+                  <Text
+                    key={specification}
+                    className="mt-1 text-xs leading-4 text-[#59615D]">
+                    • {specification}
+                  </Text>
+                ))
+              : null}
           </View>
         ) : null}
       </View>
@@ -415,6 +435,7 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
   const [reloadCount, setReloadCount] = useState(0);
   const [receiptSettings, setReceiptSettings] = useState(DEFAULT_RECEIPT_SETTINGS);
   const [receiptSettingsLoading, setReceiptSettingsLoading] = useState(true);
+  const [receiptSettingsError, setReceiptSettingsError] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
 
   useEffect(() => {
@@ -427,6 +448,7 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
         }
       })
       .catch(error => {
+        if (active) setReceiptSettingsError(true);
         if (__DEV__) {
           console.warn('[Catalog] Could not load shop branding:', error);
         }
@@ -572,6 +594,15 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
             </Text>
           </Pressable>
         </View>
+
+        {receiptSettingsError ? (
+          <Text
+            accessibilityRole="alert"
+            className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Shop branding could not be loaded. The PDF will use default shop
+            details.
+          </Text>
+        ) : null}
 
         <View className="mb-4 rounded-2xl border border-[#E2E8E3] bg-white p-3 shadow-sm">
           <View className="min-h-11 flex-row items-center rounded-xl border border-[#E2E8E3] px-3">
