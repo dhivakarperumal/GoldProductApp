@@ -14,6 +14,7 @@ import {
   CalendarDays,
   Download,
   FileText,
+  HandCoins,
   MapPin,
   Phone,
   ShieldCheck,
@@ -401,24 +402,84 @@ export default function LoanCustomerDetails({
               </Text>
             </View>
             {loans.length ? (
-              loans.map(loan => (
-                <View
-                  key={String(loan.id)}
-                  className="mb-2 rounded-xl border border-[#E6E9E3] bg-white p-3">
-                  <Text className="text-xs font-extrabold text-[#07564B]">
-                    {loan.loan_number || `Loan ${loan.id}`}
-                  </Text>
-                  <Text className="mt-1 text-xs text-[#52645F]">
-                    Pledge: {loan.gold_pledge_number || '—'} · {formatCurrency(loan.principal_amount)}
-                  </Text>
-                  <View className="mt-1 flex-row items-center">
-                    <CalendarDays size={12} color="#6B7E76" />
-                    <Text className="ml-1 text-[10px] text-[#6B7E76]">
-                      Maturity {formatDate(loan.maturity_date)} · {loan.loan_status || 'Unknown'}
-                    </Text>
+              loans.map(loan => {
+                const status = loan.loan_status || 'Unknown';
+                const statusStyle =
+                  status.toLowerCase() === 'active'
+                    ? 'bg-[#EFF9F5] text-[#07564B]'
+                    : status.toLowerCase() === 'completed'
+                      ? 'bg-[#EEF2FF] text-[#4338CA]'
+                      : status.toLowerCase() === 'overdue'
+                        ? 'bg-[#FEF2F2] text-[#B42332]'
+                        : 'bg-[#F3F4F1] text-[#52645F]';
+                const [statusBackground, statusText] = statusStyle.split(' ');
+                return (
+                  <View
+                    key={String(loan.id)}
+                    testID={`loan-history-card-${String(loan.id)}`}
+                    className="mb-3 overflow-hidden rounded-2xl border border-[#E3E9E3] bg-white shadow-sm">
+                    <View className="flex-row items-center justify-between border-b border-[#EDF0EC] px-3 py-3">
+                      <View className="min-w-0 flex-1 flex-row items-center">
+                        <View className="mr-2.5 h-10 w-10 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                          <HandCoins size={19} color="#07564B" />
+                        </View>
+                        <View className="min-w-0 flex-1">
+                          <Text className="text-[9px] font-bold uppercase tracking-widest text-[#8A8F8B]">
+                            Loan number
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            className="mt-0.5 text-xs font-extrabold text-[#173F35]">
+                            {loan.loan_number || `Loan ${loan.id}`}
+                          </Text>
+                        </View>
+                      </View>
+                      <View className={`ml-2 rounded-full px-2.5 py-1 ${statusBackground}`}>
+                        <Text className={`text-[10px] font-bold ${statusText}`}>
+                          {status}
+                        </Text>
+                      </View>
+                    </View>
+                    <View className="p-3">
+                      <View className="flex-row items-center rounded-xl bg-[#F7F9F6] px-3 py-2.5">
+                        <View className="min-w-0 flex-1">
+                          <Text className="text-[9px] font-bold uppercase tracking-wide text-[#8A8F8B]">
+                            Principal amount
+                          </Text>
+                          <Text className="mt-1 text-base font-extrabold text-[#07564B]">
+                            {formatCurrency(loan.principal_amount)}
+                          </Text>
+                        </View>
+                        <View className="mx-3 h-9 w-px bg-[#DDE5DE]" />
+                        <View className="min-w-0 flex-1">
+                          <Text className="text-[9px] font-bold uppercase tracking-wide text-[#8A8F8B]">
+                            Maturity date
+                          </Text>
+                          <View className="mt-1 flex-row items-center">
+                            <CalendarDays size={13} color="#A77B15" />
+                            <Text
+                              numberOfLines={1}
+                              className="ml-1.5 flex-1 text-xs font-bold text-[#52645F]">
+                              {formatDate(loan.maturity_date)}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                      <View className="mt-3 flex-row items-center">
+                        <FileText size={14} color="#A77B15" />
+                        <Text className="ml-2 text-[10px] font-bold uppercase tracking-wide text-[#8A8F8B]">
+                          Pledge number
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          className="ml-2 flex-1 text-xs font-semibold text-[#52645F]">
+                          {loan.gold_pledge_number || '—'}
+                        </Text>
+                      </View>
+                    </View>
                   </View>
-                </View>
-              ))
+                );
+              })
             ) : (
               <Text className="text-xs text-[#6B7E76]">No loans found for this customer.</Text>
             )}

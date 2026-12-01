@@ -59,6 +59,20 @@ beforeEach(() => {
         ],
       });
     }
+    if (path === '/customers/21/loans') {
+      return Promise.resolve({
+        data: [
+          {
+            id: 12,
+            loan_number: 'GL-20261126-000002',
+            gold_pledge_number: 'GP-20261126-000004',
+            principal_amount: '25000',
+            maturity_date: '2027-10-26',
+            loan_status: 'Active',
+          },
+        ],
+      });
+    }
     return Promise.resolve({ data: [] });
   });
 });
@@ -92,6 +106,16 @@ test('loads separate customer details and exposes its edit action', async () => 
       .findAllByType(Text)
       .some(text => text.props.children === 'Meena Kumar'),
   ).toBe(true);
+  expect(
+    renderer.root.findByProps({ testID: 'loan-history-card-12' }),
+  ).toBeDefined();
+  const loanCardText = renderer.root
+    .findByProps({ testID: 'loan-history-card-12' })
+    .findAllByType(Text)
+    .map(text => text.props.children);
+  expect(loanCardText).toContain('GL-20261126-000002');
+  expect(loanCardText).toContain('Principal amount');
+  expect(loanCardText).toContain('Pledge number');
 
   await act(async () => {
     await renderer.root
