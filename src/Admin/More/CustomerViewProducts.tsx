@@ -5,12 +5,12 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import {
   ArrowUpRight,
-  BadgePercent,
   ChevronLeft,
   ChevronRight,
   Package,
@@ -45,6 +45,18 @@ const PRICE_RANGES = [
   { label: '₹1L–₹5L', minimum: 100_000, maximum: 500_000 },
   { label: '₹5L+', minimum: 500_000, maximum: null },
 ];
+
+const cardStyles = StyleSheet.create({
+  priceRibbonAccent: {
+    position: 'absolute',
+    right: -5,
+    top: -4,
+    bottom: -4,
+    width: 12,
+    backgroundColor: '#E8B83D',
+    transform: [{ skewX: '-18deg' }],
+  },
+});
 
 type CustomerProduct = Product & {
   product_id?: number | string;
@@ -495,7 +507,7 @@ export default function CustomerViewProducts({
                   accessibilityLabel={`View ${product.name || 'product'} details`}
                   onPress={() => onProductPress(product.id)}
                   className="mb-3 w-[48.5%] overflow-hidden rounded-2xl border border-[#E6EBE5] bg-white shadow-sm">
-                  <View className="aspect-[4/3] w-full items-center justify-center bg-[#F4F0E7]">
+                  <View className="aspect-[8/5] w-full items-center justify-center bg-[#F4F0E7]">
                     {image ? (
                       <Image
                         source={{ uri: image }}
@@ -511,80 +523,85 @@ export default function CustomerViewProducts({
                         </Text>
                       </View>
                     )}
-                    <View className="absolute left-2 top-2 max-w-[72%] rounded-full border border-white/70 bg-white/90 px-2.5 py-1">
+                    <View className="absolute left-2 top-2 max-w-[55%] rounded-full bg-[#064522] px-2.5 py-1">
                       <Text
                         numberOfLines={1}
-                        className="text-[9px] font-extrabold uppercase text-[#14534A]">
-                        {product.category || 'Jewelry'}
+                        className="text-[9px] font-extrabold uppercase text-white">
+                        {product.category || 'JEWELRY'}
                       </Text>
                     </View>
-                    {discount > 0 ? (
-                      <View className="absolute right-2 top-2 flex-row items-center rounded-full bg-[#F6D98A] px-2 py-1">
-                        <BadgePercent size={11} color="#68480B" />
-                        <Text className="ml-0.5 text-[9px] font-black text-[#68480B]">
-                          {discount}% OFF
-                        </Text>
-                      </View>
-                    ) : null}
                   </View>
-                  <View className="min-h-[168px] flex-1 p-3">
+                  <View className="min-h-[104px] flex-1 bg-[#FFFCF5] p-2.5">
                     <View className="flex-row items-center justify-between">
                       <Text
                         numberOfLines={2}
                         className="min-h-10 flex-1 text-sm font-extrabold leading-5 text-[#173F35]">
                         {product.name || 'Unnamed product'}
                       </Text>
-                      <View className="ml-1 h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EAF3EF]">
-                        <ArrowUpRight size={15} color="#087768" />
+                      <View className="ml-1 h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EDF0D9]">
+                        <ArrowUpRight size={15} color="#164B35" />
                       </View>
                     </View>
                     <View className="mt-1 h-3">
                       {product.product_code ? (
                         <Text
                           numberOfLines={1}
-                          className="text-[9px] font-semibold uppercase tracking-wide text-[#89958F]">
+                          className="text-[9px] font-semibold uppercase tracking-wide text-[#85877D]">
                           {product.product_code}
                         </Text>
                       ) : null}
                     </View>
-                    <View className="mt-2 min-h-6 flex-row flex-wrap gap-1">
+                    <View className="mt-1 min-h-6 flex-row flex-wrap gap-1">
                       {product.metal_type ? (
-                        <Text className="rounded-md bg-[#F1F3F1] px-2 py-1 text-[9px] font-semibold text-[#52645F]">
+                        <Text
+                          className={`rounded-full px-2 py-1 text-[9px] font-bold ${
+                            String(product.metal_type).toLowerCase().includes('gold')
+                              ? 'bg-[#FFE9A8] text-[#65460A]'
+                              : 'bg-[#E7ECEA] text-[#4E625C]'
+                          }`}>
                           {product.metal_type}
                         </Text>
                       ) : null}
                       {weightText ? (
-                        <Text className="rounded-md bg-[#FFF6DF] px-2 py-1 text-[9px] font-semibold text-[#8A6421]">
+                        <Text className="rounded-full bg-[#FFF0C9] px-2 py-1 text-[9px] font-bold text-[#70521C]">
                           {weightText}
                         </Text>
                       ) : null}
                     </View>
-                    <View className="mt-auto border-t border-[#EEF0EC] pt-2">
-                      <View className="flex-row flex-wrap items-end justify-between gap-1">
-                        <View className="flex-1">
-                          <Text className="text-[9px] font-semibold uppercase tracking-wide text-[#89958F]">
-                            Price
-                          </Text>
+                  </View>
+                  <View className="flex-row items-stretch bg-[#FFFAEB]">
+                    <View className="relative min-w-0 flex-[1.65] justify-center bg-[#064522] px-2.5 py-1.5">
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                        className="text-sm font-black tracking-tight text-white">
+                        {currency(price)}
+                      </Text>
+                      {discount > 0 ? (
+                        <View
+                          pointerEvents="none"
+                          style={cardStyles.priceRibbonAccent}
+                        />
+                      ) : null}
+                    </View>
+                    {discount > 0 ? (
+                      <View className="min-w-[66px] flex-1 items-end justify-center px-2 py-1">
+                        {mrp > price ? (
                           <Text
                             numberOfLines={1}
-                            className="mt-0.5 text-base font-black tracking-tight text-[#14534A]">
-                            {currency(price)}
+                            className="text-[9px] text-[#85877D] line-through">
+                            {currency(mrp)}
+                          </Text>
+                        ) : null}
+                        <View className="flex-row items-center">
+                          <ArrowUpRight size={10} color="#164B35" />
+                          <Text className="ml-0.5 text-[9px] font-extrabold text-[#164B35]">
+                            Save {discount}%
                           </Text>
                         </View>
-                        {mrp > price ? (
-                          <View className="items-end">
-                            <Text className="text-[10px] text-[#9AA39E] line-through">
-                              {currency(mrp)}
-                            </Text>
-                            {discount > 0 ? (
-                              <Text className="mt-0.5 text-[9px] font-bold text-emerald-700">
-                                Save {discount}%
-                              </Text>
-                            ) : null}
-                          </View>
-                        ) : null}
                       </View>
-                    </View>
+                    ) : null}
                   </View>
                 </Pressable>
               );
