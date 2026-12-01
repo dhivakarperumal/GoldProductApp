@@ -2,6 +2,7 @@ import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import LoanCustomerDetails from '../src/Admin/More/LoanCustomerDetails';
+import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
 const mockGet = jest.fn();
 
@@ -10,6 +11,18 @@ jest.mock('../src/api', () => ({
   default: {
     get: (...args: unknown[]) => mockGet(...args),
   },
+}));
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: {
+    getItem: jest.fn().mockResolvedValue('test-token'),
+  },
+}));
+
+jest.mock('react-native-pdf', () => ({
+  __esModule: true,
+  default: () => null,
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -33,7 +46,18 @@ beforeEach(() => {
       });
     }
     if (path === '/loan-customers/21/documents') {
-      return Promise.resolve({ data: [] });
+      return Promise.resolve({
+        data: [
+          {
+            id: 8,
+            document_type: 'aadhaar',
+            document_side: 'front',
+            file_ref: '/api/loan-customers/documents/kyc-front.jpg',
+            mime_type: 'image/jpeg',
+            original_name: 'kyc-front.jpg',
+          },
+        ],
+      });
     }
     return Promise.resolve({ data: [] });
   });
@@ -45,12 +69,14 @@ test('loads separate customer details and exposes its edit action', async () => 
 
   await act(async () => {
     renderer = ReactTestRenderer.create(
-      <LoanCustomerDetails
-        customerId={21}
-        refreshKey={0}
-        onBack={jest.fn()}
-        onEdit={onEdit}
-      />,
+      <CustomAlertProvider>
+        <LoanCustomerDetails
+          customerId={21}
+          refreshKey={0}
+          onBack={jest.fn()}
+          onEdit={onEdit}
+        />
+      </CustomAlertProvider>,
     );
     await new Promise<void>(resolve => setImmediate(resolve));
   });
@@ -66,6 +92,15 @@ test('loads separate customer details and exposes its edit action', async () => 
       .findAllByType(Text)
       .some(text => text.props.children === 'Meena Kumar'),
   ).toBe(true);
+
+  await act(async () => {
+    await renderer.root
+      .findByProps({ testID: 'loan-customer-document-8' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Close document' }),
+  ).toBeDefined();
 
   await act(async () => {
     renderer.root

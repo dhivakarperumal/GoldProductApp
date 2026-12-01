@@ -116,9 +116,7 @@ export default function LoanCustomers({
           {
             text: 'Delete',
             style: 'destructive',
-            onPress: () => {
-              void deleteCustomer(customer);
-            },
+            onPress: () => deleteCustomer(customer),
           },
         ],
       },

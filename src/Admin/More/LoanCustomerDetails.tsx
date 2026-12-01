@@ -1,17 +1,34 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Pdf from 'react-native-pdf';
 import {
   CalendarDays,
+  Download,
   FileText,
   MapPin,
   Phone,
   ShieldCheck,
   UserRound,
+  X,
 } from 'lucide-react-native';
-import api from '../../api';
+import api, { API_BASE_URL } from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
+import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { errorMessage } from '../Loans/FormControls';
+
+const styles = StyleSheet.create({
+  documentViewer: { flex: 1, width: '100%' },
+});
 
 type Customer = {
   id: number | string;
@@ -30,6 +47,8 @@ type Customer = {
   state?: string | null;
   pincode?: string | null;
   kyc_status?: string | null;
+  photo_url?: string | null;
+  guarantor_photo_url?: string | null;
   guarantor_name?: string | null;
   guarantor_mobile?: string | null;
   guarantor_relationship?: string | null;
@@ -44,6 +63,8 @@ type CustomerDocument = {
   document_type?: string | null;
   document_side?: string | null;
   original_name?: string | null;
+  file_ref?: string | null;
+  mime_type?: string | null;
 };
 
 type CustomerLoan = {
@@ -77,6 +98,15 @@ function formatCurrency(value?: number | string | null) {
     : '—';
 }
 
+function getPrivateResourceUrl(reference?: string | null) {
+  if (!reference) return '';
+  const path = reference.startsWith('/api/')
+    ? reference.slice(4)
+    : reference;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
+}
+
 function Detail({ label, value }: { label: string; value?: string | null }) {
   return (
     <View className="min-w-0 flex-1 rounded-xl border border-[#E6E9E3] bg-white p-3">
@@ -96,11 +126,56 @@ export default function LoanCustomerDetails({
   onBack,
   onEdit,
 }: Props) {
+  const { showAlert } = useCustomAlert();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [documents, setDocuments] = useState<CustomerDocument[]>([]);
   const [loans, setLoans] = useState<CustomerLoan[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [authToken, setAuthToken] = useState('');
+  const [viewingDocument, setViewingDocument] =
+    useState<CustomerDocument | null>(null);
+  const [documentError, setDocumentError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('userToken')
+      .then(token => {
+        if (active) setAuthToken(token || '');
+      })
+      .catch(error => {
+        if (active) {
+          showAlert('Could not access customer files', errorMessage(error), {
+            variant: 'error',
+          });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [showAlert]);
+
+  const openDocument = async (document: CustomerDocument) => {
+    if (!document.file_ref) {
+      showAlert('Document unavailable', 'This document has no file reference.', {
+        variant: 'warning',
+      });
+      return;
+    }
+    try {
+      const token = authToken || (await AsyncStorage.getItem('userToken'));
+      if (!token) {
+        throw new Error('Your session has expired. Sign in again to view documents.');
+      }
+      setAuthToken(token);
+      setDocumentError('');
+      setViewingDocument(document);
+    } catch (error) {
+      showAlert('Could not open document', errorMessage(error), {
+        variant: 'error',
+      });
+    }
+  };
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
@@ -148,6 +223,8 @@ export default function LoanCustomerDetails({
         .join(', '),
     [customer],
   );
+  const documentUrl = getPrivateResourceUrl(viewingDocument?.file_ref);
+  const documentHeaders = { Authorization: `Bearer ${authToken}` };
 
   return (
     <View className="flex-1 bg-[#F8F7F2]">
@@ -181,9 +258,21 @@ export default function LoanCustomerDetails({
           contentContainerClassName="px-4 pb-6 pt-4">
           <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-4 shadow-sm">
             <View className="flex-row items-center">
-              <View className="mr-3 h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF3EF]">
-                <UserRound size={25} color="#07564B" />
-              </View>
+              {customer.photo_url && authToken ? (
+                <Image
+                  accessibilityLabel={`${customer.full_name || 'Customer'} profile photo`}
+                  source={{
+                    uri: getPrivateResourceUrl(customer.photo_url),
+                    headers: documentHeaders,
+                  }}
+                  resizeMode="cover"
+                  className="mr-3 h-14 w-14 rounded-2xl"
+                />
+              ) : (
+                <View className="mr-3 h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF3EF]">
+                  <UserRound size={25} color="#07564B" />
+                </View>
+              )}
               <View className="min-w-0 flex-1">
                 <Text className="text-[10px] font-bold uppercase tracking-widest text-[#A77B15]">
                   Customer Profile
@@ -249,6 +338,17 @@ export default function LoanCustomerDetails({
                 Guarantor / Surety Details
               </Text>
             </View>
+            {customer.guarantor_photo_url && authToken ? (
+              <Image
+                accessibilityLabel="Guarantor photo"
+                source={{
+                  uri: getPrivateResourceUrl(customer.guarantor_photo_url),
+                  headers: documentHeaders,
+                }}
+                resizeMode="cover"
+                className="mb-3 h-16 w-16 rounded-xl"
+              />
+            ) : null}
             <View className="gap-2">
               <Detail label="Guarantor Name" value={customer.guarantor_name} />
               <Detail label="Guarantor Mobile" value={customer.guarantor_mobile} />
@@ -276,6 +376,16 @@ export default function LoanCustomerDetails({
                   <Text numberOfLines={1} className="mt-1 text-[10px] text-[#6B7E76]">
                     {document.original_name || 'Uploaded document'}
                   </Text>
+                  <Pressable
+                    testID={`loan-customer-document-${String(document.id)}`}
+                    accessibilityRole="button"
+                    onPress={() => openDocument(document)}
+                    className="mt-3 self-start flex-row items-center rounded-lg bg-[#EFF9F5] px-3 py-2">
+                    <Download size={13} color="#07564B" />
+                    <Text className="ml-1.5 text-xs font-bold text-[#07564B]">
+                      Open document
+                    </Text>
+                  </Pressable>
                 </View>
               ))
             ) : (
@@ -315,6 +425,72 @@ export default function LoanCustomerDetails({
           </View>
         </ScrollView>
       )}
+      <Modal
+        visible={viewingDocument !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setViewingDocument(null);
+          setDocumentError('');
+        }}>
+        <View className="flex-1 justify-end bg-black/50">
+          <View className="h-[88%] rounded-t-3xl bg-[#F8F7F2]">
+            <View className="flex-row items-center rounded-t-3xl bg-[#064A41] px-4 py-4">
+              <View className="flex-1">
+                <Text className="text-[10px] font-bold uppercase tracking-widest text-[#EAD78A]">
+                  Private KYC Document
+                </Text>
+                <Text numberOfLines={1} className="mt-1 text-base font-extrabold text-white">
+                  {viewingDocument?.original_name ||
+                    viewingDocument?.document_type ||
+                    'Customer document'}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close document"
+                onPress={() => {
+                  setViewingDocument(null);
+                  setDocumentError('');
+                }}
+                className="ml-3 h-10 w-10 items-center justify-center rounded-full bg-white/15">
+                <X size={20} color="#FFFFFF" />
+              </Pressable>
+            </View>
+            {documentError ? (
+              <View className="m-3 rounded-xl bg-[#FEF2F2] p-3">
+                <Text className="text-sm text-[#991B1B]">{documentError}</Text>
+              </View>
+            ) : null}
+            {viewingDocument?.mime_type === 'application/pdf' ? (
+              <Pdf
+                source={{
+                  uri: documentUrl,
+                  headers: documentHeaders,
+                  cache: false,
+                }}
+                trustAllCerts={false}
+                onError={error => setDocumentError(errorMessage(error))}
+                onLoadComplete={() => setDocumentError('')}
+                style={styles.documentViewer}
+              />
+            ) : viewingDocument ? (
+              <Image
+                source={{
+                  uri: documentUrl,
+                  headers: documentHeaders,
+                  cache: 'reload',
+                }}
+                resizeMode="contain"
+                onError={() =>
+                  setDocumentError('Unable to load this private image document.')
+                }
+                className="flex-1"
+              />
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
