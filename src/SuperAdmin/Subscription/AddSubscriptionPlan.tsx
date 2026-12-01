@@ -307,10 +307,10 @@ export default function AddSubscriptionPlan({
         </View>
       </SafeAreaView>
 
-      <SafeAreaView edges={['bottom']} className="flex-1 bg-[#F8F7F2]">
+      <SafeAreaView edges={['bottom']} className="flex-1 bg-white">
         <ScrollView
           ref={scrollViewRef}
-          className="flex-1"
+          className="flex-1 bg-[#F8F7F2]"
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="px-4 pb-8 pt-4"
           contentContainerStyle={
@@ -425,34 +425,33 @@ export default function AddSubscriptionPlan({
               </View>
             ))}
           </View>
-
-          <View className="mb-2 flex-row justify-end gap-3">
-            <Pressable
-              accessibilityRole="button"
-              onPress={onCancel}
-              className="min-h-11 items-center justify-center rounded-xl border border-[#D1D5DB] px-5"
-            >
-              <Text className="text-sm font-bold text-[#4B5563]">Cancel</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: submitting }}
-              disabled={submitting}
-              onPress={handleSubmit}
-              className={`min-h-11 items-center justify-center rounded-xl bg-[#08745D] px-5 ${
-                submitting ? 'opacity-50' : ''
-              }`}
-            >
-              <Text className="text-sm font-bold text-white">
-                {submitting
-                  ? 'Saving...'
-                  : mode === 'edit'
-                  ? 'Save Changes'
-                  : 'Create Plan'}
-              </Text>
-            </Pressable>
-          </View>
         </ScrollView>
+        <View className="flex-row justify-end gap-3 border-t border-[#E5E7EB] bg-white px-4 py-3">
+          <Pressable
+            accessibilityRole="button"
+            onPress={onCancel}
+            className="min-h-11 flex-1 items-center justify-center rounded-xl border border-[#D1D5DB] px-5"
+          >
+            <Text className="text-sm font-bold text-[#4B5563]">Cancel</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: submitting }}
+            disabled={submitting}
+            onPress={handleSubmit}
+            className={`min-h-11 flex-1 items-center justify-center rounded-xl bg-[#08745D] px-5 ${
+              submitting ? 'opacity-50' : ''
+            }`}
+          >
+            <Text className="text-sm font-bold text-white">
+              {submitting
+                ? 'Saving...'
+                : mode === 'edit'
+                ? 'Save Changes'
+                : 'Create Plan'}
+            </Text>
+          </Pressable>
+        </View>
       </SafeAreaView>
     </KeyboardAvoidingView>
   );
