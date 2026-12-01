@@ -1076,32 +1076,54 @@ export default function Home({ onNavigate }: HomeProps) {
         )}
       </View>
 
-      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-base font-bold text-[#173F35]">
-            Latest Products
-          </Text>
-          <Package size={18} color="#A77B15" />
+      <View className="mb-4 overflow-hidden rounded-[26px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
+        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
+          <View className="flex-row items-center">
+            <View className="mr-3 h-10 w-10 items-center justify-center rounded-full border border-[#DDAF36] bg-[#0A513A]">
+              <Package size={21} color="#FFE08A" />
+            </View>
+            <Text className="text-lg font-extrabold text-white">
+              Latest Products
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onNavigate('Products')}
+            className="flex-row items-center">
+            <Text className="mr-1 text-xs font-bold text-[#FFE08A]">
+              View all
+            </Text>
+            <ArrowRight size={17} color="#FFE08A" />
+          </Pressable>
         </View>
         {products.length > 0 ? (
-          products.map(product => (
+          products.map((product, index) => (
             <View
               key={product.id}
-              className="flex-row items-center justify-between border-b border-[#F1F2EE] py-3 last:border-b-0">
-              <View className="flex-1 pr-3">
+              className={`flex-row items-center bg-[#FFF9EC] px-3 py-2.5 ${
+                index < products.length - 1
+                  ? 'border-b border-[#F1DDA9]'
+                  : ''
+              }`}>
+              <View className="h-11 w-11 items-center justify-center rounded-full border border-[#F1D89A] bg-[#FFF0C9]">
+                <Gem size={22} color="#B98716" />
+              </View>
+              <View className="ml-3 mr-2 flex-1">
                 <Text
                   numberOfLines={1}
-                  className="text-sm font-bold text-[#173F35]">
+                  className="text-sm font-extrabold text-[#153F31]">
                   {product.name}
                 </Text>
-                <Text className="mt-1 text-xs text-[#8A8F8B]">
+                <Text
+                  numberOfLines={1}
+                  className="mt-0.5 text-xs text-[#6B7280]">
                   {product.category || product.cat || 'Jewellery'}
                   {product.total_stock !== undefined
                     ? ` · ${product.total_stock} in stock`
                     : ''}
                 </Text>
               </View>
-              <Text className="text-sm font-extrabold text-[#173F35]">
+              <Text className="text-sm font-extrabold text-[#153F31]">
                 {formatCurrency(
                   product.final_selling_price ??
                     product.offer_price ??
@@ -1112,7 +1134,7 @@ export default function Home({ onNavigate }: HomeProps) {
             </View>
           ))
         ) : (
-          <Text className="py-3 text-sm text-[#9CA3AF]">
+          <Text className="px-4 py-5 text-sm text-[#8A8F8B]">
             No products found.
           </Text>
         )}
@@ -1132,10 +1154,10 @@ export default function Home({ onNavigate }: HomeProps) {
             key={label}
             accessibilityRole="button"
             onPress={() => onNavigate(tab)}
-            className="min-h-[82px] flex-1 items-center justify-center rounded-[22px] border-2 border-[#D8AB29] bg-[#003B2D] px-2 py-1.5 shadow-md">
-            <View className="h-full w-full items-center justify-center rounded-[18px] border border-[#F4D166]">
-              <Icon size={29} color="#FFD35C" strokeWidth={2.2} />
-              <Text className="mt-1.5 text-center text-xs font-bold text-white">
+            className="h-[72px] flex-1 items-center justify-center rounded-[22px] border-2 border-[#D8AB29] bg-[#003B2D] px-2 py-1.5 shadow-md">
+            <View className="flex-1 self-stretch items-center justify-center rounded-[18px] border border-[#F4D166]">
+              <Icon size={25} color="#FFD35C" strokeWidth={2.2} />
+              <Text className="mt-1 text-center text-xs font-bold text-white">
                 {label}
               </Text>
             </View>
