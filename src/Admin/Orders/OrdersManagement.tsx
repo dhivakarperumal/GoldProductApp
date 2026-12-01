@@ -1849,21 +1849,21 @@ export default function OrdersManagement({
           {billFormStep === 'products' && !billDraft.tackOrder ? (
             <View
               testID="billing-progress-actions"
-              className="mb-4 flex-row items-stretch gap-2">
+              className="mx-2 mb-4 flex-row items-stretch gap-2">
               <View
                 testID="billing-step-progress"
                 style={{ flex: 1.5 }}
-                className="min-h-16 justify-center rounded-xl bg-[#EAF3EF] px-3 py-2">
+                className="min-h-14 justify-center rounded-xl bg-[#EAF3EF] px-3 py-1.5">
                 <Text numberOfLines={1} className="text-[11px] font-extrabold text-[#07564B]">
                   Step 1 of 2 · Products
                 </Text>
                 <View className="mt-1 flex-row items-center">
                   <Text
-                    numberOfLines={2}
+                    numberOfLines={1}
                     className="mr-1 flex-1 text-[10px] leading-4 text-[#52645F]">
-                    Choose products and review quantities.
+                    Choose products
                   </Text>
-                  <Text className="shrink-0 rounded-full bg-white px-2 py-1 text-[9px] font-extrabold text-[#07564B]">
+                  <Text className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[9px] font-extrabold text-[#07564B]">
                     {billDraft.items.length} product{billDraft.items.length === 1 ? '' : 's'}
                   </Text>
                 </View>
@@ -1874,11 +1874,11 @@ export default function OrdersManagement({
                 accessibilityLabel="View billing cards"
                 onPress={returnToBillsList}
                 style={{ flex: 1 }}
-                className="min-h-16 flex-row items-center justify-center rounded-xl border border-[#07564B] bg-white px-2">
-                <FileText size={15} color="#07564B" />
+                className="min-h-14 flex-row items-center justify-center rounded-xl border border-[#07564B] bg-white px-2">
+                <FileText size={14} color="#07564B" />
                 <Text
                   numberOfLines={2}
-                  className="ml-1.5 flex-1 text-center text-[10px] font-extrabold text-[#07564B]">
+                  className="ml-1 flex-1 text-center text-[9px] font-extrabold text-[#07564B]">
                   View billing cards
                 </Text>
               </Pressable>
