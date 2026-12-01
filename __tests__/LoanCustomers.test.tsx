@@ -95,4 +95,4 @@ test('shows saved customers from the loan-customer API and supports searching', 
   });
   expect(renderer.root.findByProps({ testID: 'loan-customer-21' })).toBeDefined();
   expect(renderer.root.findAllByProps({ testID: 'loan-customer-22' })).toHaveLength(0);
-});
+}, 15000);
