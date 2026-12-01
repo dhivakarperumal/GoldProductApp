@@ -128,7 +128,7 @@ const OPTIONS: Array<{
 ];
 
 const styles = StyleSheet.create({
-  optionCard: { height: 104 },
+  optionCard: { height: 72 },
 });
 
 export default function More({ onNavigate }: Props) {

@@ -80,7 +80,7 @@ test('renders More menu option cards at a consistent height', () => {
   );
   expect(cards.length).toBeGreaterThan(1);
   expect(cards.map(card => card.props.style.height)).toEqual(
-    cards.map(() => 104),
+    cards.map(() => 72),
   );
   expect(
     cards.every(card =>
