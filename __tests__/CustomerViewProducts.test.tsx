@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import { Text } from 'react-native';
 import CustomerViewProducts from '../src/Admin/More/CustomerViewProducts';
 import CustomerViewProductDetail from '../src/Admin/More/CustomerViewProductDetail';
 
@@ -28,6 +29,7 @@ test('loads the catalog and opens the selected product detail', async () => {
           metal_type: 'Gold',
           total_stock: 2,
           mrp: 50000,
+          offer_price: 45000,
         },
       ],
       pagination: { totalPages: 1 },
@@ -48,6 +50,13 @@ test('loads the catalog and opens the selected product detail', async () => {
   const card = renderer.root.findByProps({
     testID: 'customer-product-card-7',
   });
+  const cardText = renderer.root
+    .findAllByType(Text)
+    .map(text => text.props.children)
+    .map(children => (Array.isArray(children) ? children.join('') : children))
+    .filter((value): value is string => typeof value === 'string');
+  expect(cardText).toContain('Save 10%');
+  expect(cardText).not.toContain('10% OFF');
   act(() => card.props.onPress());
   expect(onProductPress).toHaveBeenCalledWith(7);
   expect(
