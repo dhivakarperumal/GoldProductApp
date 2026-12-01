@@ -515,6 +515,25 @@ function AppContent() {
     }
   };
 
+  const handleBackToSignIn = async () => {
+    try {
+      await AsyncStorage.removeItem('userToken');
+    } catch (error) {
+      if (__DEV__) {
+        console.warn('[Auth] Could not clear the saved session:', error);
+      }
+    }
+    clearTokenCache();
+    setAccountRole(null);
+    setAdminName('Super Admin');
+    setAdminEmail('');
+    setTodayRegistrationCount(null);
+    setSessionError(null);
+    setAuthScreen('login');
+    setShowWelcomeFromLogin(false);
+    setIsAuthenticated(false);
+  };
+
   const navigateAdminTab = (tab: AdminTab) => {
     setAdminTab(tab);
     setAdminLoanScreen('list');
@@ -765,6 +784,13 @@ function AppContent() {
           className="rounded-xl bg-[#B8860B] px-6 py-3"
         >
           <Text className="font-bold text-white">Retry</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={handleBackToSignIn}
+          className="mt-3 rounded-xl border border-[#B8860B] px-6 py-3"
+        >
+          <Text className="font-bold text-[#8A6812]">Back to sign in</Text>
         </Pressable>
       </View>
     );
