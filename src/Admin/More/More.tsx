@@ -23,7 +23,9 @@ export type MoreScreen =
   | 'categories'
   | 'stockDetails'
   | 'reports'
-  | 'profile';
+  | 'profile'
+  | 'customerViewProducts'
+  | 'customerViewProductDetail';
 
 type Props = { onNavigate: (screen: MoreScreen) => void };
 
@@ -38,6 +40,12 @@ const OPTIONS: Array<{
     title: 'Admin Profile',
     description: 'View your account details.',
     icon: UserRound,
+  },
+  {
+    screen: 'customerViewProducts',
+    title: 'Customer View Products',
+    description: 'Preview your live catalog the way customers see it.',
+    icon: Package,
   },
   {
     screen: 'funds',
@@ -110,6 +118,7 @@ export default function More({ onNavigate }: Props) {
       {OPTIONS.map(({ screen, title, description, icon: Icon }) => (
         <Pressable
           key={screen}
+          testID={`admin-more-option-${screen}`}
           accessibilityRole="button"
           onPress={() => onNavigate(screen)}
           className="mb-3 flex-row items-center rounded-2xl border border-[#ECE7D8] bg-white p-4">

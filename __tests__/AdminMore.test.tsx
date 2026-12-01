@@ -3,7 +3,7 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import More from '../src/Admin/More/More';
 
-test('shows Admin Profile first in More and keeps its navigation', () => {
+test('shows Admin Profile first and Customer View Products below it in More', () => {
   const onNavigate = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
@@ -11,15 +11,26 @@ test('shows Admin Profile first in More and keeps its navigation', () => {
     renderer = ReactTestRenderer.create(<More onNavigate={onNavigate} />);
   });
 
-  const firstOption = renderer.root.findAllByProps({
-    accessibilityRole: 'button',
-  })[0];
+  const firstOption = renderer.root.findByProps({
+    testID: 'admin-more-option-profile',
+  });
   expect(firstOption.findAllByType(Text)[0].props.children).toBe(
     'Admin Profile',
+  );
+  const catalogOption = renderer.root.findByProps({
+    testID: 'admin-more-option-customerViewProducts',
+  });
+  expect(catalogOption.findAllByType(Text)[0].props.children).toBe(
+    'Customer View Products',
   );
 
   act(() => {
     firstOption.props.onPress();
   });
-  expect(onNavigate).toHaveBeenCalledWith('profile');
+  expect(onNavigate).toHaveBeenLastCalledWith('profile');
+
+  act(() => {
+    catalogOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenCalledWith('customerViewProducts');
 });

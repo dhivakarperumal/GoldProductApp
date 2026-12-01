@@ -46,6 +46,8 @@ import ReceiptSettings from './src/Admin/More/ReceiptSettings';
 import Dealers from './src/Admin/More/Dealers';
 import DealerPurchases from './src/Admin/More/DealerPurchases';
 import Reports from './src/Admin/More/Reports';
+import CustomerViewProducts from './src/Admin/More/CustomerViewProducts';
+import CustomerViewProductDetail from './src/Admin/More/CustomerViewProductDetail';
 import InnerHeader from './src/Components/InnerHeader';
 import AdminHeader, {
   AdminDrawerTarget,
@@ -220,6 +222,9 @@ function AppContent() {
     null,
   );
   const [adminMoreScreen, setAdminMoreScreen] = useState<MoreScreen>('home');
+  const [adminCustomerProductId, setAdminCustomerProductId] = useState<
+    number | string | null
+  >(null);
   const [isOrdersFormOpen, setIsOrdersFormOpen] = useState(false);
   const [ordersSectionRequest, setOrdersSectionRequest] = useState<{
     section: OrdersQuickOption;
@@ -538,6 +543,11 @@ function AppContent() {
     setVisitedAdminScreens(current => new Set(current).add(`More:${screen}`));
   };
 
+  const navigateAdminCustomerProduct = (productId: number | string) => {
+    setAdminCustomerProductId(productId);
+    navigateAdminMore('customerViewProductDetail');
+  };
+
   const handleAdminDrawerNavigate = (target: AdminDrawerTarget) => {
     if (target.kind === 'tab') {
       navigateAdminTab(target.tab);
@@ -581,7 +591,11 @@ function AppContent() {
             return true;
           }
           if (adminTab === 'More' && adminMoreScreen !== 'home') {
-            setAdminMoreScreen('home');
+            setAdminMoreScreen(
+              adminMoreScreen === 'customerViewProductDetail'
+                ? 'customerViewProducts'
+                : 'home',
+            );
             return true;
           }
           if (adminTab !== 'Dashboard') {
@@ -1018,6 +1032,34 @@ function AppContent() {
               />
               <AdminProfile onLogout={handleLogout} />
             </>
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-customerViewProducts"
+            visited={visitedAdminScreens.has('More:customerViewProducts')}
+            active={activeAdminScreen === 'More:customerViewProducts'}
+          >
+            <CustomerViewProducts
+              onBack={() => navigateAdminMore('home')}
+              onProductPress={navigateAdminCustomerProduct}
+            />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-customerViewProductDetail"
+            visited={
+              visitedAdminScreens.has('More:customerViewProductDetail') &&
+              adminCustomerProductId !== null
+            }
+            active={
+              activeAdminScreen === 'More:customerViewProductDetail' &&
+              adminCustomerProductId !== null
+            }
+          >
+            {adminCustomerProductId !== null ? (
+              <CustomerViewProductDetail
+                productId={adminCustomerProductId}
+                onBack={() => navigateAdminMore('customerViewProducts')}
+              />
+            ) : null}
           </CachedScreen>
         </SafeAreaView>
 
