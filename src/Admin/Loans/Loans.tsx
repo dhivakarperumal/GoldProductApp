@@ -23,7 +23,6 @@ import {
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
-import CompleteLoan from './CompleteLoan';
 import GoldRelease from './GoldRelease';
 import LoanStatCard from './LoanStatCard';
 import LoanListFilters from './LoanListFilters';
@@ -35,15 +34,13 @@ type LoanSection =
   | 'all'
   | 'overdue'
   | 'renewal'
-  | 'goldRelease'
-  | 'complete';
+  | 'goldRelease';
 
 const LOAN_SECTIONS: { value: LoanSection; label: string }[] = [
   { value: 'all', label: 'All Loans' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'renewal', label: 'Renewal' },
   { value: 'goldRelease', label: 'Gold Release' },
-  { value: 'complete', label: 'Complete Loan' },
 ];
 
 type Loan = {
@@ -145,7 +142,7 @@ export default function Loans({
   });
   const [statusFilter, setStatusFilter] = useState('All');
   const [showCreateOptions, setShowCreateOptions] = useState(false);
-  const [activeSection, setActiveSection] = useState<LoanSection>('all');
+  const [activeSection, setActiveSection] = useState<LoanSection>('overdue');
   const [actionLoanId, setActionLoanId] = useState<number | string | null>(null);
 
   const loadLoans = useCallback(async () => {
@@ -643,7 +640,7 @@ export default function Loans({
       ) : activeSection === 'goldRelease' ? (
         <GoldRelease />
       ) : (
-        <CompleteLoan />
+        null
       )}
     </View>
   );

@@ -28,6 +28,7 @@ import Register from './src/Auth/Register';
 import AdminHome from './src/Admin/Home/Home';
 import OrdersManagement from './src/Admin/Orders/OrdersManagement';
 import AdminLoans from './src/Admin/Loans/Loans';
+import CompleteLoan from './src/Admin/Loans/CompleteLoan';
 import CreateLoan from './src/Admin/Loans/CreateLoan';
 import CreateCustomer from './src/Admin/Loans/CreateCustomer';
 import LoanDetails from './src/Admin/Loans/LoanDetails';
@@ -1034,6 +1035,20 @@ function AppContent() {
             active={activeAdminScreen === 'More:reports'}
           >
             <Reports onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-completeLoans"
+            visited={visitedAdminScreens.has('More:completeLoans')}
+            active={activeAdminScreen === 'More:completeLoans'}
+          >
+            <>
+              <InnerHeader
+                title="Complete Loan"
+                sectionLabel="More"
+                onBack={() => navigateAdminMore('home')}
+              />
+              <CompleteLoan />
+            </>
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-profile"

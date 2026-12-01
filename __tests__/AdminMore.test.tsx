@@ -27,6 +27,12 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
     testID: 'admin-more-option-billing',
   });
   expect(billingOption.findAllByType(Text)[0].props.children).toBe('Billing');
+  const completeLoansOption = renderer.root.findByProps({
+    testID: 'admin-more-option-completeLoans',
+  });
+  expect(completeLoansOption.findAllByType(Text)[0].props.children).toBe(
+    'Complete Loan',
+  );
 
   act(() => {
     firstOption.props.onPress();
@@ -42,4 +48,9 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
     billingOption.props.onPress();
   });
   expect(onNavigate).toHaveBeenLastCalledWith('billing');
+
+  act(() => {
+    completeLoansOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('completeLoans');
 });
