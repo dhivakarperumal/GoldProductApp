@@ -540,3 +540,68 @@ test('renders Billing with a Back to More header when opened from More', async (
 
   act(() => renderer.unmount());
 });
+
+test('shows Next Details in the billing Selected products modal and navigates to customer details', async () => {
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/products/mine'
+        ? {
+            data: {
+              products: [
+                {
+                  id: 14,
+                  name: 'Necklace',
+                  product_code: 'GO-14',
+                  category: 'Necklace',
+                  metal_type: 'Gold',
+                  purity: '22K',
+                  net_weight: '20',
+                  status: 'Active',
+                },
+              ],
+              pagination: { totalPages: 1 },
+            },
+          }
+        : { data: [] },
+    ),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement requestedSection="billing" sectionRequestKey={1} />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Add Necklace to bill' })
+      .props.onPress();
+  });
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'billing-view-selected-products' })
+      .props.onPress();
+  });
+
+  const nextDetailsButton = renderer.root.findByProps({
+    testID: 'billing-selected-products-next',
+  });
+  expect(nextDetailsButton.props.disabled).toBe(false);
+
+  await act(async () => {
+    nextDetailsButton.props.onPress();
+  });
+
+  expect(
+    renderer.root.findByProps({ testID: 'billing-customer-details' }),
+  ).toBeDefined();
+
+  act(() => renderer.unmount());
+});

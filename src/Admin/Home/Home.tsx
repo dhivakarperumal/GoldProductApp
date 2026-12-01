@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  ImageBackground,
   Modal,
   Pressable,
   RefreshControl,
@@ -673,6 +674,72 @@ export default function Home({ onNavigate }: HomeProps) {
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
       }>
+      <ImageBackground
+        source={require('../../Assert/Images/admindashboard.png')}
+        resizeMode="cover"
+        className="mb-5 h-[150px] overflow-hidden rounded-3xl">
+        <View className="h-full w-[78%] justify-center pl-4 pr-1">
+          <Text className="text-base font-bold text-[#173F35]">
+            Welcome to
+          </Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            className="mt-1 text-[27px] font-extrabold text-[#171717]">
+            Admin Dashboard
+          </Text>
+          <Text
+            numberOfLines={2}
+            className="mt-1 text-[13px] leading-[18px] text-[#202020]">
+            Your shop overview, inventory, and gold loan activity.
+          </Text>
+        </View>
+      </ImageBackground>
+
+      {accountPlan ? (
+        <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
+          <View className="flex-row items-start justify-between">
+            <View className="flex-1 pr-3">
+              <Text className="text-[11px] font-bold uppercase tracking-[0.8px] text-[#8A6A17]">
+                Subscription
+              </Text>
+              <Text className="mt-1 text-base font-extrabold text-[#173F35]">
+                {accountPlan.plan_name || 'Shop plan'}
+              </Text>
+              <Text className="mt-1 text-xs text-[#64748B]">
+                {accountPlan.account_end_date
+                  ? `${isActiveTrial ? 'Trial ends' : 'Valid through'} ${formatDate(accountPlan.account_end_date)}`
+                  : accountPlan.payment_status?.toLowerCase() === 'paid'
+                    ? 'Paid subscription'
+                    : 'Trial account'}
+              </Text>
+            </View>
+            <View className="rounded-full bg-[#ECFDF5] px-3 py-1.5">
+              <Text className="text-[10px] font-bold uppercase text-[#08745D]">
+                {isActiveTrial
+                  ? Number.isFinite(trialDaysRemaining)
+                    ? `${trialDaysRemaining} days left`
+                    : 'Trial'
+                  : accountPlan.payment_status?.toLowerCase() === 'paid'
+                    ? 'Paid'
+                    : accountPlan.account_plan_type || 'Active'}
+              </Text>
+            </View>
+          </View>
+          {isActiveTrial ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setDismissedTrialReminderKey(trialReminderKey);
+                setSubscriptionCheckoutVisible(true);
+              }}
+              className="mt-4 min-h-11 flex-row items-center justify-center rounded-xl bg-[#07564B] px-4">
+              <Text className="text-sm font-bold text-white">Subscribe now</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
       {errorMessage ? (
         <View className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3">
           <Text className="text-sm text-[#991B1B]">{errorMessage}</Text>
@@ -691,6 +758,55 @@ export default function Home({ onNavigate }: HomeProps) {
 
       {loading && !dashboard ? null : (
         <>
+      <View className="mb-3 flex-row items-center">
+        <View className="h-px flex-1 bg-[#D7AA3D]" />
+        <View className="mx-3 h-2 w-2 rotate-45 bg-[#D7AA3D]" />
+        <Text className="text-base font-extrabold text-[#173F35]">Overview</Text>
+        <View className="mx-3 h-2 w-2 rotate-45 bg-[#D7AA3D]" />
+        <View className="h-px flex-1 bg-[#D7AA3D]" />
+      </View>
+      <Text className="mb-3 -mt-2 text-center text-xs text-[#8A8F8B]">
+        Track your key numbers
+      </Text>
+      <View className="mb-5 flex-row flex-wrap gap-3">
+        {(dashboard?.stats || []).map(metric => (
+          <MetricCard key={metric.id} metric={metric} />
+        ))}
+      </View>
+
+      <View className="mb-5 rounded-2xl bg-[#003B3B] p-4">
+        <View className="mb-3 flex-row items-center">
+          <Gem size={18} color="#F5C45E" />
+          <Text className="ml-2 text-base font-bold text-white">
+            Precious Metal Rates
+          </Text>
+        </View>
+        {goldRates.length > 0 ? (
+          <View className="flex-row flex-wrap gap-2">
+            {goldRates.map(rate => (
+              <View
+                key={`${rate.metal_type}-${rate.purity}`}
+                className="min-w-[30%] flex-1 rounded-xl border border-white/10 bg-white/10 p-3">
+                <Text className="text-[10px] font-semibold text-[#DCE8E4]">
+                  {rate.metal_type} · {rate.purity}
+                </Text>
+                <Text className="mt-1 text-sm font-extrabold text-white">
+                  {formatCurrency(rate.rate_per_unit ?? rate.rate_per_gram)}
+                  <Text className="text-[10px] font-medium text-[#DCE8E4]">
+                    {' '}
+                    /{rate.rate_unit === 'carat' ? 'ct' : 'g'}
+                  </Text>
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text className="text-sm text-[#DCE8E4]">
+            No active metal rates are configured.
+          </Text>
+        )}
+      </View>
+
       <View
         testID="dashboard-revenue-card"
         className="mb-4 overflow-hidden rounded-[26px] border border-[#EBAF22] bg-[#FFF9EC] shadow-md">
@@ -958,6 +1074,48 @@ export default function Home({ onNavigate }: HomeProps) {
         )}
       </View>
 
+      <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
+        <View className="mb-3 flex-row items-center justify-between">
+          <Text className="text-base font-bold text-[#173F35]">
+            Latest Products
+          </Text>
+          <Package size={18} color="#A77B15" />
+        </View>
+        {products.length > 0 ? (
+          products.map(product => (
+            <View
+              key={product.id}
+              className="flex-row items-center justify-between border-b border-[#F1F2EE] py-3 last:border-b-0">
+              <View className="flex-1 pr-3">
+                <Text
+                  numberOfLines={1}
+                  className="text-sm font-bold text-[#173F35]">
+                  {product.name}
+                </Text>
+                <Text className="mt-1 text-xs text-[#8A8F8B]">
+                  {product.category || product.cat || 'Jewellery'}
+                  {product.total_stock !== undefined
+                    ? ` · ${product.total_stock} in stock`
+                    : ''}
+                </Text>
+              </View>
+              <Text className="text-sm font-extrabold text-[#173F35]">
+                {formatCurrency(
+                  product.final_selling_price ??
+                    product.offer_price ??
+                    product.mrp ??
+                    product.price,
+                )}
+              </Text>
+            </View>
+          ))
+        ) : (
+          <Text className="py-3 text-sm text-[#9CA3AF]">
+            No products found.
+          </Text>
+        )}
+      </View>
+
       <View className="mb-4 flex-row gap-2">
         {[
           {
@@ -983,164 +1141,6 @@ export default function Home({ onNavigate }: HomeProps) {
         ))}
       </View>
 
-      <View
-        testID="dashboard-latest-products-card"
-        className="mb-4 overflow-hidden rounded-[26px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
-        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
-          <View className="flex-row items-center">
-            <View className="mr-3 h-10 w-10 items-center justify-center rounded-full border border-[#DDAF36] bg-[#0A513A]">
-              <Package size={21} color="#FFE08A" />
-            </View>
-            <Text className="text-lg font-extrabold text-white">
-              Latest Products
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onNavigate('Products')}
-            className="flex-row items-center">
-            <Text className="mr-1 text-xs font-bold text-[#FFE08A]">
-              View all
-            </Text>
-            <ArrowRight size={17} color="#FFE08A" />
-          </Pressable>
-        </View>
-        {products.length > 0 ? (
-          products.map((product, index) => (
-            <View
-              key={product.id}
-              className={`flex-row items-center bg-[#FFF9EC] px-3 py-2.5 ${
-                index < products.length - 1
-                  ? 'border-b border-[#F1DDA9]'
-                  : ''
-              }`}>
-              <View className="h-11 w-11 items-center justify-center rounded-full border border-[#F1D89A] bg-[#FFF0C9]">
-                <Gem size={22} color="#B98716" />
-              </View>
-              <View className="ml-3 mr-2 flex-1">
-                <Text
-                  numberOfLines={1}
-                  className="text-sm font-extrabold text-[#153F31]">
-                  {product.name}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  className="mt-0.5 text-xs text-[#6B7280]">
-                  {product.category || product.cat || 'Jewellery'}
-                  {product.total_stock !== undefined
-                    ? ` · ${product.total_stock} in stock`
-                    : ''}
-                </Text>
-              </View>
-              <Text className="text-sm font-extrabold text-[#153F31]">
-                {formatCurrency(
-                  product.final_selling_price ??
-                    product.offer_price ??
-                    product.mrp ??
-                    product.price,
-                )}
-              </Text>
-            </View>
-          ))
-        ) : (
-          <Text className="px-4 py-5 text-sm text-[#8A8F8B]">
-            No products found.
-          </Text>
-        )}
-      </View>
-
-      <View className="mb-3 flex-row items-center">
-        <View className="h-px flex-1 bg-[#D7AA3D]" />
-        <View className="mx-3 h-2 w-2 rotate-45 bg-[#D7AA3D]" />
-        <Text className="text-base font-extrabold text-[#173F35]">Overview</Text>
-        <View className="mx-3 h-2 w-2 rotate-45 bg-[#D7AA3D]" />
-        <View className="h-px flex-1 bg-[#D7AA3D]" />
-      </View>
-      <Text className="mb-3 -mt-2 text-center text-xs text-[#8A8F8B]">
-        Track your key numbers
-      </Text>
-      <View className="mb-5 flex-row flex-wrap gap-3">
-        {(dashboard?.stats || []).map(metric => (
-          <MetricCard key={metric.id} metric={metric} />
-        ))}
-      </View>
-
-      <View className="mb-5 rounded-2xl bg-[#003B3B] p-4">
-        <View className="mb-3 flex-row items-center">
-          <Gem size={18} color="#F5C45E" />
-          <Text className="ml-2 text-base font-bold text-white">
-            Precious Metal Rates
-          </Text>
-        </View>
-        {goldRates.length > 0 ? (
-          <View className="flex-row flex-wrap gap-2">
-            {goldRates.map(rate => (
-              <View
-                key={`${rate.metal_type}-${rate.purity}`}
-                className="min-w-[30%] flex-1 rounded-xl border border-white/10 bg-white/10 p-3">
-                <Text className="text-[10px] font-semibold text-[#DCE8E4]">
-                  {rate.metal_type} · {rate.purity}
-                </Text>
-                <Text className="mt-1 text-sm font-extrabold text-white">
-                  {formatCurrency(rate.rate_per_unit ?? rate.rate_per_gram)}
-                  <Text className="text-[10px] font-medium text-[#DCE8E4]">
-                    {' '}
-                    /{rate.rate_unit === 'carat' ? 'ct' : 'g'}
-                  </Text>
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : (
-          <Text className="text-sm text-[#DCE8E4]">
-            No active metal rates are configured.
-          </Text>
-        )}
-      </View>
-
-      {accountPlan ? (
-        <View className="mb-5 rounded-2xl border border-[#DDBB57] bg-white p-4 shadow-sm">
-          <View className="flex-row items-start justify-between">
-            <View className="flex-1 pr-3">
-              <Text className="text-[11px] font-bold uppercase tracking-[0.8px] text-[#8A6A17]">
-                Subscription
-              </Text>
-              <Text className="mt-1 text-base font-extrabold text-[#173F35]">
-                {accountPlan.plan_name || 'Shop plan'}
-              </Text>
-              <Text className="mt-1 text-xs text-[#64748B]">
-                {accountPlan.account_end_date
-                  ? `${isActiveTrial ? 'Trial ends' : 'Valid through'} ${formatDate(accountPlan.account_end_date)}`
-                  : accountPlan.payment_status?.toLowerCase() === 'paid'
-                    ? 'Paid subscription'
-                    : 'Trial account'}
-              </Text>
-            </View>
-            <View className="rounded-full bg-[#ECFDF5] px-3 py-1.5">
-              <Text className="text-[10px] font-bold uppercase text-[#08745D]">
-                {isActiveTrial
-                  ? Number.isFinite(trialDaysRemaining)
-                    ? `${trialDaysRemaining} days left`
-                    : 'Trial'
-                  : accountPlan.payment_status?.toLowerCase() === 'paid'
-                    ? 'Paid'
-                    : accountPlan.account_plan_type || 'Active'}
-              </Text>
-            </View>
-          </View>
-          {isActiveTrial ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setDismissedTrialReminderKey(trialReminderKey);
-                setSubscriptionCheckoutVisible(true);
-              }}
-              className="mt-4 min-h-11 flex-row items-center justify-center rounded-xl bg-[#07564B] px-4">
-              <Text className="text-sm font-bold text-white">Subscribe now</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
         </>
       )}
     </ScrollView>
