@@ -25,7 +25,6 @@ import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import CompleteLoan from './CompleteLoan';
 import GoldRelease from './GoldRelease';
-import KycReview from './KycReview';
 import LoanStatCard from './LoanStatCard';
 import LoanListFilters from './LoanListFilters';
 import LoanRenewal from './LoanRenewal';
@@ -34,7 +33,6 @@ import OverdueLoans from './OverdueLoans';
 
 type LoanSection =
   | 'all'
-  | 'kyc'
   | 'overdue'
   | 'renewal'
   | 'goldRelease'
@@ -42,7 +40,6 @@ type LoanSection =
 
 const LOAN_SECTIONS: { value: LoanSection; label: string }[] = [
   { value: 'all', label: 'All Loans' },
-  { value: 'kyc', label: 'KYC Review' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'renewal', label: 'Renewal' },
   { value: 'goldRelease', label: 'Gold Release' },
@@ -643,8 +640,6 @@ export default function Loans({
         <OverdueLoans />
       ) : activeSection === 'renewal' ? (
         <LoanRenewal />
-      ) : activeSection === 'kyc' ? (
-        <KycReview />
       ) : activeSection === 'goldRelease' ? (
         <GoldRelease />
       ) : (
