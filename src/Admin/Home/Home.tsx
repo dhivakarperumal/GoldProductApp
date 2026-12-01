@@ -11,18 +11,29 @@ import {
   View,
 } from 'react-native';
 import {
+  Activity,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   CalendarDays,
+  CheckCircle2,
   ChartNoAxesColumn,
+  ChevronDown,
   ChevronRight,
+  CircleDollarSign,
+  Clock3,
+  ClipboardList,
   CreditCard,
   Gem,
+  HandCoins,
   IndianRupee,
   LayoutDashboard,
   Package,
+  Settings2,
+  ShoppingBag,
   Store,
   Users,
+  Wallet,
   XCircle,
 } from 'lucide-react-native';
 import Svg, {
@@ -123,6 +134,14 @@ const metricIcons = {
   completed_loans: CalendarDays,
   low_stock_products: XCircle,
 } as const;
+
+const loanStatusDesign = [
+  { key: 'active', label: 'Active', color: '#18A84A', Icon: Activity },
+  { key: 'processing', label: 'Processing', color: '#F1A400', Icon: Settings2 },
+  { key: 'pending', label: 'Pending', color: '#328AF5', Icon: Clock3 },
+  { key: 'overdue', label: 'Overdue', color: '#9145D6', Icon: XCircle },
+  { key: 'completed', label: 'Completed', color: '#18A84A', Icon: CheckCircle2 },
+] as const;
 
 type MetricPalette = {
   start: string;
@@ -242,6 +261,10 @@ function formatDate(value: string | undefined) {
         month: 'short',
         year: 'numeric',
       });
+}
+
+function normalizeStatusLabel(value: string) {
+  return value.toLowerCase().replace(/[^a-z]/g, '');
 }
 
 function getTrialDaysRemaining(accountPlan?: DashboardAccountPlan | null) {
