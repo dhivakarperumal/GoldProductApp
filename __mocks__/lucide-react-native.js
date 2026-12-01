@@ -60,6 +60,7 @@ module.exports = {
   Search: MockIcon,
   Settings2: MockIcon,
   Shapes: MockIcon,
+  Share2: MockIcon,
   ShieldCheck: MockIcon,
   ShoppingBag: MockIcon,
   SlidersHorizontal: MockIcon,

@@ -3,15 +3,18 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  PermissionsAndroid,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { Download, ImageOff, Package, Search } from 'lucide-react-native';
+import { Download, ImageOff, Package, Search, Share2 } from 'lucide-react-native';
 import { generatePDF } from 'react-native-html-to-pdf';
+import ReactNativeBlobUtil from 'react-native-blob-util';
 import Share from 'react-native-share';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
@@ -437,7 +440,7 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
   const [receiptSettings, setReceiptSettings] = useState(DEFAULT_RECEIPT_SETTINGS);
   const [receiptSettingsLoading, setReceiptSettingsLoading] = useState(true);
   const [receiptSettingsError, setReceiptSettingsError] = useState(false);
-  const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [pdfAction, setPdfAction] = useState<'download' | 'share' | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -493,41 +496,95 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
     };
   }, [category, reloadCount, search]);
 
+  const generateCatalogPdf = useCallback(async () => {
+    const fileName = `product-catalog-${new Date()
+      .toISOString()
+      .slice(0, 10)}`;
+    const pdf = await generatePDF({
+      html: catalogPdfHtml(products, receiptSettings, {
+        category,
+        search: search.trim(),
+      }),
+      fileName,
+      shouldPrintBackgrounds: true,
+    });
+    if (!pdf.filePath) {
+      throw new Error('The product catalog PDF could not be generated.');
+    }
+    return { fileName, filePath: pdf.filePath };
+  }, [category, products, receiptSettings, search]);
+
   const handleDownload = useCallback(async () => {
-    if (generatingPdf || !products.length) return;
-    setGeneratingPdf(true);
+    if (pdfAction || !products.length) return;
+    setPdfAction('download');
     try {
-      const fileName = `product-catalog-${new Date()
-        .toISOString()
-        .slice(0, 10)}`;
-      const pdf = await generatePDF({
-        html: catalogPdfHtml(products, receiptSettings, {
-          category,
-          search: search.trim(),
-        }),
-        fileName,
-        shouldPrintBackgrounds: true,
-      });
-      if (!pdf.filePath) {
-        throw new Error('The product catalog PDF could not be generated.');
+      const { fileName, filePath } = await generateCatalogPdf();
+      if (Platform.OS === 'android') {
+        if (Number(Platform.Version) < 29) {
+          const permission = PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE;
+          const permissionResult = await PermissionsAndroid.request(permission);
+          if (permissionResult !== PermissionsAndroid.RESULTS.GRANTED) {
+            throw new Error('Storage permission is required to save the PDF.');
+          }
+        }
+        const savedUri = await ReactNativeBlobUtil.media.copyToMediaStore(
+          {
+            name: `${fileName}.pdf`,
+            mime: 'application/pdf',
+          },
+          'Download',
+          filePath,
+        );
+        if (!savedUri) {
+          throw new Error('The PDF could not be saved to the Downloads folder.');
+        }
+        Alert.alert(
+          'Catalog downloaded',
+          'The PDF was saved to your Downloads folder.',
+        );
+      } else {
+        await Share.open({
+          title: 'Save Product Catalog',
+          subject: 'Product Catalog',
+          url: `file://${filePath}`,
+          type: 'application/pdf',
+          filename: `${fileName}.pdf`,
+          saveToFiles: true,
+          failOnCancel: false,
+        });
       }
+    } catch (error) {
+      Alert.alert(
+        'Could not download catalog PDF',
+        inventoryError(error),
+      );
+    } finally {
+      setPdfAction(null);
+    }
+  }, [generateCatalogPdf, pdfAction, products.length]);
+
+  const handleShare = useCallback(async () => {
+    if (pdfAction || !products.length) return;
+    setPdfAction('share');
+    try {
+      const { fileName, filePath } = await generateCatalogPdf();
       await Share.open({
         title: 'Product Catalog',
         subject: 'Product Catalog',
-        url: `file://${pdf.filePath}`,
+        url: `file://${filePath}`,
         type: 'application/pdf',
         filename: `${fileName}.pdf`,
         failOnCancel: false,
       });
     } catch (error) {
       Alert.alert(
-        'Could not create catalog PDF',
+        'Could not share catalog PDF',
         inventoryError(error),
       );
     } finally {
-      setGeneratingPdf(false);
+      setPdfAction(null);
     }
-  }, [category, generatingPdf, products, receiptSettings, search]);
+  }, [generateCatalogPdf, pdfAction, products.length]);
 
   const displayCategories = useMemo(
     () => [...new Set(categories.map(String))].sort((a, b) => a.localeCompare(b)),
@@ -567,31 +624,58 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
             Browse and download your complete product catalog with images,
             prices, and specifications.
           </Text>
-          <Pressable
-            testID="catalog-download-pdf"
-            accessibilityRole="button"
-            accessibilityLabel="Download PDF Catalog"
-            disabled={
-              loading ||
-              receiptSettingsLoading ||
-              generatingPdf ||
-              products.length === 0
-            }
-            onPress={handleDownload}
-            className="mt-4 min-h-11 flex-row items-center justify-center rounded-xl bg-white px-4 py-2 disabled:opacity-50">
-            {generatingPdf || receiptSettingsLoading ? (
-              <ActivityIndicator size="small" color="#00594F" />
-            ) : (
-              <Download size={17} color="#00594F" />
-            )}
-            <Text className="ml-2 text-sm font-extrabold text-[#00594F]">
-              {generatingPdf
-                ? 'Preparing PDF...'
-                : receiptSettingsLoading
-                  ? 'Loading shop details...'
-                  : 'Download PDF Catalog'}
-            </Text>
-          </Pressable>
+          <View className="mt-4 flex-row gap-2">
+            <Pressable
+              testID="catalog-download-pdf"
+              accessibilityRole="button"
+              accessibilityLabel="Download PDF Catalog"
+              disabled={
+                loading ||
+                receiptSettingsLoading ||
+                pdfAction !== null ||
+                products.length === 0
+              }
+              onPress={handleDownload}
+              className="min-h-11 flex-1 flex-row items-center justify-center rounded-xl bg-white px-3 py-2 disabled:opacity-50">
+              {pdfAction === 'download' || receiptSettingsLoading ? (
+                <ActivityIndicator size="small" color="#00594F" />
+              ) : (
+                <Download size={17} color="#00594F" />
+              )}
+              <Text className="ml-2 text-sm font-extrabold text-[#00594F]">
+                {pdfAction === 'download'
+                  ? 'Saving...'
+                  : receiptSettingsLoading
+                    ? 'Loading...'
+                    : 'Download PDF'}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="catalog-share-pdf"
+              accessibilityRole="button"
+              accessibilityLabel="Share PDF Catalog"
+              disabled={
+                loading ||
+                receiptSettingsLoading ||
+                pdfAction !== null ||
+                products.length === 0
+              }
+              onPress={handleShare}
+              className="min-h-11 flex-1 flex-row items-center justify-center rounded-xl border border-white/60 px-3 py-2 disabled:opacity-50">
+              {pdfAction === 'share' || receiptSettingsLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Share2 size={17} color="#FFFFFF" />
+              )}
+              <Text className="ml-2 text-sm font-extrabold text-white">
+                {pdfAction === 'share'
+                  ? 'Preparing...'
+                  : receiptSettingsLoading
+                    ? 'Loading...'
+                    : 'Share PDF'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {receiptSettingsError ? (
@@ -610,7 +694,7 @@ export default function Catalog({ onBack }: { onBack: () => void }) {
               accessibilityLabel="Search products"
               value={search}
               onChangeText={setSearch}
-              editable={!generatingPdf}
+              editable={pdfAction === null}
               placeholder="Search name, code, category, or purity"
               placeholderTextColor="#9AA39D"
               className="ml-2 min-w-0 flex-1 py-2 text-sm text-[#173F35]"
