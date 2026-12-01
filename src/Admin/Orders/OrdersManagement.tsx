@@ -1718,7 +1718,7 @@ export default function OrdersManagement({
                 accessibilityLabel={`Print bill ${bill.invoice_no}`}
                 disabled={printingBillId !== null}
                 onPress={() => printBill(bill)}
-                className="min-h-10 flex-row items-center rounded-lg bg-[#EAF3EF] px-3 disabled:opacity-50">
+                className="min-h-10 flex-row items-center rounded-lg border border-[#D7DED9] bg-white px-3 disabled:opacity-50">
                 {printingBillId === String(bill.id) ? (
                   <ActivityIndicator size="small" color="#07564B" />
                 ) : (
@@ -1743,7 +1743,7 @@ export default function OrdersManagement({
                 testID={`view-bill-${String(bill.id)}`}
                 accessibilityRole="button"
                 onPress={() => setViewingBill(bill)}
-                className="min-h-10 flex-row items-center rounded-lg bg-[#EAF3EF] px-3">
+                className="min-h-10 flex-row items-center rounded-lg bg-[#DDF1E7] px-3">
                 <FileText size={14} color="#07564B" />
                 <Text className="ml-1.5 text-xs font-bold text-[#07564B]">View</Text>
               </Pressable>
