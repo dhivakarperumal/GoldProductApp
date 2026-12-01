@@ -798,36 +798,66 @@ export default function Home({ onNavigate }: HomeProps) {
         ))}
       </View>
 
-      <View className="mb-5 rounded-2xl border-2 border-[#DDBB57] bg-[#FFF0C3] p-4 shadow-md">
-        <View className="mb-3 flex-row items-center">
-          <View className="h-9 w-9 items-center justify-center rounded-xl border border-[#E4C45D] bg-white/40">
-            <Gem size={18} color="#A77B15" />
+      <View className="mb-5 overflow-hidden rounded-[22px] border-2 border-[#DDBB57] bg-[#FFF0C3] shadow-md">
+        <ImageBackground
+          source={require('../../Assert/Images/bottom.png')}
+          resizeMode="cover"
+          className="h-[92px] flex-row items-center px-3">
+          <View className="mr-3 h-12 w-12 items-center justify-center rounded-full border-2 border-[#F1CC52] bg-[#003B2D]/75">
+            <Gem size={30} color="#F6D878" strokeWidth={1.8} />
           </View>
-          <Text className="ml-2 text-base font-bold text-[#4C3A10]">
-            Precious Metal Rates
-          </Text>
-        </View>
+          <View className="flex-1">
+            <Text className="text-lg font-extrabold text-white">
+              Precious <Text className="text-[#FFD75E]">Metal Rates</Text>
+            </Text>
+            <Text className="mt-0.5 text-xs font-medium text-[#FFF0B8]">
+              Live Gold &amp; Silver Rates
+            </Text>
+          </View>
+          <Gem size={38} color="#EFC64D" strokeWidth={1.5} />
+        </ImageBackground>
         {goldRates.length > 0 ? (
-          <View className="flex-row flex-wrap gap-2">
-            {goldRates.map(rate => (
-              <View
-                key={`${rate.metal_type}-${rate.purity}`}
-                className="min-w-[30%] flex-1 rounded-xl border border-[#E4C45D] bg-white/40 p-3 shadow-sm">
-                <Text className="text-[10px] font-semibold text-[#78601D]">
-                  {rate.metal_type} · {rate.purity}
-                </Text>
-                <Text className="mt-1 text-sm font-extrabold text-[#3D3218]">
-                  {formatCurrency(rate.rate_per_unit ?? rate.rate_per_gram)}
-                  <Text className="text-[10px] font-medium text-[#78601D]">
-                    {' '}
-                    /{rate.rate_unit === 'carat' ? 'ct' : 'g'}
-                  </Text>
-                </Text>
-              </View>
-            ))}
+          <View className="flex-row flex-wrap gap-2 p-3">
+            {goldRates.map(rate => {
+              const isSilverTone = /silver|platinum/i.test(rate.metal_type);
+              const iconColor = isSilverTone ? '#68747B' : '#A77B15';
+              return (
+                <View
+                  key={`${rate.metal_type}-${rate.purity}`}
+                  className="min-w-[30%] flex-1 flex-row items-center rounded-2xl border border-[#E7B632] bg-[#FFF8E7] p-2 shadow-sm">
+                  <View
+                    className="h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor: isSilverTone ? '#E8ECEE' : '#FFE8A3',
+                    }}>
+                    <Gem size={19} color={iconColor} strokeWidth={2} />
+                  </View>
+                  <View className="ml-1.5 flex-1">
+                    <Text
+                      numberOfLines={2}
+                      className="text-[9px] font-semibold leading-3 text-[#37453D]">
+                      {rate.metal_type} · {rate.purity}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.65}
+                      className="mt-0.5 text-[13px] font-extrabold text-[#073B2C]">
+                      {formatCurrency(
+                        rate.rate_per_unit ?? rate.rate_per_gram,
+                      )}
+                      <Text className="text-[9px] font-medium text-[#52645F]">
+                        {' '}
+                        /{rate.rate_unit === 'carat' ? 'ct' : 'g'}
+                      </Text>
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
           </View>
         ) : (
-          <Text className="text-sm text-[#78601D]">
+          <Text className="p-4 text-sm text-[#78601D]">
             No active metal rates are configured.
           </Text>
         )}
