@@ -16,7 +16,6 @@ import Svg, {
   Defs,
   LinearGradient,
   Path,
-  RadialGradient,
   Rect,
   Stop,
 } from 'react-native-svg';
@@ -89,113 +88,6 @@ const WELCOME_SLIDE_HEIGHT = 205;
 const CHART_GOLD = '#B8860B';
 const CHART_GOLD_HIGHLIGHT = '#F4C95D';
 
-type MetricPalette = {
-  start: string;
-  middle: string;
-  end: string;
-  glow: string;
-  border: string;
-};
-
-const DEFAULT_METRIC_PALETTE: MetricPalette = {
-  start: '#064439',
-  middle: '#0B7462',
-  end: '#042D27',
-  glow: '#6EE7B7',
-  border: '#E9C46A',
-};
-
-const METRIC_PALETTES = {
-  todayRegistrations: {
-    start: '#04391A',
-    middle: '#0B6E33',
-    end: '#022611',
-    glow: '#6EE7B7',
-    border: '#E9C46A',
-  },
-  todayPayments: {
-    start: '#4F2C00',
-    middle: '#9B5D06',
-    end: '#341B00',
-    glow: '#FDE047',
-    border: '#FFE082',
-  },
-  goldShops: {
-    start: '#043B3F',
-    middle: '#0B7A82',
-    end: '#02272B',
-    glow: '#5EEAD4',
-    border: '#F3CF7A',
-  },
-  activeShops: {
-    start: '#5C1E04',
-    middle: '#A84210',
-    end: '#3B1102',
-    glow: '#FDBA74',
-    border: '#F6D365',
-  },
-  pendingShops: {
-    start: '#0A2558',
-    middle: '#17489E',
-    end: '#06173A',
-    glow: '#60A5FA',
-    border: '#E9C46A',
-  },
-  rejectedShops: {
-    start: '#5A0B1E',
-    middle: '#9E1736',
-    end: '#3B0613',
-    glow: '#FDA4AF',
-    border: '#F3C87A',
-  },
-  registeredUsers: {
-    start: '#1B243B',
-    middle: '#334670',
-    end: '#101626',
-    glow: '#93C5FD',
-    border: '#E9C46A',
-  },
-  activeSubscriptions: {
-    start: '#2E1065',
-    middle: '#5B21B6',
-    end: '#1C0842',
-    glow: '#C4B5FD',
-    border: '#F3CF7A',
-  },
-  expiredSubscriptions: {
-    start: '#580643',
-    middle: '#940F71',
-    end: '#38032B',
-    glow: '#F472B6',
-    border: '#FFE082',
-  },
-  totalRevenue: {
-    start: '#1A1A1D',
-    middle: '#323038',
-    end: '#101014',
-    glow: '#FACC15',
-    border: '#FFE082',
-  },
-} satisfies Record<string, MetricPalette>;
-
-const cardStyles = StyleSheet.create({
-  metricCard: {
-    borderWidth: 1.4,
-    elevation: 5,
-    shadowColor: '#D4A437',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-  },
-  metricIcon: {
-    elevation: 3,
-    shadowColor: '#FFE082',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.55,
-    shadowRadius: 5,
-  },
-});
-
 function formatCount(value: number | undefined) {
   return numberFormatter.format(value || 0);
 }
@@ -204,97 +96,13 @@ function formatCurrency(value: number | undefined) {
   return currencyFormatter.format(value || 0);
 }
 
-function MetricCardArtwork({
-  id,
-  palette,
-}: {
-  id: string;
-  palette: MetricPalette;
-}) {
-  const safeId = id.toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
-  const gradientId = `sa-metric-${safeId}`;
-  const glowId = `${gradientId}-glow`;
-  const goldGlowId = `${gradientId}-gold`;
-  const shineId = `${gradientId}-shine`;
-
-  return (
-    <Svg
-      pointerEvents="none"
-      width="100%"
-      height="100%"
-      viewBox="0 0 200 170"
-      preserveAspectRatio="none"
-      style={StyleSheet.absoluteFill}
-    >
-      <Defs>
-        <LinearGradient id={gradientId} x1="0%" y1="100%" x2="100%" y2="0%">
-          <Stop offset="0%" stopColor={palette.start} />
-          <Stop offset="52%" stopColor={palette.middle} />
-          <Stop offset="100%" stopColor={palette.end} />
-        </LinearGradient>
-        <RadialGradient id={glowId} cx="50%" cy="50%" r="50%">
-          <Stop offset="0%" stopColor={palette.glow} stopOpacity="0.65" />
-          <Stop offset="100%" stopColor={palette.glow} stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient id={goldGlowId} cx="50%" cy="50%" r="50%">
-          <Stop offset="0%" stopColor="#FFF2A6" stopOpacity="0.7" />
-          <Stop offset="48%" stopColor="#F5C451" stopOpacity="0.35" />
-          <Stop offset="100%" stopColor="#F5C451" stopOpacity="0" />
-        </RadialGradient>
-        <LinearGradient id={shineId} x1="0%" y1="100%" x2="100%" y2="0%">
-          <Stop offset="0%" stopColor="#E5970E" stopOpacity="0" />
-          <Stop offset="45%" stopColor="#FFD454" stopOpacity="0.5" />
-          <Stop offset="62%" stopColor="#FFF8D6" stopOpacity="0.82" />
-          <Stop offset="100%" stopColor="#FFF4B0" stopOpacity="0" />
-        </LinearGradient>
-      </Defs>
-      <Rect width="200" height="170" rx="16" fill={`url(#${gradientId})`} />
-      <Circle cx="18" cy="154" r="64" fill={`url(#${glowId})`} opacity="0.52" />
-      <Circle cx="188" cy="20" r="60" fill={`url(#${glowId})`} opacity="0.4" />
-      <Circle cx="188" cy="156" r="54" fill={`url(#${goldGlowId})`} opacity="0.65" />
-      <Path
-        d="M95 178 C134 152 160 120 215 84"
-        fill="none"
-        stroke={`url(#${shineId})`}
-        strokeWidth="22"
-        opacity="0.45"
-      />
-      <Path
-        d="M126 178 C154 154 176 130 215 104"
-        fill="none"
-        stroke="#FFD54B"
-        strokeWidth="6"
-        opacity="0.5"
-      />
-      <Path
-        d="M142 178 C166 156 186 135 215 116"
-        fill="none"
-        stroke="#FFF8D6"
-        strokeWidth="1.5"
-        opacity="0.7"
-      />
-      <Rect
-        x="1"
-        y="1"
-        width="198"
-        height="168"
-        rx="15"
-        fill="none"
-        stroke="#FFE89E"
-        strokeOpacity="0.38"
-        strokeWidth="1.2"
-      />
-    </Svg>
-  );
-}
-
 function MetricCard({
   label,
   value,
   change,
   trend,
   icon: Icon,
-  palette = DEFAULT_METRIC_PALETTE,
+  accent,
   footerLabel = 'Current total',
 }: {
   label: string;
@@ -302,101 +110,113 @@ function MetricCard({
   change?: number;
   trend?: number[];
   icon: typeof Store;
-  palette?: MetricPalette;
+  accent: string;
   footerLabel?: string;
 }) {
   const isPositive = (change || 0) >= 0;
   const showChange = typeof change === 'number';
   const recentTrend = trend?.slice(-6) || [];
   const trendMaximum = Math.max(...recentTrend, 1);
+  const gradientId = `metric-full-${label
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')}`;
 
   return (
     <View
-      className="relative min-h-[154px] flex-1 basis-[145px] overflow-hidden rounded-2xl p-4"
-      style={[
-        cardStyles.metricCard,
-        { backgroundColor: palette.start, borderColor: palette.border },
-      ]}
+      className="relative min-h-[148px] flex-1 basis-[145px] overflow-hidden rounded-2xl border border-white/20 p-4 shadow-sm"
+      style={{ backgroundColor: accent }}
     >
-      <MetricCardArtwork id={label} palette={palette} />
-      <View className="relative flex-1 justify-between">
-        <View>
-          <View className="flex-row items-start justify-between">
-            <Text className="flex-1 pr-2 text-[10px] font-extrabold uppercase leading-4 tracking-[0.8px] text-[#E6F0EC]">
-              {label}
-            </Text>
-            <View
-              className="h-10 w-10 items-center justify-center rounded-xl border border-[#FFE082]/60 bg-black/25"
-              style={cardStyles.metricIcon}
-            >
-              <Icon size={19} color="#FFE58F" strokeWidth={2.2} />
-            </View>
-          </View>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-            className="mt-3 text-[26px] font-black leading-8 tracking-tight text-[#FFF3C4]"
-          >
-            {value}
+      <Svg
+        pointerEvents="none"
+        width="100%"
+        height="100%"
+        viewBox="0 0 200 160"
+        preserveAspectRatio="none"
+        style={StyleSheet.absoluteFill}
+      >
+        <Defs>
+          <LinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.14" />
+            <Stop offset="48%" stopColor="#000000" stopOpacity="0" />
+            <Stop offset="100%" stopColor="#000000" stopOpacity="0.32" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="200" height="160" fill={accent} />
+        <Rect width="200" height="160" fill={`url(#${gradientId})`} />
+        <Path
+          d="M92 0 C118 54 84 108 62 160 L200 160 L200 0 Z"
+          fill="#000000"
+          fillOpacity="0.12"
+        />
+        <Circle cx="180" cy="24" r="46" fill="#FFFFFF" fillOpacity="0.12" />
+        <Circle cx="176" cy="144" r="44" fill="#000000" fillOpacity="0.14" />
+      </Svg>
+      <View className="relative">
+        <View className="flex-row items-start justify-between">
+          <Text className="flex-1 pr-2 text-[10px] font-extrabold uppercase leading-4 tracking-[0.8px] text-white/85">
+            {label}
           </Text>
+          <View className="h-10 w-10 items-center justify-center rounded-xl border border-white/25 bg-white/15">
+            <Icon size={19} color="#FFFFFF" strokeWidth={2.2} />
+          </View>
         </View>
-        <View className="mt-3">
-          {showChange ? (
-            <View className="self-start flex-row items-center rounded-full border border-white/15 bg-black/25 px-2.5 py-1">
-              <View
-                className={`h-4 w-4 items-center justify-center rounded-full ${
-                  isPositive ? 'bg-[#10B981]' : 'bg-[#EF4444]'
-                }`}
-              >
-                {isPositive ? (
-                  <ArrowUpRight size={11} color="#FFFFFF" strokeWidth={2.8} />
-                ) : (
-                  <ArrowDownRight size={11} color="#FFFFFF" strokeWidth={2.8} />
-                )}
-              </View>
-              <Text
-                className={`ml-1.5 text-[10px] font-extrabold ${
-                  isPositive ? 'text-[#A7F3D0]' : 'text-[#FECACA]'
-                }`}
-              >
-                {change > 0 ? '+' : ''}
-                {change.toFixed(1)}%
-              </Text>
-            </View>
-          ) : (
-            <View className="self-start flex-row items-center rounded-full border border-white/10 bg-black/20 px-2.5 py-1">
-              <View
-                className="mr-1.5 h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: palette.glow }}
-              />
-              <Text className="text-[10px] font-semibold text-[#E2ECE8]">
-                {footerLabel}
-              </Text>
-            </View>
-          )}
-          {recentTrend.length > 0 ? (
-            <View
-              accessibilityRole="image"
-              accessibilityLabel={`Recent trend for ${label}`}
-              className="mt-3 h-7 flex-row items-end gap-1"
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          className="mt-3 text-[26px] font-black leading-8 tracking-tight text-white"
+        >
+          {value}
+        </Text>
+        {showChange ? (
+          <View
+            className={`mt-3 self-start flex-row items-center rounded-full px-2.5 py-1 ${
+              isPositive ? 'bg-[#E8F7EF]' : 'bg-[#FFF1F2]'
+            }`}
+          >
+            {isPositive ? (
+              <ArrowUpRight size={13} color="#059669" />
+            ) : (
+              <ArrowDownRight size={13} color="#DC2626" />
+            )}
+            <Text
+              className={`ml-1 text-[10px] font-extrabold ${
+                isPositive ? 'text-[#059669]' : 'text-[#DC2626]'
+              }`}
             >
-              {recentTrend.map((point, index) => (
-                <View
-                  key={`${label}-trend-${index}`}
-                  className={`flex-1 rounded-t-sm ${
-                    index === recentTrend.length - 1
-                      ? 'bg-[#FFE58F]'
-                      : 'bg-[#FFE58F]/45'
-                  }`}
-                  style={{
-                    height: Math.max((point / trendMaximum) * 28, 2),
-                  }}
-                />
-              ))}
-            </View>
-          ) : null}
-        </View>
+              {change > 0 ? '+' : ''}
+              {change.toFixed(1)}%
+            </Text>
+          </View>
+        ) : (
+          <View className="mt-3 flex-row items-center">
+            <View className="mr-1.5 h-1.5 w-1.5 rounded-full bg-white/85" />
+            <Text className="text-[10px] font-semibold text-white/85">
+              {footerLabel}
+            </Text>
+          </View>
+        )}
+        {recentTrend.length > 0 ? (
+          <View
+            accessibilityRole="image"
+            accessibilityLabel={`Recent trend for ${label}`}
+            className="mt-3 h-7 flex-row items-end gap-1"
+          >
+            {recentTrend.map((point, index) => (
+              <View
+                key={`${label}-trend-${index}`}
+                className={`flex-1 rounded-t-sm ${
+                  index === recentTrend.length - 1
+                    ? 'bg-white'
+                    : 'bg-white/45'
+                }`}
+                style={{
+                  height: Math.max((point / trendMaximum) * 28, 2),
+                }}
+              />
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -568,7 +388,7 @@ export default function Home({
           : formatCount(todayRegistrationCount),
       footerLabel: 'Today',
       icon: ClipboardList,
-      palette: METRIC_PALETTES.todayRegistrations,
+      accent: '#0B6E3D',
     },
     {
       label: "Today's subscription payments",
@@ -578,7 +398,7 @@ export default function Home({
           : formatCurrency(todaySubscriptionPayments),
       footerLabel: 'Paid today',
       icon: CreditCard,
-      palette: METRIC_PALETTES.todayPayments,
+      accent: '#B8860B',
     },
     {
       label: 'Gold Shops',
@@ -586,32 +406,32 @@ export default function Home({
       change: stats?.changes?.totalGoldShops,
       trend: registrationTrend,
       icon: Store,
-      palette: METRIC_PALETTES.goldShops,
+      accent: '#07564B',
     },
     {
       label: 'Active Shops',
       value: formatCount(stats?.activeGoldShops),
       icon: Building2,
-      palette: METRIC_PALETTES.activeShops,
+      accent: '#C2590A',
     },
     {
       label: 'Pending Shops',
       value: formatCount(stats?.pendingGoldShops),
       icon: Clock3,
-      palette: METRIC_PALETTES.pendingShops,
+      accent: '#1D4ED8',
     },
     {
       label: 'Rejected Shops',
       value: formatCount(stats?.rejectedGoldShops),
       icon: XCircle,
-      palette: METRIC_PALETTES.rejectedShops,
+      accent: '#9F1239',
     },
     {
       label: 'Registered Users',
       value: formatCount(stats?.totalUsers),
       change: stats?.changes?.totalUsers,
       icon: Users,
-      palette: METRIC_PALETTES.registeredUsers,
+      accent: '#334155',
     },
     {
       label: 'Active Subscriptions',
@@ -619,13 +439,13 @@ export default function Home({
       change: stats?.changes?.activeSubscriptions,
       trend: subscriptionTrend,
       icon: ShieldCheck,
-      palette: METRIC_PALETTES.activeSubscriptions,
+      accent: '#6D28D9',
     },
     {
       label: 'Expired Subscriptions',
       value: formatCount(stats?.expiredSubscriptions),
       icon: CalendarDays,
-      palette: METRIC_PALETTES.expiredSubscriptions,
+      accent: '#86198F',
     },
     {
       label: 'Total Revenue',
@@ -633,7 +453,7 @@ export default function Home({
       change: stats?.changes?.totalRevenue,
       trend: revenueTrend,
       icon: IndianRupee,
-      palette: METRIC_PALETTES.totalRevenue,
+      accent: '#1F2937',
     },
   ];
   const welcomeSlides = [
