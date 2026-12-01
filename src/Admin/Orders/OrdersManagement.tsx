@@ -3267,15 +3267,28 @@ export default function OrdersManagement({
                   )}
                 </Text>
               </View>
-              {selectedProductsModal === 'orders' ? (
+              {selectedProductsModal ? (
                 <Pressable
-                  testID="take-order-selected-products-next"
+                  testID={
+                    selectedProductsModal === 'billing'
+                      ? 'billing-selected-products-next'
+                      : 'take-order-selected-products-next'
+                  }
                   accessibilityRole="button"
                   accessibilityLabel="Next details"
-                  disabled={orderDraft.items.length === 0}
+                  disabled={
+                    selectedProductsModal === 'billing'
+                      ? billDraft.items.length === 0
+                      : orderDraft.items.length === 0
+                  }
                   onPress={() => {
+                    const target = selectedProductsModal;
                     setSelectedProductsModal(null);
-                    setOrderFormStep('details');
+                    if (target === 'billing') {
+                      setBillFormStep('details');
+                    } else {
+                      setOrderFormStep('details');
+                    }
                   }}
                   className="min-h-11 flex-row items-center justify-center rounded-xl bg-white px-4 disabled:opacity-50">
                   <Text className="text-sm font-extrabold text-[#07564B]">
