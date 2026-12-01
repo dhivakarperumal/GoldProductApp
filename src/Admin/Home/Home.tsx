@@ -774,10 +774,12 @@ export default function Home({ onNavigate }: HomeProps) {
         ))}
       </View>
 
-      <View className="mb-5 rounded-2xl bg-[#003B3B] p-4">
+      <View className="mb-5 rounded-2xl border-2 border-[#DDBB57] bg-[#FFF0C3] p-4 shadow-md">
         <View className="mb-3 flex-row items-center">
-          <Gem size={18} color="#F5C45E" />
-          <Text className="ml-2 text-base font-bold text-white">
+          <View className="h-9 w-9 items-center justify-center rounded-xl border border-[#E4C45D] bg-white/40">
+            <Gem size={18} color="#A77B15" />
+          </View>
+          <Text className="ml-2 text-base font-bold text-[#4C3A10]">
             Precious Metal Rates
           </Text>
         </View>
@@ -786,13 +788,13 @@ export default function Home({ onNavigate }: HomeProps) {
             {goldRates.map(rate => (
               <View
                 key={`${rate.metal_type}-${rate.purity}`}
-                className="min-w-[30%] flex-1 rounded-xl border border-white/10 bg-white/10 p-3">
-                <Text className="text-[10px] font-semibold text-[#DCE8E4]">
+                className="min-w-[30%] flex-1 rounded-xl border border-[#E4C45D] bg-white/40 p-3 shadow-sm">
+                <Text className="text-[10px] font-semibold text-[#78601D]">
                   {rate.metal_type} · {rate.purity}
                 </Text>
-                <Text className="mt-1 text-sm font-extrabold text-white">
+                <Text className="mt-1 text-sm font-extrabold text-[#3D3218]">
                   {formatCurrency(rate.rate_per_unit ?? rate.rate_per_gram)}
-                  <Text className="text-[10px] font-medium text-[#DCE8E4]">
+                  <Text className="text-[10px] font-medium text-[#78601D]">
                     {' '}
                     /{rate.rate_unit === 'carat' ? 'ct' : 'g'}
                   </Text>
@@ -801,7 +803,7 @@ export default function Home({ onNavigate }: HomeProps) {
             ))}
           </View>
         ) : (
-          <Text className="text-sm text-[#DCE8E4]">
+          <Text className="text-sm text-[#78601D]">
             No active metal rates are configured.
           </Text>
         )}
