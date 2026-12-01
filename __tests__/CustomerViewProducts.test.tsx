@@ -50,6 +50,20 @@ test('loads the catalog and opens the selected product detail', async () => {
   });
   act(() => card.props.onPress());
   expect(onProductPress).toHaveBeenCalledWith(7);
+  expect(
+    renderer.root.findAllByProps({
+      testID: 'customer-products-sort-price-low',
+    }),
+  ).toHaveLength(0);
+  act(() => {
+    renderer.root
+      .findByProps({ testID: 'customer-products-filter-button' })
+      .props.onPress();
+  });
+  expect(renderer.root.findByProps({ testID: 'filter-sheet-header' })).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({ children: 'Price: low to high' }).length,
+  ).toBeGreaterThan(0);
   act(() => renderer.unmount());
 });
 

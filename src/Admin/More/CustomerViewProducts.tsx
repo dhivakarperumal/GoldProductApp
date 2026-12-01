@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import {
+  ArrowUpRight,
   BadgePercent,
   ChevronLeft,
   ChevronRight,
@@ -16,7 +17,6 @@ import {
   PackageCheck,
   Search,
   Sparkles,
-  Star,
 } from 'lucide-react-native';
 import InnerHeader from '../../Components/InnerHeader';
 import api from '../../api';
@@ -315,7 +315,8 @@ export default function CustomerViewProducts({
     Number(Boolean(offerThreshold)) +
     Number(Boolean(minimumRating)) +
     Number(Boolean(availability)) +
-    Number(minimumPrice !== null || maximumPrice !== null);
+    Number(minimumPrice !== null || maximumPrice !== null) +
+    Number(sortBy !== 'newest');
   const hasActiveFilters = activeFilterCount > 0;
 
   const resetFilters = () => {
@@ -412,31 +413,6 @@ export default function CustomerViewProducts({
             activeFilterCount={activeFilterCount}
             testIDPrefix="customer-products"
           />
-          <View className="flex-row items-center">
-            <Text className="mr-2 text-xs font-bold text-[#6B7E76]">
-              Sort:
-            </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {[
-                { value: 'newest', label: 'Newest' },
-                { value: 'oldest', label: 'Oldest' },
-                { value: 'price-low', label: 'Price ↑' },
-                { value: 'price-high', label: 'Price ↓' },
-                { value: 'name', label: 'Name A–Z' },
-              ].map(option => (
-                <SelectionChip
-                  key={option.value}
-                  label={option.label}
-                  selected={sortBy === option.value}
-                  onPress={() => {
-                    setSortBy(option.value as SortOption);
-                    setCurrentPage(1);
-                  }}
-                  testID={`customer-products-sort-${option.value}`}
-                />
-              ))}
-            </ScrollView>
-          </View>
         </View>
 
         <View className="mb-3 flex-row items-center justify-between rounded-2xl border border-white bg-white/80 px-4 py-3">
@@ -517,7 +493,7 @@ export default function CustomerViewProducts({
                   accessibilityLabel={`View ${product.name || 'product'} details`}
                   onPress={() => onProductPress(product.id)}
                   className="mb-3 w-[48.5%] overflow-hidden rounded-2xl border border-[#E6EBE5] bg-white shadow-sm">
-                  <View className="h-36 items-center justify-center bg-[#F4F0E7]">
+                  <View className="aspect-[4/3] w-full items-center justify-center bg-[#F4F0E7]">
                     {image ? (
                       <Image
                         source={{ uri: image }}
@@ -549,19 +525,26 @@ export default function CustomerViewProducts({
                       </View>
                     ) : null}
                   </View>
-                  <View className="flex-1 p-3">
-                    <Text
-                      numberOfLines={2}
-                      className="min-h-10 text-sm font-extrabold leading-5 text-[#173F35]">
-                      {product.name || 'Unnamed product'}
-                    </Text>
-                    {product.product_code ? (
+                  <View className="min-h-[168px] flex-1 p-3">
+                    <View className="flex-row items-center justify-between">
                       <Text
-                        numberOfLines={1}
-                        className="mt-1 text-[9px] font-semibold uppercase tracking-wide text-[#89958F]">
-                        {product.product_code}
+                        numberOfLines={2}
+                        className="min-h-10 flex-1 text-sm font-extrabold leading-5 text-[#173F35]">
+                        {product.name || 'Unnamed product'}
                       </Text>
-                    ) : null}
+                      <View className="ml-1 h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EAF3EF]">
+                        <ArrowUpRight size={15} color="#087768" />
+                      </View>
+                    </View>
+                    <View className="mt-1 h-3">
+                      {product.product_code ? (
+                        <Text
+                          numberOfLines={1}
+                          className="text-[9px] font-semibold uppercase tracking-wide text-[#89958F]">
+                          {product.product_code}
+                        </Text>
+                      ) : null}
+                    </View>
                     <View className="mt-2 min-h-6 flex-row flex-wrap gap-1">
                       {product.metal_type ? (
                         <Text className="rounded-md bg-[#F1F3F1] px-2 py-1 text-[9px] font-semibold text-[#52645F]">
@@ -574,26 +557,29 @@ export default function CustomerViewProducts({
                         </Text>
                       ) : null}
                     </View>
-                    {Number(product.rating) > 0 ? (
-                      <View className="mt-2 flex-row items-center">
-                        <Star size={12} color="#E6A323" fill="#E6A323" />
-                        <Text className="ml-1 text-[10px] font-bold text-[#766547]">
-                          {Number(product.rating).toFixed(1)}
-                        </Text>
-                      </View>
-                    ) : null}
-                    <View className="mt-3 border-t border-[#EEF0EC] pt-2">
-                      <Text className="text-[9px] font-semibold uppercase tracking-wide text-[#89958F]">
-                        Price
-                      </Text>
-                      <View className="flex-row flex-wrap items-baseline">
-                        <Text className="mr-1 text-base font-black text-[#14534A]">
-                          {currency(price)}
-                        </Text>
-                        {mrp > price ? (
-                          <Text className="text-[10px] text-[#9AA39E] line-through">
-                            {currency(mrp)}
+                    <View className="mt-auto border-t border-[#EEF0EC] pt-2">
+                      <View className="flex-row flex-wrap items-end justify-between gap-1">
+                        <View className="flex-1">
+                          <Text className="text-[9px] font-semibold uppercase tracking-wide text-[#89958F]">
+                            Price
                           </Text>
+                          <Text
+                            numberOfLines={1}
+                            className="mt-0.5 text-base font-black tracking-tight text-[#14534A]">
+                            {currency(price)}
+                          </Text>
+                        </View>
+                        {mrp > price ? (
+                          <View className="items-end">
+                            <Text className="text-[10px] text-[#9AA39E] line-through">
+                              {currency(mrp)}
+                            </Text>
+                            {discount > 0 ? (
+                              <Text className="mt-0.5 text-[9px] font-bold text-emerald-700">
+                                Save {discount}%
+                              </Text>
+                            ) : null}
+                          </View>
                         ) : null}
                       </View>
                     </View>
