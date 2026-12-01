@@ -74,6 +74,10 @@ type RecentLoan = {
   loan_status?: string;
   loan_date?: string;
   date?: string;
+  maturity_date?: string;
+  release_status?: string;
+  outstanding_principal?: string | number;
+  grace_period_days?: string | number;
 };
 
 type RevenueTrend = {
@@ -285,6 +289,26 @@ function formatDate(value: string | undefined) {
         month: 'short',
         year: 'numeric',
       });
+}
+
+function getOverdueDays(loan: RecentLoan, today = new Date()) {
+  const [year, month, day] = String(loan.maturity_date || '')
+    .slice(0, 10)
+    .split('-')
+    .map(Number);
+  if (!year || !month || !day) return 0;
+
+  const due = Date.UTC(
+    year,
+    month - 1,
+    day + Math.max(0, Number(loan.grace_period_days) || 0),
+  );
+  const todayUtc = Date.UTC(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  return Math.max(0, Math.floor((todayUtc - due) / 86400000));
 }
 
 function normalizeStatusLabel(value: string) {
@@ -646,9 +670,21 @@ export default function Home({ onNavigate }: HomeProps) {
     ...standardLoanStatusCards,
     ...extraLoanStatusCards,
   ];
-  const recentLoans = (
-    loans.length > 0 ? loans : dashboard?.recentLoans || []
-  ).slice(0, 5);
+  const loanList = loans.length > 0 ? loans : dashboard?.recentLoans || [];
+  const recentLoans = loanList.slice(0, 5);
+  const overdueLoans = loans
+    .map(loan => ({ loan, days: getOverdueDays(loan) }))
+    .filter(
+      ({ loan, days }) =>
+        ['active', 'suspended'].includes(
+          String(loan.loan_status || loan.status || '').toLowerCase(),
+        ) &&
+        loan.release_status !== 'Released' &&
+        Number(loan.outstanding_principal ?? loan.principal_amount) > 0 &&
+        days > 0,
+    )
+    .sort((first, second) => second.days - first.days)
+    .slice(0, 5);
   const products = dashboard?.topProducts || [];
   const accountPlan = dashboard?.accountPlan;
   const trialDaysRemaining = getTrialDaysRemaining(accountPlan);
@@ -1125,6 +1161,85 @@ export default function Home({ onNavigate }: HomeProps) {
         ) : (
           <Text className="px-4 py-5 text-sm text-[#8A8F8B]">
             No recent loans
+          </Text>
+        )}
+      </View>
+
+      <View
+        testID="dashboard-overdue-loans-card"
+        className="mb-4 overflow-hidden rounded-[18px] border border-[#EAB324] bg-[#FFF9EC] shadow-md">
+        <View className="flex-row items-center justify-between bg-[#003B2D] px-4 py-3">
+          <View className="flex-row items-center">
+            <View className="mr-2.5 h-8 w-8 items-center justify-center rounded-full border border-[#DDAF36] bg-[#0A513A]">
+              <Clock3 size={18} color="#FFE08A" />
+            </View>
+            <Text className="text-base font-extrabold text-white">
+              Overdue Loans
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onNavigate('Loans')}
+            className="flex-row items-center">
+            <Text className="mr-1 text-xs font-bold text-[#FFE08A]">
+              View all
+            </Text>
+            <ArrowRight size={17} color="#FFE08A" />
+          </Pressable>
+        </View>
+        {overdueLoans.length > 0 ? (
+          overdueLoans.map(({ loan, days }, index) => (
+            <View
+              key={loan.id}
+              className={`flex-row items-center bg-[#FFF9EC] px-3 py-3 ${
+                index < overdueLoans.length - 1
+                  ? 'border-b border-[#F1DDA9]'
+                  : ''
+              }`}>
+              <View className="h-11 w-11 items-center justify-center rounded-full border border-[#F1D89A] bg-[#FFF0C9]">
+                <Clock3 size={20} color="#B98716" strokeWidth={2.2} />
+              </View>
+              <View className="ml-3 mr-2 flex-1">
+                <Text
+                  numberOfLines={1}
+                  className="text-[13px] font-extrabold text-[#153F31]">
+                  {loan.customer_name || loan.customer || 'Customer'}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  className="mt-0.5 text-[9px] text-[#A1442B]">
+                  Overdue by {days} {days === 1 ? 'day' : 'days'} · Due{' '}
+                  {formatDate(loan.maturity_date)}
+                </Text>
+              </View>
+              <View className="mr-2 max-w-[34%] items-end">
+                <Text
+                  numberOfLines={1}
+                  className="text-[13px] font-extrabold text-[#153F31]">
+                  {formatCurrency(
+                    loan.outstanding_principal ?? loan.principal_amount,
+                  )}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  className="mt-0.5 text-[9px] text-[#69716D]">
+                  {loan.loan_number || `Loan ${loan.id}`}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`View overdue loan for ${loan.customer_name || loan.customer || 'customer'}`}
+                onPress={() => onNavigate('Loans')}
+                className="h-7 w-7 items-center justify-center rounded-full border border-[#F2C348] bg-[#FFD66C]">
+                <ChevronRight size={19} color="#28320F" strokeWidth={2.7} />
+              </Pressable>
+            </View>
+          ))
+        ) : (
+          <Text className="px-4 py-5 text-sm text-[#8A8F8B]">
+            No overdue loans
           </Text>
         )}
       </View>

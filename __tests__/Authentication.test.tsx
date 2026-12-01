@@ -446,6 +446,9 @@ test('routes shop admins to the admin dashboard and its API', async () => {
                   customer_name: 'Dashboard Customer',
                   jewellery_type: 'Ring',
                   principal_amount: '1000.00',
+                  outstanding_principal: '850.00',
+                  maturity_date: '2000-01-01',
+                  grace_period_days: 0,
                   loan_status: 'Active',
                   loan_date: '2026-11-25',
                 },
@@ -529,6 +532,11 @@ test('routes shop admins to the admin dashboard and its API', async () => {
   expect(renderer.root.findByProps({ children: 'Admin Dashboard' })).toBeDefined();
   expect(renderer.root.findByProps({ testID: 'admin-home' })).toBeDefined();
   expect(renderer.root.findByProps({ children: 'Dashboard Customer' })).toBeDefined();
+  expect(
+    renderer.root.findByProps({
+      accessibilityLabel: 'View overdue loan for Dashboard Customer',
+    }),
+  ).toBeDefined();
   expect(renderer.root.findByProps({ children: 'Dashboard Ring' })).toBeDefined();
   const dashboardProductImage = renderer.root.findByProps({
     accessibilityLabel: 'Dashboard Ring product image',
