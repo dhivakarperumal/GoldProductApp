@@ -75,6 +75,12 @@ test('uses Tirupattur defaults and saves with only name and mobile', async () =>
   expect(fieldLabels).not.toContain('Gender *');
   expect(fieldLabels).not.toContain('Email *');
   expect(fieldLabels).not.toContain('Password (defaults to mobile)');
+  expect(
+    fieldLabels.filter(
+      (label): label is string =>
+        typeof label === 'string' && label.endsWith(' *'),
+    ),
+  ).toEqual(['Full name *', 'Mobile *']);
   expect(fieldLabels.indexOf('Customer photo')).toBeGreaterThan(
     fieldLabels.indexOf('Gender'),
   );
