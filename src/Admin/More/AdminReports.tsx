@@ -595,10 +595,10 @@ export default function AdminReports({
     setShareBusyAction(print ? 'print' : 'pdf');
     setShareMenuOpen(false);
     try {
-      const RNPrint = (await import('react-native-print')).default;
       const allReports = await fetchAllFilteredReports();
       const filePath = await generateAdminReportBundlePdf(allReports);
       if (print) {
+        const RNPrint = (await import('react-native-print')).default;
         await RNPrint.print({
           filePath,
           jobName: `${allReports.title} - ${allReports.shopName || 'Gold Shop'}`,
