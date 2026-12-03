@@ -121,6 +121,7 @@ test('builds separate sections for every report type in combined exports', () =>
   expect(csv).toContain('"Bill ID"');
   expect(csv).toContain('"Dealer Code"');
   expect(html.match(/class="report-section"/g)).toHaveLength(sections.length);
+  expect(html).toContain('padding: 12px 14px');
   expect(html).toContain('page-break-before: always');
 });
 

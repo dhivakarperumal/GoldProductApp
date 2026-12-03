@@ -444,7 +444,7 @@ function reportDocumentStyles(orientation: 'portrait' | 'landscape'): string {
   @page { size: A4 ${orientation}; margin: 22px; }
   * { box-sizing: border-box; }
   body { margin: 0; color: #173F35; font: 9px Arial, sans-serif; }
-  header { margin: -22px -22px 16px; padding: 18px 22px; background: #075E4E; color: white; }
+  header { margin: -22px -22px 16px; padding: 22px 30px; background: #075E4E; color: white; }
   header h1 { margin: 0 0 5px; font-size: 18px; }
   header p { margin: 0; color: #DDF3E9; }
   h2 { margin: 18px 0 8px; color: #075E4E; font-size: 12px; }
@@ -454,7 +454,7 @@ function reportDocumentStyles(orientation: 'portrait' | 'landscape'): string {
   .metric span { margin-bottom: 5px; color: #52645F; font-size: 7px; }
   .metric strong { color: #075E4E; font-size: 9px; }
   table { width: 100%; border-collapse: collapse; table-layout: auto; }
-  th, td { padding: 5px 4px; border-bottom: 1px solid #E1E9E3; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  th, td { padding: 7px 6px; border-bottom: 1px solid #E1E9E3; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
   th { background: #075E4E; color: white; font-size: 7px; }
   td { font-size: 7px; }
   tfoot td { background: #E8F5EF; color: #075E4E; font-weight: bold; }
@@ -510,7 +510,19 @@ export function createAdminReportBundleHtml(bundle: AdminReportBundle): string {
 <meta charset="utf-8">
 ${reportDocumentStyles(orientation)}
 <style>
+  .report-section {
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border: 1px solid #E1E9E3;
+    border-radius: 6px;
+  }
   .report-section + .report-section { page-break-before: always; }
+  .report-section > h2:first-child {
+    margin-top: 0;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: #EDF7F1;
+  }
 </style>
 </head>
 <body>
