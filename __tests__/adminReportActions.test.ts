@@ -1,5 +1,6 @@
 const mockGeneratePDF = jest.fn();
 const mockExists = jest.fn();
+const mockSaveDocuments = jest.fn();
 
 jest.mock('react-native-html-to-pdf', () => ({
   generatePDF: (...args: unknown[]) => mockGeneratePDF(...args),
@@ -9,12 +10,21 @@ jest.mock('react-native-blob-util', () => ({
   fs: { exists: (...args: unknown[]) => mockExists(...args) },
 }));
 
+jest.mock('@react-native-documents/picker', () => ({
+  saveDocuments: (...args: unknown[]) => mockSaveDocuments(...args),
+  errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
+  isErrorWithCode: (error: unknown) =>
+    typeof error === 'object' && error !== null && 'code' in error,
+}));
+
 import {
   createAdminReportCsv,
   createAdminReportHtml,
   formatReportValue,
   getReportColumns,
   getReportSummaryCards,
+  isDocumentSaveCancelled,
+  saveReportFileToDevice,
   type AdminReport,
 } from '../src/Admin/More/adminReportActions';
 
@@ -79,4 +89,23 @@ test('builds mobile export content from report rows and escapes HTML values', ()
   expect(html).toContain('Sri Gold Shop');
   expect(html).toContain('&lt;Anitha&gt;');
   expect(html).toContain('@page { size: A4 landscape');
+});
+
+test('opens a save-location picker and identifies user cancellation', async () => {
+  mockSaveDocuments.mockResolvedValue([{
+    uri: 'content://saved/report.pdf',
+    name: 'report.pdf',
+    error: null,
+  }]);
+
+  await expect(
+    saveReportFileToDevice('/cache/report.pdf', 'report.pdf', 'application/pdf'),
+  ).resolves.toBe('report.pdf');
+  expect(mockSaveDocuments).toHaveBeenCalledWith({
+    sourceUris: ['file:///cache/report.pdf'],
+    mimeType: 'application/pdf',
+    fileName: 'report.pdf',
+    copy: true,
+  });
+  expect(isDocumentSaveCancelled({ code: 'OPERATION_CANCELED' })).toBe(true);
 });

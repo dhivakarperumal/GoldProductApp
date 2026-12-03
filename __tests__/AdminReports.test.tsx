@@ -1,9 +1,15 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import { ActivityIndicator } from 'react-native';
 import AdminReports from '../src/Admin/More/AdminReports';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
 const mockGet = jest.fn();
+const mockSaveDocuments = jest.fn();
+const mockGeneratePDF = jest.fn();
+const mockFileExists = jest.fn();
+const mockWriteFile = jest.fn();
+const mockShareOpen = jest.fn();
 
 jest.mock('../src/api', () => ({
   __esModule: true,
@@ -15,18 +21,29 @@ jest.mock('../src/api', () => ({
 jest.mock('react-native-share', () => ({
   __esModule: true,
   default: {
-    open: jest.fn(),
+    open: (...args: unknown[]) => mockShareOpen(...args),
     shareSingle: jest.fn(),
   },
   Social: { Whatsapp: 'whatsapp' },
 }));
 
 jest.mock('react-native-html-to-pdf', () => ({
-  generatePDF: jest.fn(),
+  generatePDF: (...args: unknown[]) => mockGeneratePDF(...args),
 }));
 
 jest.mock('react-native-blob-util', () => ({
-  fs: { exists: jest.fn() },
+  fs: {
+    exists: (...args: unknown[]) => mockFileExists(...args),
+    writeFile: (...args: unknown[]) => mockWriteFile(...args),
+    dirs: { CacheDir: '/cache' },
+  },
+}));
+
+jest.mock('@react-native-documents/picker', () => ({
+  saveDocuments: (...args: unknown[]) => mockSaveDocuments(...args),
+  errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
+  isErrorWithCode: (error: unknown) =>
+    typeof error === 'object' && error !== null && 'code' in error,
 }));
 
 jest.mock('react-native-print', () => ({
@@ -78,6 +95,15 @@ const loanReport = {
 };
 
 beforeEach(() => {
+  mockGeneratePDF.mockReset().mockResolvedValue({ filePath: '/cache/report.pdf' });
+  mockFileExists.mockReset().mockResolvedValue(true);
+  mockWriteFile.mockReset().mockResolvedValue(undefined);
+  mockSaveDocuments.mockReset().mockResolvedValue([{
+    uri: 'content://saved/report',
+    name: 'saved-report',
+    error: null,
+  }]);
+  mockShareOpen.mockReset().mockResolvedValue({ success: true });
   mockGet.mockReset().mockImplementation((_path: string, options: { params: { type: string } }) =>
     Promise.resolve({
       data: { ...loanReport, type: options.params.type },
@@ -152,6 +178,100 @@ test('changes report types and pages through the report API', async () => {
     renderer.root.findByProps({ testID: 'admin-report-row-21' }).props.onPress();
   });
   expect(onViewBilling).toHaveBeenCalledWith(21);
+  await act(async () => {
+    renderer.unmount();
+  });
+});
+
+test('saves the PDF to a selected location and shows loading only on PDF', async () => {
+  let resolveSave!: (value: [{ uri: string; name: string; error: null }]) => void;
+  mockSaveDocuments.mockImplementation(
+    () => new Promise(resolve => {
+      resolveSave = resolve;
+    }),
+  );
+  const renderer = await renderReports();
+  const pdfButton = renderer.root.findByProps({
+    accessibilityLabel: 'Save report as PDF',
+  });
+  const excelButton = renderer.root.findByProps({
+    accessibilityLabel: 'Save report as Excel-compatible CSV',
+  });
+
+  await act(async () => {
+    pdfButton.props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  expect(pdfButton.findAllByType(ActivityIndicator)).toHaveLength(1);
+  expect(excelButton.findAllByType(ActivityIndicator)).toHaveLength(0);
+
+  await act(async () => {
+    resolveSave([{
+      uri: 'content://saved/report.pdf',
+      name: 'gold-shop-all-report.pdf',
+      error: null,
+    }]);
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  expect(mockSaveDocuments).toHaveBeenCalledWith(
+    expect.objectContaining({
+      sourceUris: ['file:///cache/report.pdf'],
+      mimeType: 'application/pdf',
+      fileName: expect.stringMatching(/^gold-shop-all-report-.*\.pdf$/),
+      copy: true,
+    }),
+  );
+  expect(mockShareOpen).not.toHaveBeenCalled();
+  await act(async () => {
+    renderer.unmount();
+  });
+});
+
+test('saves the Excel-compatible CSV without opening the share sheet', async () => {
+  let resolveSave!: (value: [{ uri: string; name: string; error: null }]) => void;
+  mockSaveDocuments.mockImplementation(
+    () => new Promise(resolve => {
+      resolveSave = resolve;
+    }),
+  );
+  const renderer = await renderReports();
+  const pdfButton = renderer.root.findByProps({
+    accessibilityLabel: 'Save report as PDF',
+  });
+  const excelButton = renderer.root.findByProps({
+    accessibilityLabel: 'Save report as Excel-compatible CSV',
+  });
+
+  await act(async () => {
+    excelButton.props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  expect(excelButton.findAllByType(ActivityIndicator)).toHaveLength(1);
+  expect(pdfButton.findAllByType(ActivityIndicator)).toHaveLength(0);
+
+  expect(mockWriteFile).toHaveBeenCalledWith(
+    expect.stringMatching(/^\/cache\/gold-shop-all-report-.*\.csv$/),
+    expect.stringContaining('Gold Shop'),
+    'utf8',
+  );
+  expect(mockSaveDocuments).toHaveBeenCalledWith(
+    expect.objectContaining({
+      sourceUris: [expect.stringMatching(/^file:\/\/\/cache\/gold-shop-all-report-.*\.csv$/)],
+      mimeType: 'text/csv',
+      fileName: expect.stringMatching(/^gold-shop-all-report-.*\.csv$/),
+      copy: true,
+    }),
+  );
+
+  await act(async () => {
+    resolveSave([{
+      uri: 'content://saved/report.csv',
+      name: 'gold-shop-all-report.csv',
+      error: null,
+    }]);
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  expect(mockShareOpen).not.toHaveBeenCalled();
   await act(async () => {
     renderer.unmount();
   });

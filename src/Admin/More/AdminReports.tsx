@@ -32,19 +32,20 @@ import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { CustomDropdown, DatePicker } from '../Loans/FormControls';
-import { shareCsvFile } from '../../utils/shareCsv';
 import {
-  createAdminReportCsv,
+  createAdminReportCsvFile,
   formatReportCurrency,
   formatReportValue,
   generateAdminReportPdf,
   getReportColumns,
   getReportSummaryCards,
+  isDocumentSaveCancelled,
   REPORT_INITIAL_FILTERS,
   REPORT_PAGE_SIZE,
   REPORT_PAYMENT_METHODS,
   REPORT_TABS,
   reportSummaryText,
+  saveReportFileToDevice,
   type AdminReport,
   type ReportRow,
   type ReportType,
@@ -60,6 +61,8 @@ type Props = {
 
 type Filters = typeof REPORT_INITIAL_FILTERS;
 type ShareAction = 'pdf' | 'print' | 'whatsapp' | 'email' | 'copy';
+type ExportKind = 'pdf' | 'excel' | null;
+type ShareBusyAction = 'pdf' | 'print' | null;
 
 const LOAN_STATUSES = [
   'Active',
@@ -370,7 +373,8 @@ export default function AdminReports({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<ExportKind>(null);
+  const [shareBusyAction, setShareBusyAction] = useState<ShareBusyAction>(null);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -489,8 +493,49 @@ export default function AdminReports({
     };
   };
 
+  const saveReportPdf = async () => {
+    setExporting('pdf');
+    try {
+      const fullReport = await fetchAllFilteredRecords();
+      const filePath = await generateAdminReportPdf(fullReport);
+      const fileName = `gold-shop-${activeTab}-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const savedFileName = await saveReportFileToDevice(
+        filePath,
+        fileName,
+        'application/pdf',
+      );
+      showAlert('Report saved', `${savedFileName} was saved to your selected location.`, {
+        variant: 'success',
+      });
+    } catch (actionError) {
+      if (!isDocumentSaveCancelled(actionError)) {
+        showAlert('Could not save report', getErrorMessage(actionError), { variant: 'error' });
+      }
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const saveReportExcel = async () => {
+    setExporting('excel');
+    try {
+      const fullReport = await fetchAllFilteredRecords();
+      const { filePath, fileName } = await createAdminReportCsvFile(fullReport);
+      const savedFileName = await saveReportFileToDevice(filePath, fileName, 'text/csv');
+      showAlert('Report saved', `${savedFileName} was saved to your selected location.`, {
+        variant: 'success',
+      });
+    } catch (actionError) {
+      if (!isDocumentSaveCancelled(actionError)) {
+        showAlert('Could not save report', getErrorMessage(actionError), { variant: 'error' });
+      }
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const sharePdf = async (print: boolean) => {
-    setExporting(true);
+    setShareBusyAction(print ? 'print' : 'pdf');
     setShareMenuOpen(false);
     try {
       const RNPrint = (await import('react-native-print')).default;
@@ -515,24 +560,7 @@ export default function AdminReports({
         { variant: 'error' },
       );
     } finally {
-      setExporting(false);
-    }
-  };
-
-  const shareExcelCsv = async () => {
-    setExporting(true);
-    try {
-      const fullReport = await fetchAllFilteredRecords();
-      const datePart = new Date().toISOString().slice(0, 10);
-      await shareCsvFile({
-        fileName: `gold-shop-${activeTab}-report-${datePart}.csv`,
-        title: `${fullReport.title} Excel-compatible CSV`,
-        contents: createAdminReportCsv(fullReport),
-      });
-    } catch (actionError) {
-      showAlert('Could not export report', getErrorMessage(actionError), { variant: 'error' });
-    } finally {
-      setExporting(false);
+      setShareBusyAction(null);
     }
   };
 
@@ -616,11 +644,11 @@ export default function AdminReports({
           <View className="mt-4 flex-row gap-2">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Share full report PDF"
-              disabled={!report || loading || exporting}
-              onPress={() => sharePdf(false)}
+              accessibilityLabel="Save report as PDF"
+              disabled={!report || loading || exporting !== null || shareBusyAction !== null}
+              onPress={() => saveReportPdf()}
               className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl bg-white px-2 disabled:opacity-50">
-              {exporting ? (
+              {exporting === 'pdf' ? (
                 <ActivityIndicator size="small" color="#07564B" />
               ) : (
                 <FileText size={16} color="#07564B" />
@@ -629,11 +657,11 @@ export default function AdminReports({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Export report to Excel-compatible CSV"
-              disabled={!report || loading || exporting}
-              onPress={() => shareExcelCsv()}
+              accessibilityLabel="Save report as Excel-compatible CSV"
+              disabled={!report || loading || exporting !== null || shareBusyAction !== null}
+              onPress={() => saveReportExcel()}
               className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl bg-white px-2 disabled:opacity-50">
-              {exporting ? (
+              {exporting === 'excel' ? (
                 <ActivityIndicator size="small" color="#07564B" />
               ) : (
                 <FileSpreadsheet size={16} color="#07564B" />
@@ -643,7 +671,7 @@ export default function AdminReports({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open report sharing options"
-              disabled={!report || loading || exporting}
+              disabled={!report || loading || exporting !== null || shareBusyAction !== null}
               onPress={() => setShareMenuOpen(true)}
               className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl border border-white/40 bg-white/10 px-2 disabled:opacity-50">
               <Share2 size={15} color="white" />
@@ -951,6 +979,7 @@ export default function AdminReports({
             </View>
             <Pressable
               accessibilityRole="button"
+              disabled={shareBusyAction !== null}
               onPress={() => sharePdf(false)}
               className="min-h-12 flex-row items-center border-t border-[#F1F2EE]">
               <FileText size={18} color="#07564B" />
@@ -958,6 +987,7 @@ export default function AdminReports({
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              disabled={shareBusyAction !== null}
               onPress={() => sharePdf(true)}
               className="min-h-12 flex-row items-center border-t border-[#F1F2EE]">
               <Printer size={18} color="#07564B" />
@@ -965,6 +995,7 @@ export default function AdminReports({
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              disabled={shareBusyAction !== null}
               onPress={() => shareText('whatsapp')}
               className="min-h-12 flex-row items-center border-t border-[#F1F2EE]">
               <Share2 size={18} color="#07564B" />
@@ -972,6 +1003,7 @@ export default function AdminReports({
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              disabled={shareBusyAction !== null}
               onPress={() => shareText('email')}
               className="min-h-12 flex-row items-center border-t border-[#F1F2EE]">
               <Share2 size={18} color="#07564B" />
@@ -979,6 +1011,7 @@ export default function AdminReports({
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              disabled={shareBusyAction !== null}
               onPress={() => shareText('copy')}
               className="min-h-12 flex-row items-center border-y border-[#F1F2EE]">
               <FileSpreadsheet size={18} color="#07564B" />
