@@ -149,6 +149,13 @@ test('loads paginated web reports and opens a loan row', async () => {
       }),
     }),
   );
+  expect(
+    renderer.root.findByProps({ testID: 'admin-report-financial-overview' }),
+  ).toBeTruthy();
+  expect(
+    renderer.root.findByProps({ testID: 'admin-report-status-distribution' }),
+  ).toBeTruthy();
+  expect(renderer.root.findByProps({ testID: 'admin-report-row-21' })).toBeTruthy();
   await act(async () => {
     renderer.root.findByProps({ testID: 'admin-report-types-button' }).props.onPress();
   });
