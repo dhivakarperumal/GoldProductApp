@@ -270,16 +270,26 @@ test('saves the PDF to a selected location and shows loading only on PDF', async
   );
   const renderer = await renderReports();
   const pdfButton = renderer.root.findByProps({
-    accessibilityLabel: 'Save report as PDF',
+    accessibilityLabel: 'Save all reports as PDF',
   });
   const excelButton = renderer.root.findByProps({
-    accessibilityLabel: 'Save report as Excel-compatible CSV',
+    accessibilityLabel: 'Save all reports as Excel-compatible CSV',
   });
+  mockGet.mockClear();
 
   await act(async () => {
     pdfButton.props.onPress();
     await new Promise<void>(resolve => setImmediate(resolve));
   });
+  expect(mockGet).toHaveBeenCalledTimes(14);
+  const generatedHtml = mockGeneratePDF.mock.calls[0][0].html as string;
+  expect(generatedHtml).toContain('All Loans');
+  expect(generatedHtml).toContain('Active Loans');
+  expect(generatedHtml).toContain('Pending Loans');
+  expect(generatedHtml).toContain('Overdue Loans');
+  expect(generatedHtml).toContain('Billing Reports');
+  expect(generatedHtml).toContain('Completed Loans');
+  expect(generatedHtml).toContain('Dealer Reports');
   expect(pdfButton.findAllByType(ActivityIndicator)).toHaveLength(1);
   expect(excelButton.findAllByType(ActivityIndicator)).toHaveLength(0);
 
@@ -295,7 +305,7 @@ test('saves the PDF to a selected location and shows loading only on PDF', async
     expect.objectContaining({
       sourceUris: ['file:///cache/report.pdf'],
       mimeType: 'application/pdf',
-      fileName: expect.stringMatching(/^gold-shop-all-report-.*\.pdf$/),
+      fileName: expect.stringMatching(/^gold-shop-all-reports-.*\.pdf$/),
       copy: true,
     }),
   );
@@ -314,11 +324,12 @@ test('saves the Excel-compatible CSV without opening the share sheet', async () 
   );
   const renderer = await renderReports();
   const pdfButton = renderer.root.findByProps({
-    accessibilityLabel: 'Save report as PDF',
+    accessibilityLabel: 'Save all reports as PDF',
   });
   const excelButton = renderer.root.findByProps({
-    accessibilityLabel: 'Save report as Excel-compatible CSV',
+    accessibilityLabel: 'Save all reports as Excel-compatible CSV',
   });
+  mockGet.mockClear();
 
   await act(async () => {
     excelButton.props.onPress();
@@ -328,15 +339,24 @@ test('saves the Excel-compatible CSV without opening the share sheet', async () 
   expect(pdfButton.findAllByType(ActivityIndicator)).toHaveLength(0);
 
   expect(mockWriteFile).toHaveBeenCalledWith(
-    expect.stringMatching(/^\/cache\/gold-shop-all-report-.*\.csv$/),
-    expect.stringContaining('Gold Shop'),
+    expect.stringMatching(/^\/cache\/gold-shop-all-reports-.*\.csv$/),
+    expect.stringContaining('All Reports'),
     'utf8',
   );
+  expect(mockGet).toHaveBeenCalledTimes(14);
+  const generatedCsv = mockWriteFile.mock.calls[0][1] as string;
+  expect(generatedCsv).toContain('"All Loans"');
+  expect(generatedCsv).toContain('"Active Loans"');
+  expect(generatedCsv).toContain('"Pending Loans"');
+  expect(generatedCsv).toContain('"Overdue Loans"');
+  expect(generatedCsv).toContain('"Billing Reports"');
+  expect(generatedCsv).toContain('"Completed Loans"');
+  expect(generatedCsv).toContain('"Dealer Reports"');
   expect(mockSaveDocuments).toHaveBeenCalledWith(
     expect.objectContaining({
-      sourceUris: [expect.stringMatching(/^file:\/\/\/cache\/gold-shop-all-report-.*\.csv$/)],
+      sourceUris: [expect.stringMatching(/^file:\/\/\/cache\/gold-shop-all-reports-.*\.csv$/)],
       mimeType: 'text/csv',
-      fileName: expect.stringMatching(/^gold-shop-all-report-.*\.csv$/),
+      fileName: expect.stringMatching(/^gold-shop-all-reports-.*\.csv$/),
       copy: true,
     }),
   );
@@ -344,7 +364,7 @@ test('saves the Excel-compatible CSV without opening the share sheet', async () 
   await act(async () => {
     resolveSave([{
       uri: 'content://saved/report.csv',
-      name: 'gold-shop-all-report.csv',
+      name: 'gold-shop-all-reports.csv',
       error: null,
     }]);
     await new Promise<void>(resolve => setImmediate(resolve));

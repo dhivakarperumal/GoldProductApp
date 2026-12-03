@@ -54,6 +54,14 @@ export type AdminReport = {
   };
 };
 
+export type AdminReportBundle = {
+  title: string;
+  shopName?: string;
+  startDate?: string;
+  endDate?: string;
+  reports: AdminReport[];
+};
+
 export type ReportSummaryCard = {
   label: string;
   value: unknown;
@@ -313,12 +321,53 @@ export function createAdminReportCsv(report: AdminReport): string {
   return rows.map(row => row.map(quoteCsv).join(',')).join('\n');
 }
 
+export function createAdminReportBundleCsv(bundle: AdminReportBundle): string {
+  const rows: unknown[][] = [
+    [`${bundle.title} — ${bundle.shopName || 'Gold Shop'}`],
+    [`Date range: ${bundle.startDate || 'All'} — ${bundle.endDate || 'All'}`],
+    [],
+  ];
+  for (const report of bundle.reports) {
+    const columns = getReportColumns(report.type);
+    rows.push(
+      [report.title],
+      [`Records: ${report.pagination?.totalRecords ?? report.rows.length}`],
+      [],
+      ['Metric', 'Value'],
+      ...getReportSummaryCards(report.type, report.summary)
+        .map(({ label, value }) => [label, value]),
+      [],
+      columns.map(column => column.label),
+      ...report.rows.map(row => columns.map(column => valueForColumn(row, column) ?? '')),
+      columns.map((column, index) => {
+        if (column.total) {
+          return report.rows.reduce((total, row) => total + (Number(row[column.key]) || 0), 0);
+        }
+        return index === 0 ? 'TOTAL' : '';
+      }),
+      [],
+      [],
+    );
+  }
+  return rows.map(row => row.map(quoteCsv).join(',')).join('\n');
+}
+
 export async function createAdminReportCsvFile(
   report: AdminReport,
 ): Promise<{ filePath: string; fileName: string }> {
   const fileName = `gold-shop-${report.type}-report-${new Date().toISOString().slice(0, 10)}.csv`;
   const filePath = `${fs.dirs.CacheDir}/${fileName}`;
   const contents = `\uFEFF${createAdminReportCsv(report).replace(/\r?\n/g, '\r\n')}`;
+  await fs.writeFile(filePath, contents, 'utf8');
+  return { filePath, fileName };
+}
+
+export async function createAdminReportBundleCsvFile(
+  bundle: AdminReportBundle,
+): Promise<{ filePath: string; fileName: string }> {
+  const fileName = `gold-shop-all-reports-${new Date().toISOString().slice(0, 10)}.csv`;
+  const filePath = `${fs.dirs.CacheDir}/${fileName}`;
+  const contents = `\uFEFF${createAdminReportBundleCsv(bundle).replace(/\r?\n/g, '\r\n')}`;
   await fs.writeFile(filePath, contents, 'utf8');
   return { filePath, fileName };
 }
@@ -354,7 +403,7 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-export function createAdminReportHtml(report: AdminReport): string {
+function createReportContentHtml(report: AdminReport): string {
   const columns = getReportColumns(report.type);
   const cards = getReportSummaryCards(report.type, report.summary);
   const summaryHtml = cards
@@ -379,13 +428,19 @@ export function createAdminReportHtml(report: AdminReport): string {
       return `<td>${escapeHtml(column.currency ? formatReportCurrency(total) : total.toLocaleString('en-IN'))}</td>`;
     })
     .join('');
-  const orientation = columns.length > 7 ? 'landscape' : 'portrait';
 
-  return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
+  return `<h2>Summary</h2>
+  <section class="metrics">${summaryHtml}</section>
+  <h2>Report records · ${escapeHtml(report.pagination?.totalRecords ?? report.rows.length)}</h2>
+  <table>
+    <thead><tr>${headings}</tr></thead>
+    <tbody>${bodyRows}</tbody>
+    <tfoot><tr>${totals}</tr></tfoot>
+  </table>`;
+}
+
+function reportDocumentStyles(orientation: 'portrait' | 'landscape'): string {
+  return `<style>
   @page { size: A4 ${orientation}; margin: 22px; }
   * { box-sizing: border-box; }
   body { margin: 0; color: #173F35; font: 9px Arial, sans-serif; }
@@ -406,21 +461,61 @@ export function createAdminReportHtml(report: AdminReport): string {
   .empty { color: #6B7E76; text-align: center; }
   .footer { margin-top: 16px; color: #6B7E76; text-align: center; font-size: 7px; }
   tr { page-break-inside: avoid; }
+</style>`;
+}
+
+function reportDocumentHeader(
+  title: string,
+  shopName?: string,
+  startDate?: string,
+  endDate?: string,
+): string {
+  return `<header>
+    <h1>${escapeHtml(title)}</h1>
+    <p>${escapeHtml(shopName || 'Gold Shop')} · ${escapeHtml(startDate || 'All')} — ${escapeHtml(endDate || 'All')}</p>
+  </header>`;
+}
+
+export function createAdminReportHtml(report: AdminReport): string {
+  const orientation = getReportColumns(report.type).length > 7 ? 'landscape' : 'portrait';
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+${reportDocumentStyles(orientation)}
+</head>
+<body>
+  ${reportDocumentHeader(report.title, report.shopName, report.startDate, report.endDate)}
+  ${createReportContentHtml(report)}
+  <p class="footer">Generated ${escapeHtml(new Date().toLocaleString('en-IN'))}</p>
+</body>
+</html>`;
+}
+
+export function createAdminReportBundleHtml(bundle: AdminReportBundle): string {
+  const orientation = bundle.reports.some(report => getReportColumns(report.type).length > 7)
+    ? 'landscape'
+    : 'portrait';
+  const reportSections = bundle.reports
+    .map(report => (
+      `<section class="report-section">
+        <h2>${escapeHtml(report.title)}</h2>
+        ${createReportContentHtml(report)}
+      </section>`
+    ))
+    .join('');
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+${reportDocumentStyles(orientation)}
+<style>
+  .report-section + .report-section { page-break-before: always; }
 </style>
 </head>
 <body>
-  <header>
-    <h1>${escapeHtml(report.title)}</h1>
-    <p>${escapeHtml(report.shopName || 'Gold Shop')} · ${escapeHtml(report.startDate || 'All')} — ${escapeHtml(report.endDate || 'All')}</p>
-  </header>
-  <h2>Summary</h2>
-  <section class="metrics">${summaryHtml}</section>
-  <h2>Report records · ${escapeHtml(report.pagination?.totalRecords ?? report.rows.length)}</h2>
-  <table>
-    <thead><tr>${headings}</tr></thead>
-    <tbody>${bodyRows}</tbody>
-    <tfoot><tr>${totals}</tr></tfoot>
-  </table>
+  ${reportDocumentHeader(bundle.title, bundle.shopName, bundle.startDate, bundle.endDate)}
+  ${reportSections}
   <p class="footer">Generated ${escapeHtml(new Date().toLocaleString('en-IN'))}</p>
 </body>
 </html>`;
@@ -438,6 +533,24 @@ export async function generateAdminReportPdf(report: AdminReport): Promise<strin
   });
   if (!pdf.filePath || !(await fs.exists(pdf.filePath))) {
     throw new Error('The report PDF could not be generated.');
+  }
+  return pdf.filePath;
+}
+
+export async function generateAdminReportBundlePdf(
+  bundle: AdminReportBundle,
+): Promise<string> {
+  const landscape = bundle.reports.some(report => getReportColumns(report.type).length > 7);
+  const fileName = `gold-shop-all-reports-${new Date().toISOString().slice(0, 10)}`;
+  const pdf = await generatePDF({
+    html: createAdminReportBundleHtml(bundle),
+    fileName,
+    width: landscape ? 842 : 595,
+    height: landscape ? 595 : 842,
+    shouldPrintBackgrounds: true,
+  });
+  if (!pdf.filePath || !(await fs.exists(pdf.filePath))) {
+    throw new Error('The reports PDF could not be generated.');
   }
   return pdf.filePath;
 }

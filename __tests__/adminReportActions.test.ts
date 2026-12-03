@@ -18,6 +18,8 @@ jest.mock('@react-native-documents/picker', () => ({
 }));
 
 import {
+  createAdminReportBundleCsv,
+  createAdminReportBundleHtml,
   createAdminReportCsv,
   createAdminReportHtml,
   formatReportValue,
@@ -26,6 +28,7 @@ import {
   isDocumentSaveCancelled,
   saveReportFileToDevice,
   type AdminReport,
+  type AdminReportBundle,
 } from '../src/Admin/More/adminReportActions';
 
 const report: AdminReport = {
@@ -89,6 +92,36 @@ test('builds mobile export content from report rows and escapes HTML values', ()
   expect(html).toContain('Sri Gold Shop');
   expect(html).toContain('&lt;Anitha&gt;');
   expect(html).toContain('@page { size: A4 landscape');
+});
+
+test('builds separate sections for every report type in combined exports', () => {
+  const sections = [
+    ['all', 'All Loans'],
+    ['active', 'Active Loans'],
+    ['pending', 'Pending Loans'],
+    ['overdue', 'Overdue Loans'],
+    ['billing', 'Billing Reports'],
+    ['completed', 'Completed Loans'],
+    ['dealer', 'Dealer Reports'],
+  ] as const;
+  const bundle: AdminReportBundle = {
+    title: 'All Reports',
+    shopName: report.shopName,
+    startDate: report.startDate,
+    endDate: report.endDate,
+    reports: sections.map(([type, title]) => ({ ...report, type, title })),
+  };
+
+  const csv = createAdminReportBundleCsv(bundle);
+  const html = createAdminReportBundleHtml(bundle);
+  for (const [, title] of sections) {
+    expect(csv).toContain(`"${title}"`);
+    expect(html).toContain(`<h2>${title}</h2>`);
+  }
+  expect(csv).toContain('"Bill ID"');
+  expect(csv).toContain('"Dealer Code"');
+  expect(html.match(/class="report-section"/g)).toHaveLength(sections.length);
+  expect(html).toContain('page-break-before: always');
 });
 
 test('opens a save-location picker and identifies user cancellation', async () => {

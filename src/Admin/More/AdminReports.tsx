@@ -38,9 +38,10 @@ import DashboardMetricCard, {
 } from '../Components/DashboardMetricCard';
 import { DatePicker } from '../Loans/FormControls';
 import {
-  createAdminReportCsvFile,
+  createAdminReportBundleCsvFile,
   formatReportCurrency,
   formatReportValue,
+  generateAdminReportBundlePdf,
   generateAdminReportPdf,
   getReportColumns,
   getReportSummaryCards,
@@ -52,6 +53,7 @@ import {
   reportSummaryText,
   saveReportFileToDevice,
   type AdminReport,
+  type AdminReportBundle,
   type ReportRow,
   type ReportType,
 } from './adminReportActions';
@@ -536,12 +538,66 @@ export default function AdminReports({
     };
   };
 
+  const fetchAllFilteredReports = async (): Promise<AdminReportBundle> => {
+    const exportFilters: Filters = {
+      ...filters,
+      search: searchInput.trim(),
+      status: '',
+      paymentMethod: '',
+      page: 1,
+    };
+    const reports = await Promise.all(REPORT_TABS.map(async tab => {
+      const first = await api.get('/reports', {
+        params: {
+          type: tab.id,
+          ...exportFilters,
+          pageSize: 100,
+        },
+      });
+      const firstPageReport = parseReportResponse(first.data, tab.id, exportFilters);
+      const totalExportPages = Math.max(1, firstPageReport.pagination?.totalPages || 0);
+      const allRows = [...firstPageReport.rows];
+      for (let page = 2; page <= totalExportPages; page += 1) {
+        const response = await api.get('/reports', {
+          params: {
+            type: tab.id,
+            ...exportFilters,
+            page,
+            pageSize: 100,
+          },
+        });
+        const nextPage = parseReportResponse(response.data, tab.id, {
+          ...exportFilters,
+          page,
+        });
+        allRows.push(...nextPage.rows);
+      }
+      return {
+        ...firstPageReport,
+        title: tab.label,
+        rows: allRows,
+        pagination: {
+          ...firstPageReport.pagination,
+          totalRecords: firstPageReport.pagination?.totalRecords ?? allRows.length,
+          totalPages: totalExportPages,
+        },
+      };
+    }));
+    return {
+      title: 'All Reports',
+      shopName: reports.find(item => item.shopName)?.shopName,
+      startDate: filters.startDate,
+      endDate: filters.endDate,
+      reports,
+    };
+  };
+
   const saveReportPdf = async () => {
     setExporting('pdf');
     try {
-      const fullReport = await fetchAllFilteredRecords();
-      const filePath = await generateAdminReportPdf(fullReport);
-      const fileName = `gold-shop-${activeTab}-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const allReports = await fetchAllFilteredReports();
+      const filePath = await generateAdminReportBundlePdf(allReports);
+      const fileName = `gold-shop-all-reports-${new Date().toISOString().slice(0, 10)}.pdf`;
       const savedFileName = await saveReportFileToDevice(
         filePath,
         fileName,
@@ -562,8 +618,8 @@ export default function AdminReports({
   const saveReportExcel = async () => {
     setExporting('excel');
     try {
-      const fullReport = await fetchAllFilteredRecords();
-      const { filePath, fileName } = await createAdminReportCsvFile(fullReport);
+      const allReports = await fetchAllFilteredReports();
+      const { filePath, fileName } = await createAdminReportBundleCsvFile(allReports);
       const savedFileName = await saveReportFileToDevice(filePath, fileName, 'text/csv');
       showAlert('Report saved', `${savedFileName} was saved to your selected location.`, {
         variant: 'success',
@@ -687,7 +743,7 @@ export default function AdminReports({
           <View className="mt-4 flex-row gap-2">
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Save report as PDF"
+              accessibilityLabel="Save all reports as PDF"
               disabled={!report || loading || exporting !== null || shareBusyAction !== null}
               onPress={() => saveReportPdf()}
               className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl bg-white px-2 disabled:opacity-50">
@@ -700,7 +756,7 @@ export default function AdminReports({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Save report as Excel-compatible CSV"
+              accessibilityLabel="Save all reports as Excel-compatible CSV"
               disabled={!report || loading || exporting !== null || shareBusyAction !== null}
               onPress={() => saveReportExcel()}
               className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl bg-white px-2 disabled:opacity-50">
