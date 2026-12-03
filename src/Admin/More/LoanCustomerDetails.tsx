@@ -445,19 +445,19 @@ export default function LoanCustomerDetails({
               CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label
             }`}
             onPress={() => setSectionDrawerVisible(true)}
-            className="mb-4 min-h-14 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-white px-4 shadow-sm">
-            <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-[#EAF3EF]">
-              <Menu size={19} color="#07564B" />
+            className="mb-4 min-h-14 flex-row items-center rounded-2xl border border-[#07564B] bg-[#07564B] px-4 shadow-sm">
+            <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-white/15">
+              <Menu size={19} color="#FFFFFF" />
             </View>
             <View className="min-w-0 flex-1">
-              <Text className="text-[10px] font-bold uppercase tracking-widest text-[#8A8F8B]">
+              <Text className="text-[10px] font-bold uppercase tracking-widest text-[#EAD78A]">
                 Customer Sections
               </Text>
-              <Text className="mt-0.5 text-sm font-extrabold text-[#173F35]">
+              <Text className="mt-0.5 text-sm font-extrabold text-white">
                 {CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label}
               </Text>
             </View>
-            <ChevronDown size={18} color="#52645F" />
+            <ChevronDown size={18} color="#FFFFFF" />
           </Pressable>
 
           <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-4 shadow-sm">
