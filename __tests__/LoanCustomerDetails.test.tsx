@@ -231,11 +231,15 @@ test('loads separate customer details and exposes its edit action', async () => 
     }),
   ).toBeDefined();
   expect(
+    renderer.root.findByProps({ testID: 'customer-personal-details-section' }),
+  ).toBeDefined();
+  expect(
     renderer.root
       .findAllByType(Text)
       .some(text => text.props.children === 'Meena Kumar'),
   ).toBe(true);
   await selectCustomerTab(renderer, 'loans');
+  expect(renderer.root.findByProps({ testID: 'customer-loan-history-section' })).toBeDefined();
   expect(renderer.root.findByProps({ testID: 'loan-history-card-12' })).toBeDefined();
   const loanCardText = renderer.root
     .findByProps({ testID: 'loan-history-card-12' })
@@ -262,6 +266,7 @@ test('loads separate customer details and exposes its edit action', async () => 
   expect(onViewLoan).toHaveBeenCalledWith(12);
 
   await selectCustomerTab(renderer, 'guarantor');
+  expect(renderer.root.findByProps({ testID: 'guarantor-details-section' })).toBeDefined();
   const guarantorText = renderer.root.findAllByType(Text).map(text => text.props.children);
   expect(guarantorText).toContain('Ravi Kumar');
   expect(guarantorText).toContain('9123456780');
@@ -269,6 +274,7 @@ test('loads separate customer details and exposes its edit action', async () => 
   expect(guarantorText).toContain('Tirupattur, Tamil Nadu');
 
   await selectCustomerTab(renderer, 'orders');
+  expect(renderer.root.findByProps({ testID: 'customer-order-history-section' })).toBeDefined();
   expect(renderer.root.findByProps({ testID: 'customer-order-31' })).toBeDefined();
   expect(
     renderer.root.findByProps({ testID: 'customer-order-31' })
@@ -277,6 +283,7 @@ test('loads separate customer details and exposes its edit action', async () => 
   ).toBe(true);
 
   await selectCustomerTab(renderer, 'billing');
+  expect(renderer.root.findByProps({ testID: 'customer-billing-history-section' })).toBeDefined();
   expect(renderer.root.findByProps({ testID: 'customer-billing-42' })).toBeDefined();
   expect(
     renderer.root.findByProps({ testID: 'customer-billing-42' })
@@ -285,6 +292,7 @@ test('loads separate customer details and exposes its edit action', async () => 
   ).toBe(true);
 
   await selectCustomerTab(renderer, 'kyc');
+  expect(renderer.root.findByProps({ testID: 'customer-kyc-documents-section' })).toBeDefined();
   await act(async () => {
     await renderer.root
       .findByProps({ testID: 'loan-customer-document-8' })

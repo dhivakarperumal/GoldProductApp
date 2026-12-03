@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Image,
   Modal,
@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   UserRound,
   X,
+  type LucideIcon,
 } from 'lucide-react-native';
 import api, { API_BASE_URL } from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
@@ -222,6 +223,46 @@ function Detail({
       <Text className="mt-1 text-sm font-bold text-[#173F35]">
         {displayValue.trim() || '—'}
       </Text>
+    </View>
+  );
+}
+
+function SectionCard({
+  icon: Icon,
+  eyebrow,
+  title,
+  badge,
+  testID,
+  children,
+}: {
+  icon: LucideIcon;
+  eyebrow: string;
+  title: string;
+  badge?: string | number;
+  testID?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      testID={testID}
+      className="mb-4 overflow-hidden rounded-[24px] border border-[#E8D596] bg-white shadow-sm">
+      <View className="flex-row items-center bg-[#07564B] px-4 py-4">
+        <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
+          <Icon size={21} color="#EAD78A" />
+        </View>
+        <View className="min-w-0 flex-1">
+          <Text className="text-[10px] font-bold uppercase tracking-widest text-[#EAD78A]">
+            {eyebrow}
+          </Text>
+          <Text className="mt-1 text-base font-extrabold text-white">{title}</Text>
+        </View>
+        {badge != null ? (
+          <View className="ml-2 min-w-8 items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-1">
+            <Text className="text-xs font-extrabold text-white">{badge}</Text>
+          </View>
+        ) : null}
+      </View>
+      <View className="p-4">{children}</View>
     </View>
   );
 }
@@ -541,28 +582,30 @@ export default function LoanCustomerDetails({
           </View>
 
           {activeTab === 'personal' ? (
-          <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
-            <View className="mb-3 flex-row items-center">
-              <UserRound size={18} color="#07564B" />
-              <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
-                Personal & Contact Details
-              </Text>
-            </View>
-            <View className="gap-2">
-              <Detail label="Full Name" value={customer.full_name} />
-              <Detail label="Customer Type" value={customer.customer_type} />
-              <Detail label="Primary Mobile" value={customer.mobile} />
-              <Detail label="Alternate Mobile" value={customer.alternate_mobile} />
-              <Detail label="Email" value={customer.email} />
-              <Detail label="Date of Birth" value={formatDate(customer.date_of_birth)} />
-              <Detail label="Gender" value={customer.gender} />
-              <Detail label="Occupation" value={customer.occupation} />
-              <Detail label="Residential Address" value={address || 'Address not provided'} />
-              <Detail label="Internal Notes" value={customer.notes} />
-              <Detail label="Customer Since" value={formatDate(customer.created_at)} />
-              <Detail label="Last Updated" value={formatDate(customer.updated_at)} />
-            </View>
-          </View>
+            <SectionCard
+              testID="customer-personal-details-section"
+              icon={UserRound}
+              eyebrow="Customer Profile"
+              title="Personal & Contact Details">
+              <View className="flex-row flex-wrap justify-between">
+                <Detail label="Full Name" value={customer.full_name} className="mb-2 w-[48%]" />
+                <Detail label="Customer Type" value={customer.customer_type} className="mb-2 w-[48%]" />
+                <Detail label="Primary Mobile" value={customer.mobile} className="mb-2 w-[48%]" />
+                <Detail label="Alternate Mobile" value={customer.alternate_mobile} className="mb-2 w-[48%]" />
+                <Detail label="Email" value={customer.email} className="mb-2 w-[48%]" />
+                <Detail label="Date of Birth" value={formatDate(customer.date_of_birth)} className="mb-2 w-[48%]" />
+                <Detail label="Gender" value={customer.gender} className="mb-2 w-[48%]" />
+                <Detail label="Occupation" value={customer.occupation} className="mb-2 w-[48%]" />
+                <Detail
+                  label="Residential Address"
+                  value={address || 'Address not provided'}
+                  className="mb-2 w-full"
+                />
+                <Detail label="Internal Notes" value={customer.notes} className="mb-2 w-full" />
+                <Detail label="Customer Since" value={formatDate(customer.created_at)} className="mb-2 w-[48%]" />
+                <Detail label="Last Updated" value={formatDate(customer.updated_at)} className="mb-2 w-[48%]" />
+              </View>
+            </SectionCard>
           ) : null}
 
           {activeTab === 'guarantor' ? (
@@ -665,54 +708,90 @@ export default function LoanCustomerDetails({
           ) : null}
 
           {activeTab === 'kyc' ? (
-          <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
-            <View className="mb-3 flex-row items-center">
-              <FileText size={18} color="#07564B" />
-              <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
-                KYC Documents ({documents.length})
-              </Text>
-            </View>
-            {documents.length ? (
-              documents.map(document => (
-                <View
-                  key={String(document.id)}
-                  className="mb-2 rounded-xl border border-[#E6E9E3] bg-white p-3">
-                  <Text className="text-xs font-bold text-[#173F35]">
-                    {(document.document_type || 'Document').replaceAll('_', ' ')}
-                    {document.document_side ? ` · ${document.document_side}` : ''}
+            <SectionCard
+              testID="customer-kyc-documents-section"
+              icon={FileText}
+              eyebrow="Identity verification"
+              title="KYC Documents"
+              badge={documents.length}>
+              {documents.length ? (
+                documents.map(document => (
+                  <View
+                    key={String(document.id)}
+                    className="mb-3 overflow-hidden rounded-2xl border border-[#E6E9E3] bg-[#F8F7F2] p-3">
+                    <View className="flex-row items-center">
+                      <View className="mr-3 h-11 w-11 items-center justify-center rounded-xl bg-[#E1F0EA]">
+                        <FileText size={20} color="#07564B" />
+                      </View>
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-sm font-extrabold capitalize text-[#173F35]">
+                          {(document.document_type || 'Document').replaceAll('_', ' ')}
+                        </Text>
+                        <Text numberOfLines={1} className="mt-1 text-xs text-[#6B7E76]">
+                          {document.original_name || 'Uploaded document'}
+                        </Text>
+                      </View>
+                      {document.document_side ? (
+                        <View className="ml-2 rounded-full bg-white px-2.5 py-1">
+                          <Text className="text-[10px] font-bold capitalize text-[#52645F]">
+                            {document.document_side}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Pressable
+                      testID={`loan-customer-document-${String(document.id)}`}
+                      accessibilityRole="button"
+                      onPress={() => openDocument(document)}
+                      className="mt-3 flex-row items-center justify-center rounded-xl bg-[#07564B] px-3 py-2.5">
+                      <Download size={14} color="#FFFFFF" />
+                      <Text className="ml-2 text-xs font-bold text-white">
+                        View document
+                      </Text>
+                    </Pressable>
+                  </View>
+                ))
+              ) : (
+                <View className="items-center rounded-2xl border border-dashed border-[#D5DDD6] bg-[#F8F7F2] px-4 py-8">
+                  <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-[#E1F0EA]">
+                    <FileText size={22} color="#07564B" />
+                  </View>
+                  <Text className="text-sm font-bold text-[#173F35]">
+                    No KYC documents yet
                   </Text>
-                  <Text numberOfLines={1} className="mt-1 text-[10px] text-[#6B7E76]">
-                    {document.original_name || 'Uploaded document'}
+                  <Text className="mt-1 text-center text-xs leading-5 text-[#6B7E76]">
+                    Uploaded identity documents will appear here.
                   </Text>
-                  <Pressable
-                    testID={`loan-customer-document-${String(document.id)}`}
-                    accessibilityRole="button"
-                    onPress={() => openDocument(document)}
-                    className="mt-3 self-start flex-row items-center rounded-lg bg-[#EFF9F5] px-3 py-2">
-                    <Download size={13} color="#07564B" />
-                    <Text className="ml-1.5 text-xs font-bold text-[#07564B]">
-                      Open document
-                    </Text>
-                  </Pressable>
                 </View>
-              ))
-            ) : (
-              <Text className="text-xs text-[#6B7E76]">No KYC documents uploaded.</Text>
-            )}
-          </View>
+              )}
+            </SectionCard>
           ) : null}
 
           {activeTab === 'loans' ? (
-          <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
-            <View className="mb-3 flex-row items-center">
-              <MapPin size={18} color="#07564B" />
-              <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
-                Loan History
-              </Text>
-            </View>
-            <Text className="mb-3 ml-7 text-[10px] font-medium text-[#6B7E76]">
-              {activeLoans.length} unfinished loan{activeLoans.length === 1 ? '' : 's'} · {loans.length} total
-            </Text>
+            <SectionCard
+              testID="customer-loan-history-section"
+              icon={HandCoins}
+              eyebrow="Repayment overview"
+              title="Loan History"
+              badge={loans.length}>
+              <View className="mb-4 flex-row gap-3">
+                <View className="flex-1 rounded-2xl border border-[#DDEBE3] bg-[#F1F8F3] p-3">
+                  <Text className="text-[10px] font-bold uppercase tracking-wide text-[#6B7E76]">
+                    Unfinished loans
+                  </Text>
+                  <Text className="mt-1 text-xl font-black text-[#07564B]">
+                    {activeLoans.length}
+                  </Text>
+                </View>
+                <View className="flex-1 rounded-2xl border border-[#F0E4BE] bg-[#FFFAED] p-3">
+                  <Text className="text-[10px] font-bold uppercase tracking-wide text-[#8A6B25]">
+                    Total loans
+                  </Text>
+                  <Text className="mt-1 text-xl font-black text-[#8A6B25]">
+                    {loans.length}
+                  </Text>
+                </View>
+              </View>
             {loans.length ? (
               loans.map(loan => {
                 const status = loan.loan_status || 'Unknown';
@@ -845,24 +924,24 @@ export default function LoanCustomerDetails({
                             </Text>
                           </View>
                         </View>
-                        {isExpanded ? (
-                          <View className="border-t border-[#EDF0EC] p-3">
-                            {detailGroups.map(group => (
-                              <View key={group.title} className="mb-3">
-                                <Text className="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-[#6B7E76]">
-                                  {group.title}
-                                </Text>
-                                <View className="gap-2">
-                                  {group.details.map(([label, value]) => (
-                                    <Detail key={label} label={label} value={value} />
-                                  ))}
-                                </View>
-                              </View>
-                            ))}
-                            {loan.notes ? <Detail label="Loan Notes" value={loan.notes} /> : null}
-                          </View>
-                        ) : null}
                       </View>
+                      {isExpanded ? (
+                        <View className="mt-3 border-t border-[#EDF0EC] pt-3">
+                          {detailGroups.map(group => (
+                            <View key={group.title} className="mb-3">
+                              <Text className="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-[#6B7E76]">
+                                {group.title}
+                              </Text>
+                              <View className="gap-2">
+                                {group.details.map(([label, value]) => (
+                                  <Detail key={label} label={label} value={value} />
+                                ))}
+                              </View>
+                            </View>
+                          ))}
+                          {loan.notes ? <Detail label="Loan Notes" value={loan.notes} /> : null}
+                        </View>
+                      ) : null}
                       <View className="mt-3 flex-row items-center">
                         <FileText size={14} color="#A77B15" />
                         <Text className="ml-2 text-[10px] font-bold uppercase tracking-wide text-[#8A8F8B]">
@@ -879,21 +958,28 @@ export default function LoanCustomerDetails({
                 );
               })
             ) : (
-              <Text className="text-xs text-[#6B7E76]">No loans found for this customer.</Text>
+              <View className="items-center rounded-2xl border border-dashed border-[#D5DDD6] bg-[#F8F7F2] px-4 py-8">
+                <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-[#E1F0EA]">
+                  <HandCoins size={22} color="#07564B" />
+                </View>
+                <Text className="text-sm font-bold text-[#173F35]">No loans yet</Text>
+                <Text className="mt-1 text-center text-xs leading-5 text-[#6B7E76]">
+                  Customer loan records will appear here.
+                </Text>
+              </View>
             )}
-          </View>
+            </SectionCard>
           ) : null}
 
           {activeTab === 'orders' ? (
-            <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
-              <View className="mb-4 flex-row items-center">
-                <ShoppingBag size={18} color="#07564B" />
-                <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
-                  Take Order History ({orders.length})
-                </Text>
-              </View>
+            <SectionCard
+              testID="customer-order-history-section"
+              icon={ShoppingBag}
+              eyebrow="Purchase activity"
+              title="Take Order History"
+              badge={orders.length}>
               {activityLoading ? (
-                <Text className="rounded-lg bg-white p-4 text-xs text-[#6B7E76]">
+                <Text className="rounded-2xl border border-[#E6E9E3] bg-[#F8F7F2] p-4 text-xs text-[#6B7E76]">
                   Loading purchase history...
                 </Text>
               ) : activityError ? (
@@ -910,18 +996,30 @@ export default function LoanCustomerDetails({
                   </Pressable>
                 </View>
               ) : orders.length === 0 ? (
-                <Text className="rounded-lg bg-white p-4 text-xs text-[#6B7E76]">
-                  No take orders found for this customer.
-                </Text>
+                <View className="items-center rounded-2xl border border-dashed border-[#D5DDD6] bg-[#F8F7F2] px-4 py-8">
+                  <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-[#E1F0EA]">
+                    <ShoppingBag size={22} color="#07564B" />
+                  </View>
+                  <Text className="text-sm font-bold text-[#173F35]">No take orders yet</Text>
+                  <Text className="mt-1 text-center text-xs leading-5 text-[#6B7E76]">
+                    Customer purchase orders will appear here.
+                  </Text>
+                </View>
               ) : (
                 orders.map(order => (
                   <View
                     key={String(order.id)}
                     testID={`customer-order-${String(order.id)}`}
-                    className="mb-3 overflow-hidden rounded-xl border border-[#E6E9E3] bg-white">
-                    <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[#EDF0EC] px-3 py-3">
+                    className="mb-3 overflow-hidden rounded-2xl border border-[#E8D596] bg-white shadow-sm">
+                    <View className="flex-row items-center bg-[#F4F7F4] p-3">
+                      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-[#E1F0EA]">
+                        <ShoppingBag size={18} color="#07564B" />
+                      </View>
                       <View className="min-w-0 flex-1">
-                        <Text className="text-sm font-extrabold text-[#173F35]">
+                        <Text className="text-[9px] font-bold uppercase tracking-widest text-[#8A8F8B]">
+                          Take order
+                        </Text>
+                        <Text className="mt-0.5 text-sm font-extrabold text-[#173F35]">
                           {order.order_no || `Order #${order.id}`}
                         </Text>
                         <Text className="mt-1 text-[10px] text-[#6B7E76]">
@@ -929,11 +1027,20 @@ export default function LoanCustomerDetails({
                         </Text>
                       </View>
                       <View className="items-end">
-                        <Text className="text-sm font-extrabold text-[#07564B]">
+                        <Text className="text-base font-black text-[#07564B]">
                           {formatCurrency(order.total_amount)}
                         </Text>
-                        <Text className="mt-1 text-[10px] font-semibold text-[#6B7E76]">
-                          {order.order_status || '—'} · {order.payment_status || '—'}
+                      </View>
+                    </View>
+                    <View className="flex-row flex-wrap gap-2 border-b border-[#EDF0EC] px-3 py-2">
+                      <View className="rounded-full bg-[#EAF3EF] px-2.5 py-1">
+                        <Text className="text-[10px] font-bold text-[#07564B]">
+                          {order.order_status || 'Status unavailable'}
+                        </Text>
+                      </View>
+                      <View className="rounded-full bg-[#FFF6DF] px-2.5 py-1">
+                        <Text className="text-[10px] font-bold text-[#8A6B25]">
+                          Payment: {order.payment_status || '—'}
                         </Text>
                       </View>
                     </View>
@@ -960,9 +1067,11 @@ export default function LoanCustomerDetails({
                                 Qty {quantity}{variants.length ? ` · ${variants.join(' · ')}` : ''}
                               </Text>
                             </View>
-                            <Text className="text-xs font-bold text-[#52645F]">
-                              {formatCurrency(total)}
-                            </Text>
+                            <View className="rounded-lg bg-[#F4F7F4] px-2.5 py-1.5">
+                              <Text className="text-xs font-extrabold text-[#173F35]">
+                                {formatCurrency(total)}
+                              </Text>
+                            </View>
                           </View>
                         );
                       })}
@@ -970,19 +1079,18 @@ export default function LoanCustomerDetails({
                   </View>
                 ))
               )}
-            </View>
+            </SectionCard>
           ) : null}
 
           {activeTab === 'billing' ? (
-            <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
-              <View className="mb-4 flex-row items-center">
-                <CreditCard size={18} color="#07564B" />
-                <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
-                  Billing History ({billings.length})
-                </Text>
-              </View>
+            <SectionCard
+              testID="customer-billing-history-section"
+              icon={CreditCard}
+              eyebrow="Invoice activity"
+              title="Billing History"
+              badge={billings.length}>
               {activityLoading ? (
-                <Text className="rounded-lg bg-white p-4 text-xs text-[#6B7E76]">
+                <Text className="rounded-2xl border border-[#E6E9E3] bg-[#F8F7F2] p-4 text-xs text-[#6B7E76]">
                   Loading billing history...
                 </Text>
               ) : activityError ? (
@@ -999,18 +1107,30 @@ export default function LoanCustomerDetails({
                   </Pressable>
                 </View>
               ) : billings.length === 0 ? (
-                <Text className="rounded-lg bg-white p-4 text-xs text-[#6B7E76]">
-                  No bills found for this customer.
-                </Text>
+                <View className="items-center rounded-2xl border border-dashed border-[#D5DDD6] bg-[#F8F7F2] px-4 py-8">
+                  <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-[#E1F0EA]">
+                    <CreditCard size={22} color="#07564B" />
+                  </View>
+                  <Text className="text-sm font-bold text-[#173F35]">No bills yet</Text>
+                  <Text className="mt-1 text-center text-xs leading-5 text-[#6B7E76]">
+                    Customer invoices will appear here.
+                  </Text>
+                </View>
               ) : (
                 billings.map(bill => (
                   <View
                     key={String(bill.id)}
                     testID={`customer-billing-${String(bill.id)}`}
-                    className="mb-3 overflow-hidden rounded-xl border border-[#E6E9E3] bg-white">
-                    <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[#EDF0EC] px-3 py-3">
+                    className="mb-3 overflow-hidden rounded-2xl border border-[#E8D596] bg-white shadow-sm">
+                    <View className="flex-row items-center bg-[#F4F7F4] p-3">
+                      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-[#E1F0EA]">
+                        <CreditCard size={18} color="#07564B" />
+                      </View>
                       <View className="min-w-0 flex-1">
-                        <Text className="text-sm font-extrabold text-[#173F35]">
+                        <Text className="text-[9px] font-bold uppercase tracking-widest text-[#8A8F8B]">
+                          Invoice
+                        </Text>
+                        <Text className="mt-0.5 text-sm font-extrabold text-[#173F35]">
                           {bill.invoice_no || `Bill #${bill.id}`}
                         </Text>
                         <Text className="mt-1 text-[10px] text-[#6B7E76]">
@@ -1018,11 +1138,15 @@ export default function LoanCustomerDetails({
                         </Text>
                       </View>
                       <View className="items-end">
-                        <Text className="text-sm font-extrabold text-[#07564B]">
+                        <Text className="text-base font-black text-[#07564B]">
                           {formatCurrency(bill.total_amount)}
                         </Text>
-                        <Text className="mt-1 text-[10px] font-semibold text-[#6B7E76]">
-                          {bill.payment_status || '—'}
+                      </View>
+                    </View>
+                    <View className="border-b border-[#EDF0EC] px-3 py-2">
+                      <View className="self-start rounded-full bg-[#FFF6DF] px-2.5 py-1">
+                        <Text className="text-[10px] font-bold text-[#8A6B25]">
+                          Payment: {bill.payment_status || '—'}
                         </Text>
                       </View>
                     </View>
@@ -1048,9 +1172,11 @@ export default function LoanCustomerDetails({
                                 Qty {quantity}{details.length ? ` · ${details.join(' · ')}` : ''}
                               </Text>
                             </View>
-                            <Text className="text-xs font-bold text-[#52645F]">
-                              {formatCurrency(total)}
-                            </Text>
+                            <View className="rounded-lg bg-[#F4F7F4] px-2.5 py-1.5">
+                              <Text className="text-xs font-extrabold text-[#173F35]">
+                                {formatCurrency(total)}
+                              </Text>
+                            </View>
                           </View>
                         );
                       })}
@@ -1058,7 +1184,7 @@ export default function LoanCustomerDetails({
                   </View>
                 ))
               )}
-            </View>
+            </SectionCard>
           ) : null}
           </ScrollView>
         </View>
