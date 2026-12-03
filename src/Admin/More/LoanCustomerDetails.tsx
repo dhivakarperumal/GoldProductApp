@@ -404,8 +404,11 @@ export default function LoanCustomerDetails({
     <View className="flex-1 bg-[#F8F7F2]">
       <InnerHeader title="Customer Details" sectionLabel="Customers" onBack={onBack} />
       {loading ? (
-        <ScrollView contentContainerClassName="px-4 py-4">
-          <AdminLoadingSkeleton variant="list" count={3} />
+        <ScrollView
+          testID="loan-customer-details-loading"
+          className="flex-1"
+          contentContainerClassName="px-4 pb-6 pt-4">
+          <AdminLoadingSkeleton variant="customerDetails" />
         </ScrollView>
       ) : loadError || !customer ? (
         <View className="m-4 items-center rounded-2xl border border-rose-100 bg-white px-5 py-8">

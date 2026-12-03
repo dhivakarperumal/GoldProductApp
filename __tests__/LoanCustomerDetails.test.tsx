@@ -139,6 +139,38 @@ beforeEach(() => {
   });
 });
 
+test('shows a customer-details skeleton while the customer data is loading', async () => {
+  mockGet.mockImplementation(() => new Promise(() => {}));
+
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <LoanCustomerDetails
+          customerId={21}
+          refreshKey={0}
+          onBack={jest.fn()}
+          onEdit={jest.fn()}
+          onViewLoan={jest.fn()}
+        />
+      </CustomAlertProvider>,
+    );
+  });
+
+  expect(
+    renderer.root.findByProps({ testID: 'customer-details-loading-skeleton' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findByProps({ testID: 'customer-details-loading-summary' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findByProps({ testID: 'customer-details-loading-fields' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({ testID: 'loan-customer-details-content' }),
+  ).toHaveLength(0);
+});
+
 test('loads separate customer details and exposes its edit action', async () => {
   const onEdit = jest.fn();
   const onViewLoan = jest.fn();
