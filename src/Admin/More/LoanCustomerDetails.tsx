@@ -22,6 +22,7 @@ import {
   HandCoins,
   Layers,
   MapPin,
+  Menu,
   Phone,
   ShoppingBag,
   ShieldCheck,
@@ -234,6 +235,7 @@ export default function LoanCustomerDetails({
   const [activityLoading, setActivityLoading] = useState(true);
   const [activityError, setActivityError] = useState('');
   const [activeTab, setActiveTab] = useState<CustomerDetailsTab>('personal');
+  const [sectionDrawerVisible, setSectionDrawerVisible] = useState(false);
   const [expandedLoanIds, setExpandedLoanIds] = useState<Set<string>>(() => new Set());
   const [authToken, setAuthToken] = useState('');
   const [viewingDocument, setViewingDocument] =
@@ -506,43 +508,27 @@ export default function LoanCustomerDetails({
             ))}
           </View>
 
-          <View
-            accessibilityRole="tablist"
-            accessibilityLabel="Customer detail sections"
-            className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-1.5 shadow-sm">
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {CUSTOMER_DETAIL_TABS.map(({ id, label, icon: Icon }) => {
-                const selected = id === activeTab;
-                return (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    onPress={() => setActiveTab(id)}
-                    testID={`customer-detail-tab-${id}`}
-                    className={`mr-1 min-h-10 flex-row items-center rounded-xl px-3 ${
-                      selected ? 'bg-[#07564B]' : 'bg-white'
-                    }`}>
-                    <Icon size={15} color={selected ? '#FFFFFF' : '#52645F'} />
-                    <Text
-                      className={`ml-1.5 text-xs font-bold ${
-                        selected ? 'text-white' : 'text-[#52645F]'
-                      }`}>
-                      {label}
-                    </Text>
-                    {tabCounts[id] != null ? (
-                      <Text
-                        className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
-                          selected ? 'bg-white/15 text-white' : 'bg-[#F1F4F1] text-[#52645F]'
-                        }`}>
-                        {tabCounts[id]}
-                      </Text>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
+          <Pressable
+            testID="customer-details-open-sections"
+            accessibilityRole="button"
+            accessibilityLabel={`Open customer sections. Current section: ${
+              CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label
+            }`}
+            onPress={() => setSectionDrawerVisible(true)}
+            className="mb-4 min-h-14 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-white px-4 shadow-sm">
+            <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-[#EAF3EF]">
+              <Menu size={19} color="#07564B" />
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-[10px] font-bold uppercase tracking-widest text-[#8A8F8B]">
+                Customer Sections
+              </Text>
+              <Text className="mt-0.5 text-sm font-extrabold text-[#173F35]">
+                {CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label}
+              </Text>
+            </View>
+            <ChevronDown size={18} color="#52645F" />
+          </Pressable>
 
           {activeTab === 'personal' ? (
           <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
@@ -1021,6 +1007,83 @@ export default function LoanCustomerDetails({
           ) : null}
         </ScrollView>
       )}
+      <Modal
+        visible={sectionDrawerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSectionDrawerVisible(false)}>
+        <View
+          testID="customer-details-sections-drawer"
+          className="flex-1 flex-row bg-black/50">
+          <View className="h-full w-[82%] max-w-[340px] bg-white">
+            <View className="flex-row items-center bg-[#064A41] px-4 pb-5 pt-12">
+              <View className="min-w-0 flex-1">
+                <Text className="text-[10px] font-bold uppercase tracking-widest text-[#EAD78A]">
+                  Customer Details
+                </Text>
+                <Text className="mt-1 text-lg font-extrabold text-white">
+                  Sections
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close customer sections"
+                testID="customer-details-close-sections"
+                onPress={() => setSectionDrawerVisible(false)}
+                className="ml-3 h-10 w-10 items-center justify-center rounded-full bg-white/15">
+                <X size={20} color="#FFFFFF" />
+              </Pressable>
+            </View>
+            <ScrollView
+              accessibilityRole="tablist"
+              accessibilityLabel="Customer detail sections"
+              className="flex-1 px-3 py-4">
+              {CUSTOMER_DETAIL_TABS.map(({ id, label, icon: Icon }) => {
+                const selected = id === activeTab;
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      setActiveTab(id);
+                      setSectionDrawerVisible(false);
+                    }}
+                    testID={`customer-detail-tab-${id}`}
+                    className={`mb-2 min-h-12 flex-row items-center rounded-xl px-3 ${
+                      selected ? 'bg-[#07564B]' : 'bg-white'
+                    }`}>
+                    <Icon size={18} color={selected ? '#FFFFFF' : '#52645F'} />
+                    <Text
+                      className={`ml-3 min-w-0 flex-1 text-sm font-bold ${
+                        selected ? 'text-white' : 'text-[#52645F]'
+                      }`}>
+                      {label}
+                    </Text>
+                    {tabCounts[id] != null ? (
+                      <Text
+                        className={`ml-2 min-w-6 rounded-full px-2 py-1 text-center text-[10px] font-bold ${
+                          selected
+                            ? 'bg-white/15 text-white'
+                            : 'bg-[#F1F4F1] text-[#52645F]'
+                        }`}>
+                        {tabCounts[id]}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close customer sections"
+            testID="customer-details-sections-backdrop"
+            onPress={() => setSectionDrawerVisible(false)}
+            className="flex-1"
+          />
+        </View>
+      </Modal>
       <Modal
         visible={viewingDocument !== null}
         transparent

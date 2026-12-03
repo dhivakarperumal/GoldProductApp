@@ -139,6 +139,23 @@ beforeEach(() => {
   });
 });
 
+async function selectCustomerTab(
+  renderer: ReactTestRenderer.ReactTestRenderer,
+  tab: string,
+) {
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'customer-details-open-sections' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findByProps({ testID: 'customer-details-sections-drawer' }),
+  ).toBeDefined();
+  await act(async () => {
+    renderer.root.findByProps({ testID: `customer-detail-tab-${tab}` }).props.onPress();
+  });
+}
+
 test('shows a customer-details skeleton while the customer data is loading', async () => {
   mockGet.mockImplementation(() => new Promise(() => {}));
 
@@ -213,9 +230,7 @@ test('loads separate customer details and exposes its edit action', async () => 
       .findAllByType(Text)
       .some(text => text.props.children === 'Meena Kumar'),
   ).toBe(true);
-  await act(async () => {
-    renderer.root.findByProps({ testID: 'customer-detail-tab-loans' }).props.onPress();
-  });
+  await selectCustomerTab(renderer, 'loans');
   expect(renderer.root.findByProps({ testID: 'loan-history-card-12' })).toBeDefined();
   const loanCardText = renderer.root
     .findByProps({ testID: 'loan-history-card-12' })
@@ -241,18 +256,14 @@ test('loads separate customer details and exposes its edit action', async () => 
   });
   expect(onViewLoan).toHaveBeenCalledWith(12);
 
-  await act(async () => {
-    renderer.root.findByProps({ testID: 'customer-detail-tab-guarantor' }).props.onPress();
-  });
+  await selectCustomerTab(renderer, 'guarantor');
   const guarantorText = renderer.root.findAllByType(Text).map(text => text.props.children);
   expect(guarantorText).toContain('Ravi Kumar');
   expect(guarantorText).toContain('9123456780');
   expect(guarantorText).toContain('ravi@example.com');
   expect(guarantorText).toContain('Tirupattur, Tamil Nadu');
 
-  await act(async () => {
-    renderer.root.findByProps({ testID: 'customer-detail-tab-orders' }).props.onPress();
-  });
+  await selectCustomerTab(renderer, 'orders');
   expect(renderer.root.findByProps({ testID: 'customer-order-31' })).toBeDefined();
   expect(
     renderer.root.findByProps({ testID: 'customer-order-31' })
@@ -260,9 +271,7 @@ test('loads separate customer details and exposes its edit action', async () => 
       .some(text => text.props.children === 'Gold Ring'),
   ).toBe(true);
 
-  await act(async () => {
-    renderer.root.findByProps({ testID: 'customer-detail-tab-billing' }).props.onPress();
-  });
+  await selectCustomerTab(renderer, 'billing');
   expect(renderer.root.findByProps({ testID: 'customer-billing-42' })).toBeDefined();
   expect(
     renderer.root.findByProps({ testID: 'customer-billing-42' })
@@ -270,9 +279,7 @@ test('loads separate customer details and exposes its edit action', async () => 
       .some(text => text.props.children === 'Gold Chain'),
   ).toBe(true);
 
-  await act(async () => {
-    renderer.root.findByProps({ testID: 'customer-detail-tab-kyc' }).props.onPress();
-  });
+  await selectCustomerTab(renderer, 'kyc');
   await act(async () => {
     await renderer.root
       .findByProps({ testID: 'loan-customer-document-8' })
