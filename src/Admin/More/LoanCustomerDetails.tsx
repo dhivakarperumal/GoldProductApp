@@ -460,6 +460,24 @@ export default function LoanCustomerDetails({
             <ChevronDown size={18} color="#FFFFFF" />
           </Pressable>
 
+          <View
+            accessibilityLabel="Customer loan summary"
+            className="mb-4 flex-row flex-wrap justify-between">
+            {loanMetrics.map(({ id, label, value, description, icon, palette }) => (
+              <DashboardMetricCard
+                key={id}
+                id={`customer-${id}`}
+                testID={`customer-loan-metric-${id}`}
+                label={label}
+                value={value}
+                icon={icon}
+                palette={dashboardMetricPalettes[palette]}
+                trend={description}
+                className="mb-3 w-[48%] grow-0 basis-[48%]"
+              />
+            ))}
+          </View>
+
           <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-4 shadow-sm">
             <View className="flex-row items-center">
               {customer.photo_url && authToken ? (
@@ -510,24 +528,6 @@ export default function LoanCustomerDetails({
               className="mt-4 items-center rounded-xl bg-[#07564B] px-4 py-3">
               <Text className="text-sm font-bold text-white">Edit Customer</Text>
             </Pressable>
-          </View>
-
-          <View
-            accessibilityLabel="Customer loan summary"
-            className="mb-4 flex-row flex-wrap justify-between">
-            {loanMetrics.map(({ id, label, value, description, icon, palette }) => (
-              <DashboardMetricCard
-                key={id}
-                id={`customer-${id}`}
-                testID={`customer-loan-metric-${id}`}
-                label={label}
-                value={value}
-                icon={icon}
-                palette={dashboardMetricPalettes[palette]}
-                trend={description}
-                className="mb-3 w-[48%] grow-0 basis-[48%]"
-              />
-            ))}
           </View>
 
           {activeTab === 'personal' ? (
