@@ -198,13 +198,10 @@ function CustomerDetailsSkeleton({ opacity }: { opacity: Animated.Value }) {
         {[0, 1, 2, 3].map(index => (
           <View
             key={index}
-            className="mb-3 min-h-[104px] w-[48%] justify-between rounded-2xl border border-[#E6E9E3] bg-white p-3.5">
-            <View className="flex-row items-start justify-between">
-              <SkeletonBlock opacity={opacity} className="h-3 w-3/5" />
-              <SkeletonBlock opacity={opacity} className="h-9 w-9 rounded-xl" />
-            </View>
-            <SkeletonBlock opacity={opacity} className="mt-2 h-5 w-2/3" />
-            <SkeletonBlock opacity={opacity} className="mt-1 h-3 w-4/5" />
+            className="mb-3 w-[48%] rounded-2xl border border-[#E8D596] bg-white p-4">
+            <SkeletonBlock opacity={opacity} className="h-3 w-3/5" />
+            <SkeletonBlock opacity={opacity} className="mt-3 h-7 w-4/5" />
+            <SkeletonBlock opacity={opacity} className="mt-3 h-3 w-2/5" />
           </View>
         ))}
       </View>
