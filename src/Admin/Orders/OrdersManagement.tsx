@@ -601,6 +601,8 @@ type OrdersManagementProps = {
   onFormVisibilityChange?: (visible: boolean) => void;
   onBack?: () => void;
   refreshKey?: number;
+  requestedBillId?: number | string | null;
+  onRequestedBillHandled?: () => void;
 };
 
 export default function OrdersManagement({
@@ -609,6 +611,8 @@ export default function OrdersManagement({
   onFormVisibilityChange,
   onBack,
   refreshKey,
+  requestedBillId,
+  onRequestedBillHandled,
 }: OrdersManagementProps) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
@@ -687,8 +691,13 @@ export default function OrdersManagement({
   const [viewingBill, setViewingBill] = useState<Bill | null>(null);
   const [selectedProductsModal, setSelectedProductsModal] = useState<Section | null>(null);
   const [paymentDraft, setPaymentDraft] = useState<BillPaymentDraft | null>(null);
+  const onRequestedBillHandledRef = useRef(onRequestedBillHandled);
 
-  const loadBills = useCallback(async () => {
+  useEffect(() => {
+    onRequestedBillHandledRef.current = onRequestedBillHandled;
+  }, [onRequestedBillHandled]);
+
+  const loadBills = useCallback(async (): Promise<Bill[] | null> => {
     setBillsLoading(true);
     setBillsError('');
     try {
@@ -698,16 +707,61 @@ export default function OrdersManagement({
       if (!Array.isArray(response.data)) {
         throw new TypeError('The server returned an invalid bills list.');
       }
-      setBills(response.data.map(parseBill));
+      const loadedBills = response.data.map(parseBill);
+      setBills(loadedBills);
+      return loadedBills;
     } catch (error) {
       const message = errorText(error, 'Could not load bills.');
       setBillsError(message);
       setBills([]);
       console.error('[Orders] Could not load bills:', error);
+      return null;
     } finally {
       setBillsLoading(false);
     }
   }, [billEndDate, billStartDate]);
+
+  useEffect(() => {
+    if (
+      requestedBillId == null ||
+      section !== 'billing' ||
+      billPage !== 'list'
+    ) {
+      return;
+    }
+    let active = true;
+    const openRequestedBill = async () => {
+      const loadedBills = await loadBills();
+      if (!active) return;
+      if (!loadedBills) {
+        showAlert(
+          'Could not open billing record',
+          'Bills could not be loaded. Please try again.',
+          { variant: 'error' },
+        );
+      } else {
+        const bill = loadedBills.find(item => String(item.id) === String(requestedBillId));
+        if (bill) {
+          setViewingBill(bill);
+        } else {
+          showAlert('Billing record not found', 'This bill is no longer available.', {
+            variant: 'warning',
+          });
+        }
+      }
+      onRequestedBillHandledRef.current?.();
+    };
+    void openRequestedBill();
+    return () => {
+      active = false;
+    };
+  }, [
+    billPage,
+    loadBills,
+    requestedBillId,
+    section,
+    showAlert,
+  ]);
 
   const loadOrders = useCallback(async () => {
     setOrdersLoading(true);
@@ -806,18 +860,24 @@ export default function OrdersManagement({
   }, []);
 
   useEffect(() => {
-    if (section === 'billing' && billPage === 'list') void loadBills();
-  }, [billPage, loadBills, section]);
+    if (section === 'billing' && billPage === 'list' && requestedBillId == null) {
+      void loadBills();
+    }
+  }, [billPage, loadBills, requestedBillId, section]);
 
   const lastRefreshKeyRef = useRef(refreshKey);
   useEffect(() => {
     if (refreshKey !== undefined && refreshKey !== lastRefreshKeyRef.current) {
       lastRefreshKeyRef.current = refreshKey;
-      if (section === 'billing' && billPage === 'list') {
+      if (
+        section === 'billing' &&
+        billPage === 'list' &&
+        requestedBillId == null
+      ) {
         void loadBills();
       }
     }
-  }, [billPage, loadBills, refreshKey, section]);
+  }, [billPage, loadBills, refreshKey, requestedBillId, section]);
 
   useEffect(() => {
     if (section === 'orders' && ordersPage === 'list') void loadOrders();

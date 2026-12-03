@@ -47,7 +47,7 @@ import DailyGoldRate from './src/Admin/More/DailyGoldRate';
 import ReceiptSettings from './src/Admin/More/ReceiptSettings';
 import Dealers from './src/Admin/More/Dealers';
 import DealerPurchases from './src/Admin/More/DealerPurchases';
-import Reports from './src/Admin/More/Reports';
+import AdminReports from './src/Admin/More/AdminReports';
 import Catalog from './src/Admin/More/Catalog';
 import CustomerViewProducts from './src/Admin/More/CustomerViewProducts';
 import CustomerViewProductDetail from './src/Admin/More/CustomerViewProductDetail';
@@ -230,6 +230,9 @@ function AppContent() {
   const [adminMoreScreen, setAdminMoreScreen] = useState<MoreScreen>('home');
   const [adminBillingMoreRefreshKey, setAdminBillingMoreRefreshKey] =
     useState(0);
+  const [adminReportBillingId, setAdminReportBillingId] = useState<
+    number | string | null
+  >(null);
   const [adminCustomerProductId, setAdminCustomerProductId] = useState<
     number | string | null
   >(null);
@@ -1019,6 +1022,8 @@ function AppContent() {
               requestedSection="billing"
               onBack={() => navigateAdminMore('home')}
               refreshKey={adminBillingMoreRefreshKey}
+              requestedBillId={adminReportBillingId}
+              onRequestedBillHandled={() => setAdminReportBillingId(null)}
             />
           </CachedScreen>
           <CachedScreen
@@ -1082,7 +1087,19 @@ function AppContent() {
             visited={visitedAdminScreens.has('More:reports')}
             active={activeAdminScreen === 'More:reports'}
           >
-            <Reports onBack={() => navigateAdminMore('home')} />
+            <AdminReports
+              onBack={() => navigateAdminMore('home')}
+              onViewLoan={loanId => {
+                navigateAdminTab('Loans');
+                setAdminLoanId(loanId);
+                navigateAdminLoan('viewLoan');
+              }}
+              onViewBilling={billId => {
+                setAdminReportBillingId(billId);
+                navigateAdminMore('billing');
+              }}
+              onViewDealer={() => navigateAdminMore('dealers')}
+            />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-completeLoans"
