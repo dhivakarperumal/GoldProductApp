@@ -63,12 +63,13 @@ beforeEach(() => {
 });
 
 test('selects loans and previews matching identification sticker details', async () => {
+  const onBack = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
   await act(async () => {
     renderer = ReactTestRenderer.create(
       <CustomAlertProvider>
-        <LoanStickerPrint onBack={jest.fn()} />
+        <LoanStickerPrint onBack={onBack} />
       </CustomAlertProvider>,
     );
     await new Promise<void>(resolve => setImmediate(resolve));
@@ -142,4 +143,21 @@ test('selects loans and previews matching identification sticker details', async
   expect(pdfHtml).toContain('<strong>Shop Name:</strong> Sri Gold Shop');
   expect(pdfHtml).toContain('<strong>Loan No:</strong> LN-021');
   expect(pdfHtml).not.toContain('<strong>Shop Name:</strong> <strong>');
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Back to selection' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findByProps({ testID: 'sticker-preview' }),
+  ).toBeDefined();
+  expect(onBack).not.toHaveBeenCalled();
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Back to loans' })
+      .props.onPress();
+  });
+  expect(onBack).toHaveBeenCalledTimes(1);
 });

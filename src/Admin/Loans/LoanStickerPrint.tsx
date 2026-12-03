@@ -410,9 +410,19 @@ export default function LoanStickerPrint({
       <InnerHeader
         title="Loan Sticker Print"
         sectionLabel={sectionLabel}
-        onBack={onBack}
+        onBack={() => {
+          if (previewOpen) {
+            setPreviewOpen(false);
+            return;
+          }
+          onBack();
+        }}
         backAccessibilityLabel={
-          sectionLabel === 'More' ? 'Back to More' : 'Back to loans'
+          previewOpen
+            ? 'Back to selection'
+            : sectionLabel === 'More'
+              ? 'Back to More'
+              : 'Back to loans'
         }
       />
       <ScrollView
