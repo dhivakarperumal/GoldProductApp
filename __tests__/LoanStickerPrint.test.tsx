@@ -35,20 +35,31 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 beforeEach(() => {
-  mockGet.mockReset().mockResolvedValue({
-    data: [
-      {
-        id: 21,
-        customer_id: 7,
-        loan_number: 'LN-021',
-        customer_name: 'Anitha',
-        customer_mobile: '9876543210',
-        principal_amount: 25000,
-        loan_date: '2026-01-05',
-        maturity_date: '2026-07-05',
-      },
-    ],
-  });
+  mockGet.mockReset().mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/loans'
+        ? {
+            data: [
+              {
+                id: 21,
+                customer_id: 7,
+                loan_number: 'LN-021',
+                customer_name: 'Anitha',
+                customer_mobile: '9876543210',
+                principal_amount: 25000,
+                loan_date: '2026-01-05',
+                maturity_date: '2026-07-05',
+              },
+            ],
+          }
+        : {
+            data: {
+              rows: [{ id: 21, shop_name: 'Sri Gold Shop' }],
+              pagination: { totalPages: 1 },
+            },
+          },
+    ),
+  );
 });
 
 test('selects loans and previews matching identification sticker details', async () => {
@@ -77,13 +88,23 @@ test('selects loans and previews matching identification sticker details', async
   const card = renderer.root.findByProps({
     testID: 'sticker-preview-card-21',
   });
-  const cardText = card.findAllByType(Text).map(text => text.props.children);
-  expect(cardText).toEqual(
-    expect.arrayContaining([
-      ['Loan No: ', 'LN-021'],
-      ['Name: ', 'Anitha'],
-    ]),
-  );
+  expect(mockGet).toHaveBeenCalledWith('/loans');
+  expect(mockGet).toHaveBeenCalledWith('/reports', {
+    params: { type: 'all', page: 1, pageSize: 100 },
+  });
+  const shopLine = card.findByProps({ testID: 'sticker-preview-shop-21' });
+  expect(shopLine.props.children).toContain('Sri Gold Shop');
+  expect(shopLine.props.className).not.toContain('font-bold');
+  expect(
+    shopLine.findAllByType(Text).some(
+      text =>
+        text.props.children === 'Shop Name:' &&
+        text.props.className === 'font-bold',
+    ),
+  ).toBe(true);
+  const loanLine = card.findByProps({ testID: 'sticker-preview-loan-21' });
+  expect(loanLine.props.children).toContain('LN-021');
+  expect(loanLine.props.className).not.toContain('font-bold');
   expect(
     renderer.root.findByProps({ testID: 'sticker-print-selected' }),
   ).toBeDefined();
@@ -117,4 +138,8 @@ test('selects loans and previews matching identification sticker details', async
       type: 'application/pdf',
     }),
   );
+  const pdfHtml = jest.mocked(generatePDF).mock.calls[0][0].html;
+  expect(pdfHtml).toContain('<strong>Shop Name:</strong> Sri Gold Shop');
+  expect(pdfHtml).toContain('<strong>Loan No:</strong> LN-021');
+  expect(pdfHtml).not.toContain('<strong>Shop Name:</strong> <strong>');
 });

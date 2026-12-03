@@ -21,6 +21,8 @@ type Loan = {
   id: number | string;
   customer_id?: number | string;
   loan_number?: string;
+  shop_name?: string;
+  gold_shop_name?: string;
   customer_name?: string;
   customer_mobile?: string;
   principal_amount?: string | number;
@@ -33,6 +35,16 @@ type Customer = {
   id: string;
   name: string;
   mobile: string;
+};
+
+type LoanShopReportRow = {
+  id?: number | string;
+  shop_name?: string;
+};
+
+type LoanShopReportPage = {
+  rows: LoanShopReportRow[];
+  pagination?: { totalPages?: number | string };
 };
 
 type Props = {
@@ -101,7 +113,13 @@ function escapeHtml(value: unknown) {
     .replace(/'/g, '&#39;');
 }
 
-function stickerHtml(loans: Loan[], paper: Paper, width: number, height: number) {
+function stickerHtml(
+  loans: Loan[],
+  shopNames: Map<string, string>,
+  paper: Paper,
+  width: number,
+  height: number,
+) {
   const pageRule =
     paper === 'a4'
       ? '@page{size:A4 portrait;margin:8mm}'
@@ -109,6 +127,7 @@ function stickerHtml(loans: Loan[], paper: Paper, width: number, height: number)
   const cardMarkup = loans
     .map(
       loan => `<article class="sticker">
+        <p><strong>Shop Name:</strong> ${escapeHtml(loan.shop_name || loan.gold_shop_name || shopNames.get(String(loan.id)) || '—')}</p>
         <p><strong>Loan No:</strong> ${escapeHtml(loan.loan_number || loan.id)}</p>
         <p><strong>Name:</strong> ${escapeHtml(loan.customer_name || 'Unknown customer')}</p>
         <p><strong>Phone:</strong> ${escapeHtml(loan.customer_mobile || '—')}</p>
@@ -124,8 +143,8 @@ function stickerHtml(loans: Loan[], paper: Paper, width: number, height: number)
     html,body{margin:0;padding:0;background:#fff;color:#111;font-family:Arial,sans-serif}
     .sheet{display:grid;grid-template-columns:${paper === 'a4' ? `repeat(auto-fill,${width}mm)` : `${width}mm`};gap:2mm;align-content:start}
     .sticker{display:flex;flex-direction:column;justify-content:center;gap:.8mm;width:${width}mm;height:${height}mm;overflow:hidden;padding:2.5mm;border:.25mm solid #cbd5e1;border-radius:1.5mm;break-inside:avoid;page-break-inside:avoid}
-    p{margin:0;overflow:hidden;text-overflow:ellipsis;line-height:1.15;white-space:nowrap;font-size:9pt}
-    strong{color:#075e4e}
+    p{margin:0;overflow:hidden;text-overflow:ellipsis;line-height:1;white-space:nowrap;font-size:9pt}
+    strong{color:#111;font-weight:800}
     .dates{display:flex;gap:2mm}
     ${paper === 'thermal' ? '.sticker{page-break-after:always;break-after:page}.sticker:last-child{page-break-after:auto;break-after:auto}' : ''}
   </style></head><body><main class="sheet">${cardMarkup}</main></body></html>`;
@@ -137,6 +156,9 @@ export default function LoanStickerPrint({
 }: Props) {
   const { showAlert } = useCustomAlert();
   const [loans, setLoans] = useState<Loan[]>([]);
+  const [shopNames, setShopNames] = useState<Map<string, string>>(
+    () => new Map(),
+  );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -154,21 +176,92 @@ export default function LoanStickerPrint({
     let active = true;
     setLoading(true);
     setLoadError('');
-    api
-      .get('/loans')
-      .then(response => {
-        if (!Array.isArray(response.data)) {
+    const loadStickerData = async () => {
+      try {
+        const loansResponse = await api.get('/loans');
+        if (!Array.isArray(loansResponse.data)) {
           throw new Error('The server returned an invalid loan list.');
         }
-        if (active) setLoans(response.data as Loan[]);
-      })
-      .catch(error => {
-        if (__DEV__) console.warn('[LoanStickerPrint] Could not load loans:', error);
+
+        const firstReportResponse = await api.get<unknown>('/reports', {
+          params: { type: 'all', page: 1, pageSize: 100 },
+        });
+        const firstReport = firstReportResponse.data;
+        if (
+          typeof firstReport !== 'object' ||
+          firstReport === null ||
+          !('rows' in firstReport) ||
+          !Array.isArray(firstReport.rows)
+        ) {
+          throw new Error('The server returned invalid shop names for loans.');
+        }
+        const firstPage = firstReport as LoanShopReportPage;
+        const totalPages = Number(firstPage.pagination?.totalPages) || 1;
+        if (!Number.isInteger(totalPages) || totalPages < 1) {
+          throw new Error('The server returned invalid loan report pagination.');
+        }
+        const remainingResponses =
+          totalPages > 1
+            ? await Promise.all(
+                Array.from({ length: totalPages - 1 }, (_, index) =>
+                  api.get<unknown>('/reports', {
+                    params: {
+                      type: 'all',
+                      page: index + 2,
+                      pageSize: 100,
+                    },
+                  }),
+                ),
+              )
+            : [];
+        const reportPages = [
+          firstPage,
+          ...remainingResponses.map(response => {
+            const page = response.data;
+            if (
+              typeof page !== 'object' ||
+              page === null ||
+              !('rows' in page) ||
+              !Array.isArray(page.rows)
+            ) {
+              throw new Error('The server returned invalid shop names for loans.');
+            }
+            return page as LoanShopReportPage;
+          }),
+        ];
+        const nextShopNames = new Map<string, string>();
+        reportPages.forEach(page => {
+          page.rows.forEach(row => {
+            if (
+              typeof row !== 'object' ||
+              row === null ||
+              Array.isArray(row)
+            ) {
+              return;
+            }
+            if (
+              row.id != null &&
+              typeof row.shop_name === 'string' &&
+              row.shop_name.trim()
+            ) {
+              nextShopNames.set(String(row.id), row.shop_name.trim());
+            }
+          });
+        });
+        if (active) {
+          setLoans(loansResponse.data as Loan[]);
+          setShopNames(nextShopNames);
+        }
+      } catch (error) {
+        if (__DEV__) {
+          console.warn('[LoanStickerPrint] Could not load sticker data:', error);
+        }
         if (active) setLoadError(getErrorMessage(error));
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+    loadStickerData();
     return () => {
       active = false;
     };
@@ -252,7 +345,13 @@ export default function LoanStickerPrint({
     const stickerWidth = Math.min(100, Math.max(50, Number(width) || 50));
     const stickerHeight = Math.min(70, Math.max(20, Number(height) || 20));
     const pdf = await generatePDF({
-      html: stickerHtml(selectedLoans, paper, stickerWidth, stickerHeight),
+      html: stickerHtml(
+        selectedLoans,
+        shopNames,
+        paper,
+        stickerWidth,
+        stickerHeight,
+      ),
       fileName: 'loan-identification-stickers',
       shouldPrintBackgrounds: true,
       ...(paper === 'thermal'
@@ -266,7 +365,7 @@ export default function LoanStickerPrint({
       throw new Error('The loan sticker PDF could not be generated.');
     }
     return pdf.filePath;
-  }, [height, paper, selectedLoans, width]);
+  }, [height, paper, selectedLoans, shopNames, width]);
 
   const handlePrint = async () => {
     setBusyAction('print');
@@ -542,14 +641,6 @@ export default function LoanStickerPrint({
           <>
             <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-3">
               <View className="flex-row items-center justify-between">
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setPreviewOpen(false)}
-                  className="rounded-lg border border-[#E8D596] px-3 py-2">
-                  <Text className="text-xs font-bold text-[#173F35]">
-                    Back to selection
-                  </Text>
-                </Pressable>
                 <Text className="text-right text-xs font-semibold text-[#6B7E76]">
                   {selectedLoans.length} sticker
                   {selectedLoans.length === 1 ? '' : 's'} ·{' '}
@@ -598,24 +689,43 @@ export default function LoanStickerPrint({
                   className="mb-2 min-h-[75px] justify-center overflow-hidden rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5"
                   style={{ width: `${width}mm` }}>
                   <Text
+                    testID={`sticker-preview-shop-${loan.id}`}
                     numberOfLines={1}
-                    className="text-[11px] font-bold text-[#07564B]">
-                    Loan No: {loan.loan_number || loan.id}
+                    className="text-[11px] text-[#173F35]">
+                    <Text className="font-bold">Shop Name:</Text>{' '}
+                    {loan.shop_name ||
+                      loan.gold_shop_name ||
+                      shopNames.get(String(loan.id)) ||
+                      '—'}
                   </Text>
                   <Text
-                    numberOfLines={1}
-                    className="mt-0.5 text-[11px] font-bold text-[#173F35]">
-                    Name: {loan.customer_name || 'Unknown customer'}
-                  </Text>
-                  <Text
+                    testID={`sticker-preview-loan-${loan.id}`}
                     numberOfLines={1}
                     className="mt-0.5 text-[11px] text-[#173F35]">
-                    Phone: {loan.customer_mobile || '—'}
+                    <Text className="font-bold">Loan No:</Text>{' '}
+                    {loan.loan_number || loan.id}
                   </Text>
                   <Text
+                    testID={`sticker-preview-name-${loan.id}`}
                     numberOfLines={1}
                     className="mt-0.5 text-[11px] text-[#173F35]">
-                    Start: {dateText(loan.loan_date)} · End:{' '}
+                    <Text className="font-bold">Name:</Text>{' '}
+                    {loan.customer_name || 'Unknown customer'}
+                  </Text>
+                  <Text
+                    testID={`sticker-preview-phone-${loan.id}`}
+                    numberOfLines={1}
+                    className="mt-0.5 text-[11px] text-[#173F35]">
+                    <Text className="font-bold">Phone:</Text>{' '}
+                    {loan.customer_mobile || '—'}
+                  </Text>
+                  <Text
+                    testID={`sticker-preview-dates-${loan.id}`}
+                    numberOfLines={1}
+                    className="mt-0.5 text-[11px] text-[#173F35]">
+                    <Text className="font-bold">Start:</Text>{' '}
+                    {dateText(loan.loan_date)} ·{' '}
+                    <Text className="font-bold">End:</Text>{' '}
                     {dateText(loan.maturity_date)}
                   </Text>
                 </View>
