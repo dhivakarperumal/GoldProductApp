@@ -204,6 +204,11 @@ test('loads separate customer details and exposes its edit action', async () => 
     renderer.root.findByProps({ testID: 'loan-customer-details-content' }),
   ).toBeDefined();
   expect(
+    renderer.root.findByProps({
+      testID: 'customer-loan-metric-total-loan-amount',
+    }),
+  ).toBeDefined();
+  expect(
     renderer.root
       .findAllByType(Text)
       .some(text => text.props.children === 'Meena Kumar'),

@@ -31,6 +31,9 @@ import {
 import api, { API_BASE_URL } from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
 import { useCustomAlert } from '../../Components/CustomAlert';
+import DashboardMetricCard, {
+  dashboardMetricPalettes,
+} from '../Components/DashboardMetricCard';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { errorMessage } from '../Loans/FormControls';
 
@@ -367,36 +370,36 @@ export default function LoanCustomerDetails({
   };
   const loanMetrics = [
     {
+      id: 'total-loan-amount',
       label: 'Total Loan Amount',
       value: formatCurrency(loanSummary.loanAmountCents / 100),
       description: 'Original principal across loans',
       icon: DollarSign,
-      iconColor: '#047857',
-      iconBackground: '#ECFDF5',
+      palette: 'active_gold_loans',
     },
     {
+      id: 'amount-paid',
       label: 'Amount Paid',
       value: formatCurrency(loanSummary.paidAmountCents / 100),
       description: 'Collected from loan payments',
       icon: CheckCircle2,
-      iconColor: '#0369A1',
-      iconBackground: '#F0F9FF',
+      palette: 'today_collection',
     },
     {
+      id: 'pending-loans',
       label: 'Pending Loans',
       value: String(loanSummary.pendingLoanCount),
       description: 'Awaiting approval or processing',
       icon: Clock3,
-      iconColor: '#B45309',
-      iconBackground: '#FFFBEB',
+      palette: 'completed_loans',
     },
     {
+      id: 'loan-count',
       label: 'Loan Count',
       value: String(loans.length),
       description: 'All recorded loans',
       icon: Layers,
-      iconColor: '#6D28D9',
-      iconBackground: '#F5F3FF',
+      palette: 'total_customers',
     },
   ];
 
@@ -488,30 +491,18 @@ export default function LoanCustomerDetails({
           <View
             accessibilityLabel="Customer loan summary"
             className="mb-4 flex-row flex-wrap justify-between">
-            {loanMetrics.map(({ label, value, description, icon: Icon, iconColor, iconBackground }) => (
-              <View
-                key={label}
-                className="mb-3 min-h-[104px] w-[48%] justify-between rounded-2xl border border-[#E6E9E3] bg-white p-3.5 shadow-sm">
-                <View className="flex-row items-start justify-between gap-2">
-                  <Text className="flex-1 text-[10px] font-bold uppercase tracking-wide text-[#6B7E76]">
-                    {label}
-                  </Text>
-                  <View
-                    className="h-9 w-9 items-center justify-center rounded-xl"
-                    style={{ backgroundColor: iconBackground }}>
-                    <Icon size={18} color={iconColor} />
-                  </View>
-                </View>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  className="mt-2 text-base font-black tabular-nums text-[#173F35]">
-                  {value}
-                </Text>
-                <Text numberOfLines={1} className="mt-1 text-[9px] text-[#6B7E76]">
-                  {description}
-                </Text>
-              </View>
+            {loanMetrics.map(({ id, label, value, description, icon, palette }) => (
+              <DashboardMetricCard
+                key={id}
+                id={`customer-${id}`}
+                testID={`customer-loan-metric-${id}`}
+                label={label}
+                value={value}
+                icon={icon}
+                palette={dashboardMetricPalettes[palette]}
+                trend={description}
+                className="mb-3 w-[48%] grow-0 basis-[48%]"
+              />
             ))}
           </View>
 
