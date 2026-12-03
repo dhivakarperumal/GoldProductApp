@@ -12,6 +12,7 @@ import {
 import {
   BarChart3,
   Building2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -734,7 +735,7 @@ export default function AdminReports({
               {selectedTab.label}
             </Text>
           </View>
-          <SlidersHorizontal size={18} color="#07564B" />
+          <ChevronDown size={18} color="#07564B" />
         </Pressable>
 
         <View className="mb-4 min-h-12 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-3 shadow-sm">
