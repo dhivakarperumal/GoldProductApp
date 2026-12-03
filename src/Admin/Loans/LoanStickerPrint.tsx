@@ -640,7 +640,7 @@ export default function LoanStickerPrint({
         ) : (
           <>
             <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-3">
-              <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center justify-end">
                 <Text className="text-right text-xs font-semibold text-[#6B7E76]">
                   {selectedLoans.length} sticker
                   {selectedLoans.length === 1 ? '' : 's'} ·{' '}
