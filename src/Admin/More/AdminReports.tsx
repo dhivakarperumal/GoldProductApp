@@ -42,7 +42,6 @@ import {
   formatReportCurrency,
   formatReportValue,
   generateAdminReportBundlePdf,
-  generateAdminReportPdf,
   getReportColumns,
   getReportSummaryCards,
   isDocumentSaveCancelled,
@@ -50,6 +49,7 @@ import {
   REPORT_PAGE_SIZE,
   REPORT_PAYMENT_METHODS,
   REPORT_TABS,
+  reportBundleSummaryText,
   reportSummaryText,
   saveReportFileToDevice,
   type AdminReport,
@@ -496,48 +496,6 @@ export default function AdminReports({
     activeTab === 'billing' && filters.paymentMethod !== '',
   ].filter(Boolean).length;
 
-  const fetchAllFilteredRecords = async (): Promise<AdminReport> => {
-    const exportFilters = {
-      ...filters,
-      search: searchInput,
-      page: 1,
-    };
-    const first = await api.get('/reports', {
-      params: {
-        type: activeTab,
-        ...exportFilters,
-        pageSize: 100,
-      },
-    });
-    const fullReport = parseReportResponse(first.data, activeTab, exportFilters);
-    const totalExportPages = Math.max(1, fullReport.pagination?.totalPages || 0);
-    const allRows = [...fullReport.rows];
-    for (let page = 2; page <= totalExportPages; page += 1) {
-      const response = await api.get('/reports', {
-        params: {
-          type: activeTab,
-          ...exportFilters,
-          page,
-          pageSize: 100,
-        },
-      });
-      const nextPage = parseReportResponse(response.data, activeTab, {
-        ...exportFilters,
-        page,
-      });
-      allRows.push(...nextPage.rows);
-    }
-    return {
-      ...fullReport,
-      rows: allRows,
-      pagination: {
-        ...fullReport.pagination,
-        totalRecords: fullReport.pagination?.totalRecords ?? allRows.length,
-        totalPages: totalExportPages,
-      },
-    };
-  };
-
   const fetchAllFilteredReports = async (): Promise<AdminReportBundle> => {
     const exportFilters: Filters = {
       ...filters,
@@ -638,15 +596,18 @@ export default function AdminReports({
     setShareMenuOpen(false);
     try {
       const RNPrint = (await import('react-native-print')).default;
-      const fullReport = await fetchAllFilteredRecords();
-      const filePath = await generateAdminReportPdf(fullReport);
+      const allReports = await fetchAllFilteredReports();
+      const filePath = await generateAdminReportBundlePdf(allReports);
       if (print) {
-        await RNPrint.print({ filePath, jobName: `${fullReport.title} - ${fullReport.shopName || 'Gold Shop'}` });
+        await RNPrint.print({
+          filePath,
+          jobName: `${allReports.title} - ${allReports.shopName || 'Gold Shop'}`,
+        });
       } else {
         await Share.open({
-          title: `${fullReport.title} PDF`,
-          subject: `${fullReport.title} - ${fullReport.shopName || 'Gold Shop'}`,
-          message: reportSummaryText(fullReport),
+          title: `${allReports.title} PDF`,
+          subject: `${allReports.title} - ${allReports.shopName || 'Gold Shop'}`,
+          message: reportBundleSummaryText(allReports),
           url: `file://${filePath}`,
           type: 'application/pdf',
           failOnCancel: false,
@@ -1214,19 +1175,23 @@ export default function AdminReports({
             </View>
             <Pressable
               accessibilityRole="button"
+              testID="admin-report-share-all-pdf"
               disabled={shareBusyAction !== null}
               onPress={() => sharePdf(false)}
               className="min-h-12 flex-row items-center border-t border-[#F1F2EE]">
               <FileText size={18} color="#07564B" />
-              <Text className="ml-3 text-sm font-semibold text-[#173F35]">Share full PDF</Text>
+              <Text className="ml-3 text-sm font-semibold text-[#173F35]">
+                Share all report details (PDF)
+              </Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              testID="admin-report-print-all"
               disabled={shareBusyAction !== null}
               onPress={() => sharePdf(true)}
               className="min-h-12 flex-row items-center border-t border-[#F1F2EE]">
               <Printer size={18} color="#07564B" />
-              <Text className="ml-3 text-sm font-semibold text-[#173F35]">Print report</Text>
+              <Text className="ml-3 text-sm font-semibold text-[#173F35]">Print all reports</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"

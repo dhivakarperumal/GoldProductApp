@@ -26,6 +26,7 @@ import {
   getReportColumns,
   getReportSummaryCards,
   isDocumentSaveCancelled,
+  reportBundleSummaryText,
   saveReportFileToDevice,
   type AdminReport,
   type AdminReportBundle,
@@ -114,9 +115,11 @@ test('builds separate sections for every report type in combined exports', () =>
 
   const csv = createAdminReportBundleCsv(bundle);
   const html = createAdminReportBundleHtml(bundle);
+  const message = reportBundleSummaryText(bundle);
   for (const [, title] of sections) {
     expect(csv).toContain(`"${title}"`);
     expect(html).toContain(`<h2>${title}</h2>`);
+    expect(message).toContain(title);
   }
   expect(csv).toContain('"Bill ID"');
   expect(csv).toContain('"Dealer Code"');

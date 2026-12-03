@@ -294,6 +294,16 @@ export function reportSummaryText(report: AdminReport): string {
   ].join('\n');
 }
 
+export function reportBundleSummaryText(bundle: AdminReportBundle): string {
+  return [
+    `${bundle.shopName || 'Gold Shop'} — ${bundle.title}`,
+    `Date range: ${bundle.startDate || 'All'} to ${bundle.endDate || 'All'}`,
+    ...bundle.reports.map(report => (
+      `${report.title}: ${report.pagination?.totalRecords ?? report.rows.length} records`
+    )),
+  ].join('\n');
+}
+
 function quoteCsv(value: unknown): string {
   const text = String(value ?? '');
   const safeText = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;

@@ -10,6 +10,7 @@ const mockGeneratePDF = jest.fn();
 const mockFileExists = jest.fn();
 const mockWriteFile = jest.fn();
 const mockShareOpen = jest.fn();
+const mockPrint = jest.fn();
 
 jest.mock('../src/api', () => ({
   __esModule: true,
@@ -48,7 +49,7 @@ jest.mock('@react-native-documents/picker', () => ({
 
 jest.mock('react-native-print', () => ({
   __esModule: true,
-  default: { print: jest.fn() },
+  default: { print: (...args: unknown[]) => mockPrint(...args) },
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -114,6 +115,7 @@ beforeEach(() => {
     error: null,
   }]);
   mockShareOpen.mockReset().mockResolvedValue({ success: true });
+  mockPrint.mockReset().mockResolvedValue(undefined);
   mockGet.mockReset().mockImplementation((_path: string, options: { params: { type: string } }) =>
     Promise.resolve({
       data: { ...loanReport, type: options.params.type },
@@ -255,6 +257,40 @@ test('stages report filters in a Products-style sheet and applies them', async (
     renderer.root.findByProps({ testID: 'admin-report-filter-button' })
       .props.accessibilityLabel,
   ).toBe('Open report filters, 1 active');
+
+  await act(async () => {
+    renderer.unmount();
+  });
+});
+
+test('shares the full PDF with every report type and all record pages', async () => {
+  const renderer = await renderReports();
+  await act(async () => {
+    renderer.root.findByProps({
+      accessibilityLabel: 'Open report sharing options',
+    }).props.onPress();
+  });
+  mockGet.mockClear();
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-report-share-all-pdf' }).props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(mockGet).toHaveBeenCalledTimes(14);
+  expect(mockGeneratePDF).toHaveBeenCalledTimes(1);
+  const generatedHtml = mockGeneratePDF.mock.calls[0][0].html as string;
+  expect(generatedHtml).toContain('<h2>All Loans</h2>');
+  expect(generatedHtml).toContain('<h2>Billing Reports</h2>');
+  expect(generatedHtml).toContain('<h2>Dealer Reports</h2>');
+  expect(mockShareOpen).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: 'All Reports PDF',
+      message: expect.stringContaining('Dealer Reports: 26 records'),
+      url: 'file:///cache/report.pdf',
+      type: 'application/pdf',
+    }),
+  );
 
   await act(async () => {
     renderer.unmount();
