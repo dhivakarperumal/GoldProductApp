@@ -67,7 +67,17 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('react-native-svg', () => {
   const { View } = require('react-native');
-  return { __esModule: true, default: View, Circle: View };
+  return {
+    __esModule: true,
+    default: View,
+    Circle: View,
+    Defs: View,
+    LinearGradient: View,
+    Path: View,
+    RadialGradient: View,
+    Rect: View,
+    Stop: View,
+  };
 });
 
 const loanReport = {
@@ -178,6 +188,66 @@ test('changes report types and pages through the report API', async () => {
     renderer.root.findByProps({ testID: 'admin-report-row-21' }).props.onPress();
   });
   expect(onViewBilling).toHaveBeenCalledWith(21);
+  await act(async () => {
+    renderer.unmount();
+  });
+});
+
+test('selects report types from the side drawer', async () => {
+  const renderer = await renderReports();
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-report-types-button' }).props.onPress();
+  });
+  expect(renderer.root.findByProps({ testID: 'admin-report-type-drawer' })).toBeTruthy();
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-report-tab-billing' }).props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  expect(mockGet).toHaveBeenLastCalledWith(
+    '/reports',
+    expect.objectContaining({
+      params: expect.objectContaining({ type: 'billing', page: 1 }),
+    }),
+  );
+  expect(
+    renderer.root.findByProps({ testID: 'admin-report-tab-billing' }).props
+      .accessibilityState.selected,
+  ).toBe(true);
+
+  await act(async () => {
+    renderer.unmount();
+  });
+});
+
+test('stages report filters in a Products-style sheet and applies them', async () => {
+  const renderer = await renderReports();
+  expect(renderer.root.findByProps({ testID: 'admin-report-search' }).props.placeholder)
+    .toBe('Search customer, mobile or ID');
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-report-filter-button' }).props.onPress();
+  });
+  expect(renderer.root.findByProps({ testID: 'admin-report-filters-sheet' })).toBeTruthy();
+
+  await act(async () => {
+    renderer.root.findByProps({
+      testID: 'admin-report-filter-option-status-Active',
+    }).props.onPress();
+    renderer.root.findByProps({ testID: 'admin-report-apply-filters' }).props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  expect(mockGet).toHaveBeenLastCalledWith(
+    '/reports',
+    expect.objectContaining({
+      params: expect.objectContaining({ status: 'Active', page: 1 }),
+    }),
+  );
+  expect(
+    renderer.root.findByProps({ testID: 'admin-report-filter-button' })
+      .props.accessibilityLabel,
+  ).toBe('Open report filters, 1 active');
+
   await act(async () => {
     renderer.unmount();
   });

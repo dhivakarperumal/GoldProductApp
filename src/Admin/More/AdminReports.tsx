@@ -18,20 +18,24 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  FilterX,
   Printer,
   RefreshCw,
   Search,
   Share2,
+  SlidersHorizontal,
   X,
 } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import Share, { Social } from 'react-native-share';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
-import { CustomDropdown, DatePicker } from '../Loans/FormControls';
+import DashboardMetricCard, {
+  dashboardMetricPalettes,
+} from '../Components/DashboardMetricCard';
+import { DatePicker } from '../Loans/FormControls';
 import {
   createAdminReportCsvFile,
   formatReportCurrency,
@@ -50,8 +54,6 @@ import {
   type ReportRow,
   type ReportType,
 } from './adminReportActions';
-import type { LucideIcon } from 'lucide-react-native';
-
 type Props = {
   onBack: () => void;
   onViewLoan?: (loanId: number | string) => void;
@@ -153,50 +155,61 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function SummaryCard({
+function FilterChipGroup({
   label,
   value,
-  kind,
-  icon: Icon,
-  loading,
-  onPress,
+  options,
+  onSelect,
 }: {
   label: string;
-  value: unknown;
-  kind: 'count' | 'currency';
-  icon: LucideIcon;
-  loading: boolean;
-  onPress: () => void;
+  value: string;
+  options: { value: string; label: string }[];
+  onSelect: (value: string) => void;
 }) {
-  const numericValue = Number(value) || 0;
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="mb-3 min-h-[104px] w-[48%] justify-between rounded-2xl border border-[#E6E9E3] bg-white p-3.5 shadow-sm">
-      <View className="flex-row items-start justify-between gap-2">
-        <Text className="flex-1 text-[10px] font-bold uppercase tracking-wide text-[#6B7E76]">
-          {label}
-        </Text>
-        <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#EAF3EF]">
-          <Icon size={18} color="#07564B" />
-        </View>
+    <View className="mb-5">
+      <Text className="mb-2 text-xs font-extrabold uppercase tracking-wide text-[#52645F]">
+        {label}
+      </Text>
+      <View className="flex-row flex-wrap gap-2">
+        {options.map(option => {
+          const selected = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              testID={`admin-report-filter-option-${label
+                .toLowerCase()
+                .replace(/\s+/g, '-')}-${option.value || 'all'}`}
+              onPress={() => onSelect(option.value)}
+              className={`rounded-full border px-3 py-2 ${
+                selected
+                  ? 'border-[#07564B] bg-[#07564B]'
+                  : 'border-[#DDE6E0] bg-white'
+              }`}>
+              <Text
+                className={`text-xs font-bold ${
+                  selected ? 'text-white' : 'text-[#52645F]'
+                }`}>
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
-      {loading ? (
-        <View className="mt-2 h-6 w-24 rounded bg-[#F1F4F1]" />
-      ) : (
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          className="mt-2 text-base font-black tabular-nums text-[#173F35]">
-          {kind === 'currency'
-            ? formatReportCurrency(value)
-            : numericValue.toLocaleString('en-IN')}
-        </Text>
-      )}
-    </Pressable>
+    </View>
   );
 }
+
+const SUMMARY_PALETTE_KEYS: (keyof typeof dashboardMetricPalettes)[] = [
+  'active_gold_loans',
+  'gold_stock_value',
+  'today_collection',
+  'completed_loans',
+  'total_customers',
+  'low_stock_products',
+];
 
 function FinancialChart({ report }: { report: AdminReport }) {
   const metrics = getReportSummaryCards(report.type, report.summary)
@@ -366,8 +379,10 @@ export default function AdminReports({
   onViewDealer,
 }: Props) {
   const { showAlert } = useCustomAlert();
+  const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<ReportType>('all');
   const [filters, setFilters] = useState<Filters>({ ...REPORT_INITIAL_FILTERS });
+  const [draftFilters, setDraftFilters] = useState<Filters>({ ...REPORT_INITIAL_FILTERS });
   const [searchInput, setSearchInput] = useState('');
   const [report, setReport] = useState<AdminReport | null>(null);
   const [loading, setLoading] = useState(true);
@@ -376,6 +391,8 @@ export default function AdminReports({
   const [exporting, setExporting] = useState<ExportKind>(null);
   const [shareBusyAction, setShareBusyAction] = useState<ShareBusyAction>(null);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [reportTypesOpen, setReportTypesOpen] = useState(false);
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -430,15 +447,34 @@ export default function AdminReports({
       paymentMethod: '',
       page: 1,
     }));
+    setReportTypesOpen(false);
     setShareMenuOpen(false);
   };
 
-  const clearFilters = () => {
-    setSearchInput('');
-    setFilters({ ...REPORT_INITIAL_FILTERS });
+  const openReportFilters = () => {
+    setDraftFilters({ ...filters, search: searchInput });
+    setFilterSheetVisible(true);
+  };
+
+  const updateDraftFilter = (key: keyof Filters, value: string | number) => {
+    setDraftFilters(current => ({
+      ...current,
+      [key]: value,
+      page: 1,
+    }));
+  };
+
+  const applyReportFilters = () => {
+    setFilters({ ...draftFilters, search: searchInput, page: 1 });
+    setFilterSheetVisible(false);
+  };
+
+  const resetDraftFilters = () => {
+    setDraftFilters({ ...REPORT_INITIAL_FILTERS, search: searchInput });
   };
 
   const selectedTab = REPORT_TABS.find(tab => tab.id === activeTab) || REPORT_TABS[0];
+  const SelectedTabIcon = selectedTab.icon;
   const summaryCards = useMemo(
     () => getReportSummaryCards(activeTab, report?.summary || {}),
     [activeTab, report?.summary],
@@ -450,6 +486,12 @@ export default function AdminReports({
     : activeTab === 'dealer'
       ? DEALER_STATUSES
       : LOAN_STATUSES;
+  const activeFilterCount = [
+    filters.startDate !== '',
+    filters.endDate !== '',
+    filters.status !== '',
+    activeTab === 'billing' && filters.paymentMethod !== '',
+  ].filter(Boolean).length;
 
   const fetchAllFilteredRecords = async (): Promise<AdminReport> => {
     const exportFilters = {
@@ -680,126 +722,94 @@ export default function AdminReports({
           </View>
         </View>
 
-        <View
-          accessibilityRole="tablist"
-          accessibilityLabel="Report types"
-          className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-1.5 shadow-sm">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {REPORT_TABS.map(({ id, label, icon: Icon }) => {
-              const selected = id === activeTab;
-              return (
-                <Pressable
-                  key={id}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  onPress={() => changeTab(id)}
-                  testID={`admin-report-tab-${id}`}
-                  className={`mr-1 min-h-10 flex-row items-center rounded-xl px-3 ${
-                    selected ? 'bg-[#07564B]' : 'bg-white'
-                  }`}>
-                  <Icon size={15} color={selected ? '#FFFFFF' : '#52645F'} />
-                  <Text
-                    className={`ml-1.5 text-xs font-bold ${
-                      selected ? 'text-white' : 'text-[#52645F]'
-                    }`}>
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+        <Pressable
+          testID="admin-report-types-button"
+          accessibilityRole="button"
+          accessibilityLabel={`Choose report type, ${selectedTab.label} selected`}
+          onPress={() => setReportTypesOpen(true)}
+          className="mb-3 min-h-12 flex-row items-center justify-between rounded-2xl border border-[#E6E9E3] bg-white px-4 shadow-sm">
+          <View className="flex-row items-center">
+            <SelectedTabIcon size={18} color="#07564B" />
+            <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
+              {selectedTab.label}
+            </Text>
+          </View>
+          <SlidersHorizontal size={18} color="#07564B" />
+        </Pressable>
 
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4 shadow-sm">
-          <View className="mb-3 flex-row items-center justify-between">
-            <View className="flex-row items-center">
-              <Search size={16} color="#07564B" />
-              <Text className="ml-2 text-sm font-extrabold text-[#173F35]">Filters</Text>
-            </View>
+        <View className="mb-4 min-h-12 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-3 shadow-sm">
+          <Search size={18} color="#A77B15" />
+          <TextInput
+            accessibilityLabel="Search reports"
+            value={searchInput}
+            onChangeText={setSearchInput}
+            placeholder={activeTab === 'dealer'
+              ? 'Search dealer name or code'
+              : 'Search customer, mobile or ID'}
+            placeholderTextColor="#9AA6A1"
+            returnKeyType="search"
+            className="min-h-12 flex-1 px-3 text-sm text-[#173F35]"
+            testID="admin-report-search"
+          />
+          {searchInput ? (
             <Pressable
               accessibilityRole="button"
-              onPress={clearFilters}
-              className="min-h-9 flex-row items-center rounded-lg px-2">
-              <FilterX size={14} color="#6B7E76" />
-              <Text className="ml-1 text-xs font-bold text-[#6B7E76]">Clear</Text>
+              accessibilityLabel="Clear report search"
+              onPress={() => setSearchInput('')}
+              hitSlop={8}
+              className="h-9 w-9 items-center justify-center rounded-xl border border-[#E8D596] bg-white">
+              <X size={17} color="#6B7E76" />
             </Pressable>
-          </View>
-
-          <Text className="mb-1.5 text-[11px] font-bold text-[#6B7E76]">
-            {activeTab === 'dealer' ? 'Dealer name, phone or code' : 'Customer, mobile or ID'}
-          </Text>
-          <View className="mb-3 min-h-11 flex-row items-center rounded-xl border border-[#E6E9E3] bg-white px-3">
-            <Search size={16} color="#8A9992" />
-            <TextInput
-              accessibilityLabel="Search reports"
-              value={searchInput}
-              onChangeText={setSearchInput}
-              placeholder="Search reports"
-              placeholderTextColor="#9AA6A1"
-              returnKeyType="search"
-              className="min-h-11 flex-1 px-2 text-sm text-[#173F35]"
-              testID="admin-report-search"
-            />
-          </View>
-
-          <View className="flex-row gap-3">
-            <View className="min-w-0 flex-1">
-              <DatePicker
-                label="Start date"
-                value={filters.startDate}
-                maximumDate={null}
-                initialDate={new Date()}
-                onChange={value => updateFilter('startDate', value)}
-              />
-            </View>
-            <View className="min-w-0 flex-1">
-              <DatePicker
-                label="End date"
-                value={filters.endDate}
-                minimumDate={filters.startDate
-                  ? new Date(`${filters.startDate}T00:00:00`)
-                  : undefined}
-                maximumDate={null}
-                initialDate={new Date()}
-                onChange={value => updateFilter('endDate', value)}
-              />
-            </View>
-          </View>
-          <CustomDropdown
-            label="Status"
-            value={filters.status}
-            options={[
-              { value: '', label: 'All statuses' },
-              ...statusOptions.map(status => ({ value: status, label: status })),
-            ]}
-            onSelect={value => updateFilter('status', value)}
-          />
-          {activeTab === 'billing' ? (
-            <CustomDropdown
-              label="Payment method"
-              value={filters.paymentMethod}
-              options={[
-                { value: '', label: 'All methods' },
-                ...REPORT_PAYMENT_METHODS.map(method => ({ value: method, label: method })),
-              ]}
-              onSelect={value => updateFilter('paymentMethod', value)}
-            />
           ) : null}
+          <Pressable
+            testID="admin-report-filter-button"
+            accessibilityRole="button"
+            accessibilityLabel={
+              activeFilterCount > 0
+                ? `Open report filters, ${activeFilterCount} active`
+                : 'Open report filters'
+            }
+            onPress={openReportFilters}
+            className="ml-1 h-10 w-10 items-center justify-center rounded-xl bg-[#EAF3EF]">
+            <SlidersHorizontal size={19} color="#07564B" />
+            {activeFilterCount > 0 ? (
+              <View className="absolute -right-1 -top-1 min-w-4 items-center rounded-full bg-[#B8860B] px-1">
+                <Text className="text-[9px] font-bold text-white">{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
         </View>
 
         <View
           accessibilityLabel={`${selectedTab.label} summary`}
           className="mb-1 flex-row flex-wrap justify-between">
           {summaryCards.map((card, index) => (
-            <SummaryCard
+            <Pressable
               key={card.label}
-              label={card.label}
-              value={card.value}
-              kind={card.kind}
-              icon={card.icon}
-              loading={loading}
+              accessibilityRole="button"
+              accessibilityLabel={`${card.label}: ${
+                card.kind === 'currency'
+                  ? formatReportCurrency(card.value)
+                  : (Number(card.value) || 0).toLocaleString('en-IN')
+              }`}
               onPress={() => handleSummaryPress(index)}
-            />
+              testID={`admin-report-summary-card-${index}`}
+              className="mb-3 w-[48%]">
+              <DashboardMetricCard
+                id={`report-${activeTab}-${index}`}
+                label={card.label}
+                value={loading
+                  ? '...'
+                  : card.kind === 'currency'
+                    ? formatReportCurrency(card.value)
+                    : (Number(card.value) || 0).toLocaleString('en-IN')}
+                icon={card.icon}
+                palette={dashboardMetricPalettes[
+                  SUMMARY_PALETTE_KEYS[index % SUMMARY_PALETTE_KEYS.length]
+                ]}
+                className="w-full"
+              />
+            </Pressable>
           ))}
         </View>
 
@@ -949,6 +959,174 @@ export default function AdminReports({
           </Text>
         )}
       </ScrollView>
+
+      <Modal
+        visible={reportTypesOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReportTypesOpen(false)}>
+        <View className="flex-1 flex-row bg-black/40">
+          <Pressable
+            accessibilityLabel="Close report types sidebar"
+            onPress={() => setReportTypesOpen(false)}
+            className="absolute inset-0"
+          />
+          <View
+            testID="admin-report-type-drawer"
+            className="h-full w-[82%] max-w-[340px] bg-[#F8F7F2] shadow-xl">
+            <View
+              style={{ paddingTop: insets.top + 16 }}
+              className="bg-[#07564B] px-4 pb-4">
+              <View className="flex-row items-start justify-between">
+                <View className="flex-1 pr-3">
+                  <Text className="text-[10px] font-extrabold uppercase tracking-[1.4px] text-[#DDF3E9]">
+                    Admin insights
+                  </Text>
+                  <Text className="mt-1 text-lg font-black text-white">Report types</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close report types sidebar"
+                  onPress={() => setReportTypesOpen(false)}
+                  className="h-9 w-9 items-center justify-center rounded-full bg-white/15">
+                  <X size={18} color="white" />
+                </Pressable>
+              </View>
+            </View>
+            <ScrollView
+              accessibilityRole="tablist"
+              accessibilityLabel="Report types"
+              contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}
+              className="flex-1 px-3 py-3">
+              {REPORT_TABS.map(({ id, label, icon: Icon }) => {
+                const selected = id === activeTab;
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    onPress={() => changeTab(id)}
+                    testID={`admin-report-tab-${id}`}
+                    className={`mb-2 min-h-12 flex-row items-center rounded-xl px-3 ${
+                      selected ? 'bg-[#07564B]' : 'bg-white'
+                    }`}>
+                    <Icon size={17} color={selected ? '#FFFFFF' : '#52645F'} />
+                    <Text
+                      className={`ml-3 flex-1 text-sm font-bold ${
+                        selected ? 'text-white' : 'text-[#52645F]'
+                      }`}>
+                      {label}
+                    </Text>
+                    {selected ? <ChevronRight size={16} color="white" /> : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={filterSheetVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFilterSheetVisible(false)}>
+        <View className="flex-1 justify-end bg-black/40">
+          <Pressable
+            accessibilityLabel="Close report filters"
+            onPress={() => setFilterSheetVisible(false)}
+            className="flex-1"
+          />
+          <View
+            testID="admin-report-filters-sheet"
+            className="max-h-[85%] overflow-hidden rounded-t-3xl bg-[#F8F7F2]">
+            <View className="bg-[#07564B] px-4 pb-4 pt-3">
+              <View className="mb-3 h-1 w-10 self-center rounded-full bg-white/40" />
+              <View className="flex-row items-center justify-between">
+                <View className="flex-1 pr-3">
+                  <Text className="text-lg font-extrabold text-white">Report filters</Text>
+                  <Text className="mt-0.5 text-xs text-[#D7EAE1]">
+                    Choose options, then apply to this report.
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close report filters"
+                  onPress={() => setFilterSheetVisible(false)}
+                  className="h-10 w-10 items-center justify-center rounded-full bg-white">
+                  <X size={18} color="#07564B" />
+                </Pressable>
+              </View>
+            </View>
+            <ScrollView
+              className="shrink"
+              contentContainerClassName="px-4 pt-4"
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled">
+              <View className="flex-row gap-3">
+                <View className="min-w-0 flex-1">
+                  <DatePicker
+                    label="Start date"
+                    value={draftFilters.startDate}
+                    maximumDate={null}
+                    initialDate={new Date()}
+                    onChange={value => updateDraftFilter('startDate', value)}
+                  />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <DatePicker
+                    label="End date"
+                    value={draftFilters.endDate}
+                    minimumDate={draftFilters.startDate
+                      ? new Date(`${draftFilters.startDate}T00:00:00`)
+                      : undefined}
+                    maximumDate={null}
+                    initialDate={new Date()}
+                    onChange={value => updateDraftFilter('endDate', value)}
+                  />
+                </View>
+              </View>
+              <FilterChipGroup
+                label="Status"
+                value={draftFilters.status}
+                options={[
+                  { value: '', label: 'All statuses' },
+                  ...statusOptions.map(status => ({ value: status, label: status })),
+                ]}
+                onSelect={value => updateDraftFilter('status', value)}
+              />
+              {activeTab === 'billing' ? (
+                <FilterChipGroup
+                  label="Payment method"
+                  value={draftFilters.paymentMethod}
+                  options={[
+                    { value: '', label: 'All methods' },
+                    ...REPORT_PAYMENT_METHODS.map(method => ({ value: method, label: method })),
+                  ]}
+                  onSelect={value => updateDraftFilter('paymentMethod', value)}
+                />
+              ) : null}
+            </ScrollView>
+            <View
+              style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+              className="mt-2 flex-row gap-3 border-t border-[#E5E1D6] bg-white px-4 pb-3 pt-3">
+              <Pressable
+                accessibilityRole="button"
+                onPress={resetDraftFilters}
+                className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white">
+                <Text className="text-sm font-bold text-[#07564B]">Reset</Text>
+              </Pressable>
+              <Pressable
+                testID="admin-report-apply-filters"
+                accessibilityRole="button"
+                onPress={applyReportFilters}
+                className="min-h-12 flex-[2] items-center justify-center rounded-xl bg-[#07564B]">
+                <Text className="text-sm font-extrabold text-white">Apply filters</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={shareMenuOpen}
