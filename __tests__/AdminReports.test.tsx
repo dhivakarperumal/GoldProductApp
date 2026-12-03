@@ -147,6 +147,9 @@ test('loads paginated web reports and opens a loan row', async () => {
       }),
     }),
   );
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-report-types-button' }).props.onPress();
+  });
   expect(renderer.root.findByProps({ testID: 'admin-report-tab-all' })).toBeTruthy();
 
   await act(async () => {
@@ -162,6 +165,9 @@ test('changes report types and pages through the report API', async () => {
   const onViewBilling = jest.fn();
   const renderer = await renderReports({ onViewBilling });
 
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-report-types-button' }).props.onPress();
+  });
   await act(async () => {
     renderer.root.findByProps({ testID: 'admin-report-tab-billing' }).props.onPress();
     await new Promise<void>(resolve => setImmediate(resolve));
@@ -211,9 +217,9 @@ test('selects report types from the side drawer', async () => {
     }),
   );
   expect(
-    renderer.root.findByProps({ testID: 'admin-report-tab-billing' }).props
-      .accessibilityState.selected,
-  ).toBe(true);
+    renderer.root.findByProps({ testID: 'admin-report-types-button' }).props
+      .accessibilityLabel,
+  ).toBe('Choose report type, Billing Reports selected');
 
   await act(async () => {
     renderer.unmount();
@@ -234,6 +240,8 @@ test('stages report filters in a Products-style sheet and applies them', async (
     renderer.root.findByProps({
       testID: 'admin-report-filter-option-status-Active',
     }).props.onPress();
+  });
+  await act(async () => {
     renderer.root.findByProps({ testID: 'admin-report-apply-filters' }).props.onPress();
     await new Promise<void>(resolve => setImmediate(resolve));
   });
