@@ -286,11 +286,47 @@ test('shares the full PDF with every report type and all record pages', async ()
   expect(mockShareOpen).toHaveBeenCalledWith(
     expect.objectContaining({
       title: 'All Reports PDF',
-      message: expect.stringContaining('Dealer Reports: 26 records'),
+      message: expect.stringContaining('Dealer Reports\nTotal Dealers:'),
       url: 'file:///cache/report.pdf',
       type: 'application/pdf',
     }),
   );
+
+  await act(async () => {
+    renderer.unmount();
+  });
+});
+
+test('copies a summary for every report type instead of only the selected tab', async () => {
+  const renderer = await renderReports();
+  await act(async () => {
+    renderer.root.findByProps({
+      accessibilityLabel: 'Open report sharing options',
+    }).props.onPress();
+  });
+  mockGet.mockClear();
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-report-copy-summary' }).props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(mockGet).toHaveBeenCalledTimes(14);
+  expect(mockShareOpen).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringContaining(
+        'Billing Reports\nTotal Bills:',
+      ),
+    }),
+  );
+  const sharedMessage = mockShareOpen.mock.calls[0][0].message as string;
+  expect(sharedMessage).toContain('All Loans');
+  expect(sharedMessage).toContain('Active Loans');
+  expect(sharedMessage).toContain('Pending Loans');
+  expect(sharedMessage).toContain('Overdue Loans');
+  expect(sharedMessage).toContain('Completed Loans');
+  expect(sharedMessage).toContain('Dealer Reports');
+  expect(sharedMessage).toContain('Records: 26');
 
   await act(async () => {
     renderer.unmount();

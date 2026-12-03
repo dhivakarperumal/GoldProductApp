@@ -50,7 +50,6 @@ import {
   REPORT_PAYMENT_METHODS,
   REPORT_TABS,
   reportBundleSummaryText,
-  reportSummaryText,
   saveReportFileToDevice,
   type AdminReport,
   type AdminReportBundle,
@@ -627,8 +626,9 @@ export default function AdminReports({
   const shareText = async (action: Exclude<ShareAction, 'pdf' | 'print'>) => {
     if (!report) return;
     setShareMenuOpen(false);
-    const message = reportSummaryText(report);
     try {
+      const allReports = await fetchAllFilteredReports();
+      const message = reportBundleSummaryText(allReports);
       if (action === 'whatsapp') {
         await Share.shareSingle({
           social: Social.Whatsapp,
@@ -637,7 +637,9 @@ export default function AdminReports({
         });
       } else {
         await Share.open({
-          title: action === 'email' ? `Email ${report.title}` : 'Copy report summary',
+          title: action === 'email'
+            ? `Email ${allReports.title}`
+            : 'Copy/share all reports summary',
           subject: `${report.title} - ${report.shopName || 'Gold Shop'}`,
           message,
           failOnCancel: false,
@@ -1211,11 +1213,14 @@ export default function AdminReports({
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              testID="admin-report-copy-summary"
               disabled={shareBusyAction !== null}
               onPress={() => shareText('copy')}
               className="min-h-12 flex-row items-center border-y border-[#F1F2EE]">
               <FileSpreadsheet size={18} color="#07564B" />
-              <Text className="ml-3 text-sm font-semibold text-[#173F35]">Copy/share summary</Text>
+              <Text className="ml-3 text-sm font-semibold text-[#173F35]">
+                Copy/share all reports summary
+              </Text>
             </Pressable>
           </View>
         </View>

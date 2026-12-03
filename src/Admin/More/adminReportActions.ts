@@ -298,9 +298,16 @@ export function reportBundleSummaryText(bundle: AdminReportBundle): string {
   return [
     `${bundle.shopName || 'Gold Shop'} — ${bundle.title}`,
     `Date range: ${bundle.startDate || 'All'} to ${bundle.endDate || 'All'}`,
-    ...bundle.reports.map(report => (
-      `${report.title}: ${report.pagination?.totalRecords ?? report.rows.length} records`
-    )),
+    ...bundle.reports.flatMap(report => [
+      '',
+      report.title,
+      ...getReportSummaryCards(report.type, report.summary).map(({ label, value, kind }) => (
+        `${label}: ${kind === 'currency'
+          ? formatReportCurrency(value)
+          : Number(value || 0).toLocaleString('en-IN')}`
+      )),
+      `Records: ${report.pagination?.totalRecords ?? report.rows.length}`,
+    ]),
   ].join('\n');
 }
 
