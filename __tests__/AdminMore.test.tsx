@@ -93,7 +93,6 @@ test('renders More menu option cards at a consistent height', () => {
   act(() => {
     renderer = ReactTestRenderer.create(<More onNavigate={jest.fn()} />);
   });
-
   const cards = renderer.root.findAll(
     node =>
       typeof node.props.testID === 'string' &&
@@ -108,4 +107,29 @@ test('renders More menu option cards at a consistent height', () => {
       card.findAllByType(Text).some(text => text.props.numberOfLines === 1),
     ),
   ).toBe(true);
+});
+
+test('places Reports immediately below Receipt Settings and navigates to it', () => {
+  const onNavigate = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(<More onNavigate={onNavigate} />);
+  });
+
+  const optionIds = Array.from(new Set(
+    renderer.root.findAll(
+      node =>
+        typeof node.props.testID === 'string' &&
+        node.props.testID.startsWith('admin-more-option-'),
+    ).map(option => option.props.testID),
+  ));
+  const receiptSettingsIndex = optionIds.indexOf('admin-more-option-receiptSettings');
+  const reportsIndex = optionIds.indexOf('admin-more-option-reports');
+  expect(reportsIndex).toBe(receiptSettingsIndex + 1);
+
+  act(() => {
+    renderer.root.findByProps({ testID: 'admin-more-option-reports' }).props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('reports');
 });

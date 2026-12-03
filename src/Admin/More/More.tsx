@@ -108,6 +108,12 @@ const OPTIONS: Array<{
     icon: ReceiptText,
   },
   {
+    screen: 'reports',
+    title: 'Reports',
+    description: 'Review loan, billing, and dealer reports.',
+    icon: ChartNoAxesColumnIncreasing,
+  },
+  {
     screen: 'dealers',
     title: 'Dealer Management',
     description: 'Manage trade partners, balances, and dealer statements.',
@@ -136,12 +142,6 @@ const OPTIONS: Array<{
     title: 'Stock Details',
     description: 'Review product stock and update available quantities.',
     icon: Package,
-  },
-  {
-    screen: 'reports',
-    title: 'Reports',
-    description: 'Review sales trends, customers, inventory, and loan activity.',
-    icon: ChartNoAxesColumnIncreasing,
   },
 ];
 
