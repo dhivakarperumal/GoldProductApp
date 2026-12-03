@@ -336,39 +336,66 @@ function ReportRecordCard({
     : type === 'billing'
       ? row.customer_name
       : row.customer_name;
+  const RecordIcon = type === 'dealer'
+    ? Building2
+    : type === 'billing'
+      ? FileText
+      : BarChart3;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`View ${String(primary || `record ${index + 1}`)}`}
       onPress={onPress}
       testID={`admin-report-row-${String(row.id ?? row.payment_id ?? index)}`}
-      className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-3.5 shadow-sm">
-      <View className="mb-3 flex-row items-start justify-between gap-3 border-b border-[#F1F2EE] pb-3">
-        <View className="mr-2 flex-1">
-          <Text className="font-extrabold text-[#173F35]">
+      className="mb-3 overflow-hidden rounded-[20px] border border-[#E8D596] bg-white shadow-sm">
+      <View className="flex-row items-center bg-[#F4F7F4] p-3">
+        <View className="mr-3 h-11 w-11 items-center justify-center rounded-xl bg-[#07564B]">
+          <RecordIcon size={19} color="#EAD78A" />
+        </View>
+        <View className="mr-2 min-w-0 flex-1">
+          <Text className="text-[9px] font-bold uppercase tracking-widest text-[#8A8F8B]">
+            {type === 'dealer' ? 'Dealer account' : type === 'billing' ? 'Billing record' : 'Loan account'}
+          </Text>
+          <Text numberOfLines={1} className="mt-0.5 text-sm font-extrabold text-[#173F35]">
             {String(primary || secondary || `Record ${index + 1}`)}
           </Text>
           {secondary && secondary !== primary ? (
-            <Text className="mt-1 text-xs text-[#6B7E76]">{String(secondary)}</Text>
+            <Text numberOfLines={1} className="mt-0.5 text-xs text-[#6B7E76]">
+              {String(secondary)}
+            </Text>
           ) : null}
         </View>
         <StatusBadge status={statusOf(row, type)} />
       </View>
-      {columns.filter(column => !statusKeys.has(column.key)).map(column => (
-        <View key={column.key} className="mb-2 flex-row justify-between gap-3">
-          <Text className="flex-1 text-xs text-[#6B7E76]">{column.label}</Text>
-          <Text
-            numberOfLines={2}
-            className={`max-w-[58%] text-right text-xs ${
-              column.currency ? 'font-bold text-[#173F35]' : 'text-[#52645F]'
-            }`}>
-            {formatReportValue(row, column)}
-          </Text>
+      <View className="p-3">
+        <View className="flex-row flex-wrap justify-between">
+          {columns.filter(column => !statusKeys.has(column.key)).map(column => (
+            <View
+              key={column.key}
+              className={`mb-2 min-h-[58px] w-[48%] justify-center rounded-xl border p-2.5 ${
+                column.total
+                  ? 'border-[#DDEBE3] bg-[#F1F8F3]'
+                  : 'border-[#E6E9E3] bg-[#FAFAF8]'
+              }`}>
+              <Text
+                numberOfLines={2}
+                className="text-[9px] font-bold uppercase tracking-wide text-[#8A8F8B]">
+                {column.label}
+              </Text>
+              <Text
+                numberOfLines={2}
+                className={`mt-1 text-xs ${
+                  column.total ? 'font-extrabold text-[#07564B]' : 'font-semibold text-[#52645F]'
+                }`}>
+                {formatReportValue(row, column)}
+              </Text>
+            </View>
+          ))}
         </View>
-      ))}
-      <View className="mt-1 flex-row items-center justify-end">
-        <Text className="mr-1 text-xs font-bold text-[#07564B]">View details</Text>
-        <ChevronRight size={15} color="#07564B" />
+        <View className="mt-1 flex-row items-center justify-end rounded-lg bg-[#EAF3EF] px-3 py-2">
+          <Text className="mr-1 text-xs font-bold text-[#07564B]">View details</Text>
+          <ChevronRight size={15} color="#07564B" />
+        </View>
       </View>
     </Pressable>
   );
@@ -833,38 +860,58 @@ export default function AdminReports({
           ))}
         </View>
 
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4 shadow-sm">
-          <View className="mb-4">
-            <Text className="text-base font-extrabold text-[#173F35]">Financial overview</Text>
-            <Text className="mt-1 text-xs text-[#6B7E76]">
-              Totals for the selected report and filters
-            </Text>
+        <View
+          testID="admin-report-financial-overview"
+          className="mb-4 overflow-hidden rounded-[24px] border border-[#E8D596] bg-white shadow-sm">
+          <View className="flex-row items-center bg-[#07564B] px-4 py-3.5">
+            <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+              <BarChart3 size={19} color="#EAD78A" />
+            </View>
+            <View className="flex-1">
+              <Text className="text-sm font-extrabold text-white">Financial overview</Text>
+              <Text className="mt-0.5 text-[10px] text-[#D7EAE1]">
+                Totals for this report and its filters
+              </Text>
+            </View>
           </View>
-          {loading && !report ? (
-            <ActivityIndicator color="#07564B" />
-          ) : report ? (
-            <FinancialChart report={report} />
-          ) : (
-            <Text className="py-6 text-center text-sm text-[#6B7E76]">
-              Financial totals are unavailable.
-            </Text>
-          )}
+          <View className="p-4">
+            {loading && !report ? (
+              <ActivityIndicator color="#07564B" />
+            ) : report ? (
+              <FinancialChart report={report} />
+            ) : (
+              <Text className="py-6 text-center text-sm text-[#6B7E76]">
+                Financial totals are unavailable.
+              </Text>
+            )}
+          </View>
         </View>
 
-        <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4 shadow-sm">
-          <View className="mb-3">
-            <Text className="text-base font-extrabold text-[#173F35]">Status distribution</Text>
-            <Text className="mt-1 text-xs text-[#6B7E76]">Records on this page</Text>
+        <View
+          testID="admin-report-status-distribution"
+          className="mb-4 overflow-hidden rounded-[24px] border border-[#E8D596] bg-white shadow-sm">
+          <View className="flex-row items-center bg-[#07564B] px-4 py-3.5">
+            <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+              <CircleAlert size={19} color="#EAD78A" />
+            </View>
+            <View className="flex-1">
+              <Text className="text-sm font-extrabold text-white">Status distribution</Text>
+              <Text className="mt-0.5 text-[10px] text-[#D7EAE1]">
+                Record status on this page
+              </Text>
+            </View>
           </View>
-          {loading && !report ? (
-            <ActivityIndicator color="#07564B" />
-          ) : report ? (
-            <StatusChart report={report} />
-          ) : (
-            <Text className="py-6 text-center text-sm text-[#6B7E76]">
-              Status distribution is unavailable.
-            </Text>
-          )}
+          <View className="p-4">
+            {loading && !report ? (
+              <ActivityIndicator color="#07564B" />
+            ) : report ? (
+              <StatusChart report={report} />
+            ) : (
+              <Text className="py-6 text-center text-sm text-[#6B7E76]">
+                Status distribution is unavailable.
+              </Text>
+            )}
+          </View>
         </View>
 
         <View className="overflow-hidden rounded-2xl border border-[#E6E9E3] bg-white shadow-sm">
