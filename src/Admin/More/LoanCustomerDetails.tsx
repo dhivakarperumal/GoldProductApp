@@ -434,10 +434,7 @@ export default function LoanCustomerDetails({
           </Pressable>
         </View>
       ) : (
-        <ScrollView
-          testID="loan-customer-details-content"
-          className="flex-1"
-          contentContainerClassName="px-4 pb-6 pt-4">
+        <View className="flex-1">
           <Pressable
             testID="customer-details-open-sections"
             accessibilityRole="button"
@@ -445,7 +442,7 @@ export default function LoanCustomerDetails({
               CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label
             }`}
             onPress={() => setSectionDrawerVisible(true)}
-            className="mb-4 min-h-14 flex-row items-center rounded-2xl border border-[#07564B] bg-[#07564B] px-4 shadow-sm">
+            className="mx-4 mb-4 mt-4 min-h-14 flex-row items-center rounded-2xl border border-[#07564B] bg-[#07564B] px-4 shadow-sm">
             <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-white/15">
               <Menu size={19} color="#FFFFFF" />
             </View>
@@ -460,6 +457,10 @@ export default function LoanCustomerDetails({
             <ChevronDown size={18} color="#FFFFFF" />
           </Pressable>
 
+          <ScrollView
+            testID="loan-customer-details-content"
+            className="flex-1"
+            contentContainerClassName="px-4 pb-6 pt-0">
           <View
             accessibilityLabel="Customer loan summary"
             className="mb-4 flex-row flex-wrap justify-between">
@@ -1005,7 +1006,8 @@ export default function LoanCustomerDetails({
               )}
             </View>
           ) : null}
-        </ScrollView>
+          </ScrollView>
+        </View>
       )}
       <Modal
         visible={sectionDrawerVisible}

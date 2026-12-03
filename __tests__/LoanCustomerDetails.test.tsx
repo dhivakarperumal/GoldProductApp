@@ -221,6 +221,11 @@ test('loads separate customer details and exposes its edit action', async () => 
     renderer.root.findByProps({ testID: 'loan-customer-details-content' }),
   ).toBeDefined();
   expect(
+    renderer.root.findByProps({ testID: 'customer-details-open-sections' }).parent,
+  ).toBe(
+    renderer.root.findByProps({ testID: 'loan-customer-details-content' }).parent,
+  );
+  expect(
     renderer.root.findByProps({
       testID: 'customer-loan-metric-total-loan-amount',
     }),
