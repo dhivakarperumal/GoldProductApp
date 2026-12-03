@@ -411,7 +411,11 @@ export default function AdminReports({
   }, [activeTab, filters, retry]);
 
   const updateFilter = useCallback((key: keyof Filters, value: string | number) => {
-    setFilters(current => ({ ...current, [key]: value, page: 1 }));
+    setFilters(current => ({
+      ...current,
+      [key]: value,
+      page: key === 'page' ? Number(value) : 1,
+    }));
   }, []);
 
   const changeTab = (nextTab: ReportType) => {

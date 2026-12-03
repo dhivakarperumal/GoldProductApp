@@ -61,6 +61,7 @@ module.exports = {
   Plus: MockIcon,
   Printer: MockIcon,
   RefreshCw: MockIcon,
+  Receipt: MockIcon,
   ReceiptText: MockIcon,
   RotateCcw: MockIcon,
   Search: MockIcon,

@@ -36,12 +36,14 @@ jest.mock('react-native-print', () => ({
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => {
+    const ReactModule = require('react');
     const { View } = require('react-native');
-    return React.createElement(View, null, children);
+    return ReactModule.createElement(View, null, children);
   },
   SafeAreaView: ({ children }: { children: React.ReactNode }) => {
+    const ReactModule = require('react');
     const { View } = require('react-native');
-    return React.createElement(View, null, children);
+    return ReactModule.createElement(View, null, children);
   },
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
@@ -115,7 +117,9 @@ test('loads paginated web reports and opens a loan row', async () => {
     renderer.root.findByProps({ testID: 'admin-report-row-21' }).props.onPress();
   });
   expect(onViewLoan).toHaveBeenCalledWith(21);
-  renderer.unmount();
+  await act(async () => {
+    renderer.unmount();
+  });
 });
 
 test('changes report types and pages through the report API', async () => {
@@ -148,5 +152,7 @@ test('changes report types and pages through the report API', async () => {
     renderer.root.findByProps({ testID: 'admin-report-row-21' }).props.onPress();
   });
   expect(onViewBilling).toHaveBeenCalledWith(21);
-  renderer.unmount();
+  await act(async () => {
+    renderer.unmount();
+  });
 });
