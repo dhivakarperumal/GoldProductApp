@@ -69,6 +69,11 @@ test('builds mobile export content from report rows and escapes HTML values', ()
   expect(csv).toContain('"Total Loans","1"');
   expect(csv).toContain('"LN-001"');
   expect(csv).toContain('"<Anitha>"');
+  const formulaCsv = createAdminReportCsv({
+    ...report,
+    rows: [{ ...report.rows[0], customer_name: '=2+2' }],
+  });
+  expect(formulaCsv).toContain('"\'=2+2"');
 
   const html = createAdminReportHtml(report);
   expect(html).toContain('Sri Gold Shop');

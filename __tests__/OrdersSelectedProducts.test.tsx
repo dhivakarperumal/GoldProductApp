@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import { Text } from 'react-native';
 import OrdersManagement from '../src/Admin/Orders/OrdersManagement';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
@@ -135,6 +136,58 @@ test('edits take-order net weight in the selected products sheet and keeps its f
   expect(
     renderer.root.findByProps({ testID: 'take-order-customer-details' }),
   ).toBeDefined();
+}, 15000);
+
+test('opens the billing record requested from an admin report', async () => {
+  const onRequestedBillHandled = jest.fn();
+  mockGet.mockImplementation((path: string) =>
+    Promise.resolve(
+      path === '/billings'
+        ? {
+            data: [{
+              id: 42,
+              invoice_no: 'INV-042',
+              customers: [{ name: 'Anitha', phone: '9876543210' }],
+              products: [],
+              exchanges: [],
+              payment_type: 'FULL_PAYMENT',
+              sub_total: 25000,
+              discount_amount: 0,
+              gst_amount: 0,
+              gst_rate: 0,
+              tax_mode: 'Tax Exclusive',
+              total_amount: 25000,
+              paid_amount: 25000,
+              balance_due: 0,
+              payment_count: 1,
+            }],
+          }
+        : { data: [] },
+    ),
+  );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement
+          requestedSection="billing"
+          requestedBillId={42}
+          onRequestedBillHandled={onRequestedBillHandled}
+        />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(renderer.root.findByProps({ testID: 'bill-details-sheet' })).toBeDefined();
+  expect(
+    renderer.root.findAllByType(Text).some(node => node.props.children === 'INV-042'),
+  ).toBe(true);
+  expect(onRequestedBillHandled).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    renderer.unmount();
+  });
 }, 15000);
 
 test('opens a new bill from the Orders Billing shortcut and keeps Next Details', async () => {

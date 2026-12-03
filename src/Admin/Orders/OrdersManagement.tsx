@@ -751,7 +751,7 @@ export default function OrdersManagement({
       }
       onRequestedBillHandledRef.current?.();
     };
-    void openRequestedBill();
+    openRequestedBill();
     return () => {
       active = false;
     };

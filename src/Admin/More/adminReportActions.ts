@@ -282,7 +282,9 @@ export function reportSummaryText(report: AdminReport): string {
 }
 
 function quoteCsv(value: unknown): string {
-  return `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const text = String(value ?? '');
+  const safeText = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
 }
 
 export function createAdminReportCsv(report: AdminReport): string {
