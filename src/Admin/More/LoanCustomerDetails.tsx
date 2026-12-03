@@ -203,10 +203,19 @@ function parseArray(value: unknown): Record<string, unknown>[] {
   }
 }
 
-function Detail({ label, value }: { label: string; value?: unknown }) {
+function Detail({
+  label,
+  value,
+  className = '',
+}: {
+  label: string;
+  value?: unknown;
+  className?: string;
+}) {
   const displayValue = value == null || value === '' ? '—' : String(value);
   return (
-    <View className="min-w-0 flex-1 rounded-xl border border-[#E6E9E3] bg-white p-3">
+    <View
+      className={`min-w-0 rounded-xl border border-[#E6E9E3] bg-white p-3 ${className}`}>
       <Text className="text-[10px] font-bold uppercase tracking-wide text-[#8A8F8B]">
         {label}
       </Text>
@@ -557,57 +566,102 @@ export default function LoanCustomerDetails({
           ) : null}
 
           {activeTab === 'guarantor' ? (
-          <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
-            <View className="mb-3 flex-row items-center">
-              <ShieldCheck size={18} color="#07564B" />
-              <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
-                Guarantor / Surety Details
-              </Text>
-            </View>
-            {customer.guarantor_photo_url &&
-            authToken &&
-            unavailableGuarantorPhoto !== customer.guarantor_photo_url ? (
-              <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-white p-3">
-                <Image
-                  accessibilityLabel="Guarantor photo"
-                  source={{
-                    uri: getPrivateResourceUrl(customer.guarantor_photo_url),
-                    headers: documentHeaders,
-                  }}
-                  resizeMode="cover"
-                  onError={() => setUnavailableGuarantorPhoto(customer.guarantor_photo_url || '')}
-                  className="mr-3 h-12 w-12 rounded-xl"
-                />
-                <Text className="text-xs font-semibold text-[#52645F]">
-                  Guarantor profile photo
-                </Text>
-              </View>
-            ) : (
-              <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-white p-3">
-                <View className="mr-3 h-12 w-12 items-center justify-center rounded-xl bg-[#EAF3EF]">
-                  {customer.guarantor_name?.trim() ? (
-                    <Text className="text-lg font-extrabold text-[#07564B]">
-                      {customer.guarantor_name.trim().charAt(0).toUpperCase()}
-                    </Text>
-                  ) : (
-                    <UserRound size={22} color="#07564B" />
-                  )}
+            <View
+              testID="guarantor-details-section"
+              className="mb-4 overflow-hidden rounded-[24px] border border-[#E8D596] bg-white shadow-sm">
+              <View className="flex-row items-center bg-[#07564B] px-4 py-4">
+                <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
+                  <ShieldCheck size={21} color="#EAD78A" />
                 </View>
-                <Text className="text-xs font-semibold text-[#52645F]">
-                  {customer.guarantor_photo_url
-                    ? 'Guarantor photo unavailable'
-                    : 'Guarantor profile photo not provided'}
-                </Text>
+                <View className="min-w-0 flex-1">
+                  <Text className="text-[10px] font-bold uppercase tracking-widest text-[#EAD78A]">
+                    Guarantor Profile
+                  </Text>
+                  <Text className="mt-1 text-base font-extrabold text-white">
+                    Guarantor / Surety Details
+                  </Text>
+                </View>
               </View>
-            )}
-            <View className="gap-2">
-              <Detail label="Guarantor Name" value={customer.guarantor_name} />
-              <Detail label="Guarantor Mobile" value={customer.guarantor_mobile} />
-              <Detail label="Guarantor Email" value={customer.guarantor_email} />
-              <Detail label="Relationship to Customer" value={customer.guarantor_relationship} />
-              <Detail label="Guarantor Address" value={customer.guarantor_address} />
+
+              <View className="p-4">
+                <View className="mb-4 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-3">
+                  {customer.guarantor_photo_url &&
+                  authToken &&
+                  unavailableGuarantorPhoto !== customer.guarantor_photo_url ? (
+                    <Image
+                      accessibilityLabel="Guarantor photo"
+                      source={{
+                        uri: getPrivateResourceUrl(customer.guarantor_photo_url),
+                        headers: documentHeaders,
+                      }}
+                      resizeMode="cover"
+                      onError={() =>
+                        setUnavailableGuarantorPhoto(
+                          customer.guarantor_photo_url || '',
+                        )
+                      }
+                      className="mr-3 h-14 w-14 rounded-2xl"
+                    />
+                  ) : (
+                    <View className="mr-3 h-14 w-14 items-center justify-center rounded-2xl bg-[#E1F0EA]">
+                      {customer.guarantor_name?.trim() ? (
+                        <Text className="text-xl font-extrabold text-[#07564B]">
+                          {customer.guarantor_name.trim().charAt(0).toUpperCase()}
+                        </Text>
+                      ) : (
+                        <UserRound size={24} color="#07564B" />
+                      )}
+                    </View>
+                  )}
+                  <View className="min-w-0 flex-1">
+                    <Text className="text-sm font-bold text-[#173F35]">
+                      {customer.guarantor_name?.trim() || 'Guarantor photo'}
+                    </Text>
+                    <Text className="mt-1 text-xs leading-5 text-[#6B7E76]">
+                      {customer.guarantor_photo_url
+                        ? unavailableGuarantorPhoto === customer.guarantor_photo_url
+                          ? 'Photo could not be loaded'
+                          : 'Profile photo on file'
+                        : 'No profile photo provided'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View className="mb-3 flex-row items-center">
+                  <View className="mr-2 h-1.5 w-1.5 rounded-full bg-[#C49A36]" />
+                  <Text className="text-[10px] font-extrabold uppercase tracking-widest text-[#6B7E76]">
+                    Contact & relationship
+                  </Text>
+                </View>
+                <View className="flex-row flex-wrap justify-between">
+                  <Detail
+                    label="Guarantor Name"
+                    value={customer.guarantor_name}
+                    className="mb-2 w-[48%]"
+                  />
+                  <Detail
+                    label="Mobile Number"
+                    value={customer.guarantor_mobile}
+                    className="mb-2 w-[48%]"
+                  />
+                  <Detail
+                    label="Email Address"
+                    value={customer.guarantor_email}
+                    className="mb-2 w-[48%]"
+                  />
+                  <Detail
+                    label="Relationship"
+                    value={customer.guarantor_relationship}
+                    className="mb-2 w-[48%]"
+                  />
+                  <Detail
+                    label="Guarantor Address"
+                    value={customer.guarantor_address}
+                    className="w-full"
+                  />
+                </View>
+              </View>
             </View>
-          </View>
           ) : null}
 
           {activeTab === 'kyc' ? (
