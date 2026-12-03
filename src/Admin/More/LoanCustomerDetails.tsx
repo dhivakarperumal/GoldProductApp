@@ -438,6 +438,28 @@ export default function LoanCustomerDetails({
           testID="loan-customer-details-content"
           className="flex-1"
           contentContainerClassName="px-4 pb-6 pt-4">
+          <Pressable
+            testID="customer-details-open-sections"
+            accessibilityRole="button"
+            accessibilityLabel={`Open customer sections. Current section: ${
+              CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label
+            }`}
+            onPress={() => setSectionDrawerVisible(true)}
+            className="mb-4 min-h-14 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-white px-4 shadow-sm">
+            <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-[#EAF3EF]">
+              <Menu size={19} color="#07564B" />
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-[10px] font-bold uppercase tracking-widest text-[#8A8F8B]">
+                Customer Sections
+              </Text>
+              <Text className="mt-0.5 text-sm font-extrabold text-[#173F35]">
+                {CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label}
+              </Text>
+            </View>
+            <ChevronDown size={18} color="#52645F" />
+          </Pressable>
+
           <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-4 shadow-sm">
             <View className="flex-row items-center">
               {customer.photo_url && authToken ? (
@@ -507,28 +529,6 @@ export default function LoanCustomerDetails({
               />
             ))}
           </View>
-
-          <Pressable
-            testID="customer-details-open-sections"
-            accessibilityRole="button"
-            accessibilityLabel={`Open customer sections. Current section: ${
-              CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label
-            }`}
-            onPress={() => setSectionDrawerVisible(true)}
-            className="mb-4 min-h-14 flex-row items-center rounded-2xl border border-[#E6E9E3] bg-white px-4 shadow-sm">
-            <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-[#EAF3EF]">
-              <Menu size={19} color="#07564B" />
-            </View>
-            <View className="min-w-0 flex-1">
-              <Text className="text-[10px] font-bold uppercase tracking-widest text-[#8A8F8B]">
-                Customer Sections
-              </Text>
-              <Text className="mt-0.5 text-sm font-extrabold text-[#173F35]">
-                {CUSTOMER_DETAIL_TABS.find(tab => tab.id === activeTab)?.label}
-              </Text>
-            </View>
-            <ChevronDown size={18} color="#52645F" />
-          </Pressable>
 
           {activeTab === 'personal' ? (
           <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
