@@ -1,6 +1,9 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
+import { fs } from 'react-native-blob-util';
+import { generatePDF } from 'react-native-html-to-pdf';
+import Share from 'react-native-share';
 import LoanStickerPrint from '../src/Admin/Loans/LoanStickerPrint';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
@@ -87,4 +90,31 @@ test('selects loans and previews matching identification sticker details', async
   expect(
     renderer.root.findByProps({ testID: 'sticker-download-pdf' }),
   ).toBeDefined();
+
+  jest.mocked(fs.exists).mockResolvedValue(true);
+  jest.mocked(generatePDF).mockResolvedValue({
+    filePath: '/data/user/0/com.goldproductsapp/cache/loan-stickers.pdf',
+  });
+  jest.mocked(Share.open).mockResolvedValue({ success: true, message: 'OK' });
+  await act(async () => {
+    await renderer.root
+      .findByProps({ testID: 'sticker-download-pdf' })
+      .props.onPress();
+  });
+
+  expect(generatePDF).toHaveBeenCalledWith(
+    expect.objectContaining({
+      fileName: 'loan-identification-stickers',
+      shouldPrintBackgrounds: true,
+    }),
+  );
+  expect(jest.mocked(generatePDF).mock.calls[0][0]).not.toHaveProperty(
+    'directory',
+  );
+  expect(Share.open).toHaveBeenCalledWith(
+    expect.objectContaining({
+      url: 'file:///data/user/0/com.goldproductsapp/cache/loan-stickers.pdf',
+      type: 'application/pdf',
+    }),
+  );
 });

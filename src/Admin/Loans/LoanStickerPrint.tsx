@@ -254,7 +254,6 @@ export default function LoanStickerPrint({
     const pdf = await generatePDF({
       html: stickerHtml(selectedLoans, paper, stickerWidth, stickerHeight),
       fileName: 'loan-identification-stickers',
-      directory: 'Documents',
       shouldPrintBackgrounds: true,
       ...(paper === 'thermal'
         ? {
