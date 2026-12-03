@@ -32,6 +32,7 @@ beforeEach(() => {
 test('keeps the create FAB available on every Loans tab', async () => {
   const onCreateLoan = jest.fn();
   const onCreateCustomer = jest.fn();
+  const onOpenStickerPrint = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
 
   await act(async () => {
@@ -40,6 +41,7 @@ test('keeps the create FAB available on every Loans tab', async () => {
         <Loans
           onCreateLoan={onCreateLoan}
           onCreateCustomer={onCreateCustomer}
+          onOpenStickerPrint={onOpenStickerPrint}
           onViewLoan={jest.fn()}
           onEditLoan={jest.fn()}
         />
@@ -75,4 +77,14 @@ test('keeps the create FAB available on every Loans tab', async () => {
       .props.onPress();
   });
   expect(onCreateCustomer).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'loans-create-fab' }).props.onPress();
+  });
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Open loan sticker print' })
+      .props.onPress();
+  });
+  expect(onOpenStickerPrint).toHaveBeenCalledTimes(1);
 });

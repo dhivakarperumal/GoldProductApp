@@ -39,6 +39,12 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
   expect(completeLoansOption.findAllByType(Text)[0].props.children).toBe(
     'Complete Loan',
   );
+  const stickerPrintOption = renderer.root.findByProps({
+    testID: 'admin-more-option-stickerPrint',
+  });
+  expect(stickerPrintOption.findAllByType(Text)[0].props.children).toBe(
+    'Loan Sticker Print',
+  );
   const customersOption = renderer.root.findByProps({
     testID: 'admin-more-option-loanCustomers',
   });
@@ -74,6 +80,11 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
     customersOption.props.onPress();
   });
   expect(onNavigate).toHaveBeenLastCalledWith('loanCustomers');
+
+  act(() => {
+    stickerPrintOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('stickerPrint');
 });
 
 test('renders More menu option cards at a consistent height', () => {

@@ -31,6 +31,7 @@ import AdminLoans from './src/Admin/Loans/Loans';
 import CompleteLoan from './src/Admin/Loans/CompleteLoan';
 import CreateLoan from './src/Admin/Loans/CreateLoan';
 import CreateCustomer from './src/Admin/Loans/CreateCustomer';
+import LoanStickerPrint from './src/Admin/Loans/LoanStickerPrint';
 import LoanDetails from './src/Admin/Loans/LoanDetails';
 import Products from './src/Admin/Products/Products';
 import AddProduct from './src/Admin/Products/AddProduct';
@@ -84,6 +85,7 @@ type AdminLoanScreen =
   | 'list'
   | 'createLoan'
   | 'createCustomer'
+  | 'stickerPrint'
   | 'viewLoan'
   | 'editLoan';
 
@@ -862,6 +864,7 @@ function AppContent() {
             <AdminLoans
               onCreateLoan={() => navigateAdminLoan('createLoan')}
               onCreateCustomer={() => navigateAdminLoan('createCustomer')}
+              onOpenStickerPrint={() => navigateAdminLoan('stickerPrint')}
               onViewLoan={loanId => {
                 setAdminLoanId(loanId);
                 navigateAdminLoan('viewLoan');
@@ -894,6 +897,13 @@ function AppContent() {
               onBack={() => navigateAdminLoan('list')}
               onCreated={() => navigateAdminLoan('list')}
             />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Loans-stickerPrint"
+            visited={visitedAdminScreens.has('Loans:stickerPrint')}
+            active={activeAdminScreen === 'Loans:stickerPrint'}
+          >
+            <LoanStickerPrint onBack={() => navigateAdminLoan('list')} />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-Loans-viewLoan"
@@ -1087,6 +1097,16 @@ function AppContent() {
               />
               <CompleteLoan />
             </>
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-stickerPrint"
+            visited={visitedAdminScreens.has('More:stickerPrint')}
+            active={activeAdminScreen === 'More:stickerPrint'}
+          >
+            <LoanStickerPrint
+              sectionLabel="More"
+              onBack={() => navigateAdminMore('home')}
+            />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-loanCustomers"

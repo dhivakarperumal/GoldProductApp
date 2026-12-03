@@ -8,6 +8,7 @@ import {
   FileText,
   Gem,
   Package,
+  Printer,
   ReceiptText,
   Shapes,
   Settings2,
@@ -35,7 +36,8 @@ export type MoreScreen =
   | 'profile'
   | 'catalog'
   | 'customerViewProducts'
-  | 'customerViewProductDetail';
+  | 'customerViewProductDetail'
+  | 'stickerPrint';
 
 type Props = { onNavigate: (screen: MoreScreen) => void };
 
@@ -74,6 +76,12 @@ const OPTIONS: Array<{
     title: 'Complete Loan',
     description: 'Review completed loans and their gold release status.',
     icon: ClipboardList,
+  },
+  {
+    screen: 'stickerPrint',
+    title: 'Loan Sticker Print',
+    description: 'Select loans and print or share identification stickers.',
+    icon: Printer,
   },
   {
     screen: 'loanCustomers',
