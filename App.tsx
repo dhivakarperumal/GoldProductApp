@@ -222,6 +222,7 @@ function AppContent() {
   const [adminLoanScreen, setAdminLoanScreen] =
     useState<AdminLoanScreen>('list');
   const [adminLoanId, setAdminLoanId] = useState<number | string | null>(null);
+  const [adminLoanReturnToCustomer, setAdminLoanReturnToCustomer] = useState(false);
   const [adminProductScreen, setAdminProductScreen] =
     useState<InventoryScreen>('all');
   const [adminProductId, setAdminProductId] = useState<number | string | null>(
@@ -869,6 +870,7 @@ function AppContent() {
               onCreateCustomer={() => navigateAdminLoan('createCustomer')}
               onOpenStickerPrint={() => navigateAdminLoan('stickerPrint')}
               onViewLoan={loanId => {
+                setAdminLoanReturnToCustomer(false);
                 setAdminLoanId(loanId);
                 navigateAdminLoan('viewLoan');
               }}
@@ -922,7 +924,13 @@ function AppContent() {
                 loanId={adminLoanId}
                 onBack={() => {
                   setAdminLoanId(null);
-                  navigateAdminLoan('list');
+                  if (adminLoanReturnToCustomer) {
+                    setAdminLoanReturnToCustomer(false);
+                    navigateAdminTab('More');
+                    navigateAdminMore('loanCustomerDetail');
+                  } else {
+                    navigateAdminLoan('list');
+                  }
                 }}
                 onEdit={() => navigateAdminLoan('editLoan')}
               />
@@ -1090,6 +1098,7 @@ function AppContent() {
             <AdminReports
               onBack={() => navigateAdminMore('home')}
               onViewLoan={loanId => {
+                setAdminLoanReturnToCustomer(false);
                 navigateAdminTab('Loans');
                 setAdminLoanId(loanId);
                 navigateAdminLoan('viewLoan');
@@ -1160,6 +1169,12 @@ function AppContent() {
                 refreshKey={adminLoanCustomerRefreshKey}
                 onBack={() => navigateAdminMore('loanCustomers')}
                 onEdit={() => navigateAdminMore('editLoanCustomer')}
+                onViewLoan={loanId => {
+                  setAdminLoanReturnToCustomer(true);
+                  navigateAdminTab('Loans');
+                  setAdminLoanId(loanId);
+                  navigateAdminLoan('viewLoan');
+                }}
               />
             ) : null}
           </CachedScreen>

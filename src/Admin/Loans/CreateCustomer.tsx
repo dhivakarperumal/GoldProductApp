@@ -36,6 +36,7 @@ type CustomerForm = {
   date_of_birth: string;
   guarantor_name: string;
   guarantor_mobile: string;
+  guarantor_email: string;
   guarantor_relationship: string;
   guarantor_address: string;
   notes: string;
@@ -79,6 +80,7 @@ function emptyCustomer(): CustomerForm {
     date_of_birth: '',
     guarantor_name: '',
     guarantor_mobile: '',
+    guarantor_email: '',
     guarantor_relationship: '',
     guarantor_address: '',
     notes: '',
@@ -186,6 +188,7 @@ export default function CreateCustomer({
             : '',
           guarantor_name: String(customer.guarantor_name || ''),
           guarantor_mobile: String(customer.guarantor_mobile || ''),
+          guarantor_email: String(customer.guarantor_email || ''),
           guarantor_relationship: String(
             customer.guarantor_relationship || '',
           ),
@@ -298,6 +301,7 @@ export default function CreateCustomer({
         full_name: form.full_name.trim(),
         mobile: form.mobile.trim(),
         email: form.email.trim(),
+        guarantor_email: form.guarantor_email.trim(),
         photo_url: savedPhotoUrl,
         guarantor_photo_url: savedGuarantorPhotoUrl,
         kyc_status: form.kyc_status,
@@ -465,6 +469,7 @@ export default function CreateCustomer({
           </View>
           <Field label="Guarantor name" value={form.guarantor_name} onChangeText={value => setField('guarantor_name', value)} />
           <Field label="Guarantor mobile" value={form.guarantor_mobile} onChangeText={value => setField('guarantor_mobile', value)} keyboardType="phone-pad" />
+          <Field label="Guarantor email" value={form.guarantor_email} onChangeText={value => setField('guarantor_email', value)} keyboardType="email-address" autoCapitalize="none" />
           <Field label="Relationship" value={form.guarantor_relationship} onChangeText={value => setField('guarantor_relationship', value)} />
           <Field label="Guarantor address" value={form.guarantor_address} onChangeText={value => setField('guarantor_address', value)} multiline />
           <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-[#52645F]">

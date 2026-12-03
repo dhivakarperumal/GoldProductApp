@@ -12,11 +12,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Pdf from 'react-native-pdf';
 import {
   CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  CreditCard,
   Download,
+  DollarSign,
   FileText,
   HandCoins,
+  Layers,
   MapPin,
   Phone,
+  ShoppingBag,
   ShieldCheck,
   UserRound,
   X,
@@ -52,6 +59,7 @@ type Customer = {
   guarantor_photo_url?: string | null;
   guarantor_name?: string | null;
   guarantor_mobile?: string | null;
+  guarantor_email?: string | null;
   guarantor_relationship?: string | null;
   guarantor_address?: string | null;
   notes?: string | null;
@@ -72,9 +80,54 @@ type CustomerLoan = {
   id: number | string;
   loan_number?: string | null;
   gold_pledge_number?: string | null;
+  jewellery_type?: string | null;
+  metal_type?: string | null;
+  gold_purity?: string | null;
+  rate_unit?: string | null;
+  gross_weight?: number | string | null;
+  stone_weight?: number | string | null;
+  net_gold_weight?: number | string | null;
+  gold_valuation?: number | string | null;
+  gold_rate_per_gram?: number | string | null;
+  gold_rate_date?: string | null;
   principal_amount?: number | string | null;
+  outstanding_principal?: number | string | null;
+  interest_type?: string | null;
+  interest_rate?: number | string | null;
+  fixed_interest_amount?: number | string | null;
+  interest_frequency?: string | null;
+  processing_fee?: number | string | null;
+  other_charges?: number | string | null;
+  payment_frequency?: string | null;
+  loan_date?: string | null;
+  interest_calculation_start_date?: string | null;
   maturity_date?: string | null;
   loan_status?: string | null;
+  paid_amount?: number | string | null;
+  release_status?: string | null;
+  gold_released_to?: string | null;
+  gold_released_at?: string | null;
+  created_at?: string | null;
+  notes?: string | null;
+};
+
+type CustomerOrder = {
+  id: number | string;
+  order_no?: string | null;
+  created_at?: string | null;
+  total_amount?: number | string | null;
+  order_status?: string | null;
+  payment_status?: string | null;
+  items?: unknown;
+};
+
+type CustomerBill = {
+  id: number | string;
+  invoice_no?: string | null;
+  created_at?: string | null;
+  total_amount?: number | string | null;
+  payment_status?: string | null;
+  products?: unknown;
 };
 
 type Props = {
@@ -82,17 +135,34 @@ type Props = {
   refreshKey: number;
   onBack: () => void;
   onEdit: () => void;
+  onViewLoan?: (loanId: number | string) => void;
 };
 
-function formatDate(value?: string | null) {
+type CustomerDetailsTab = 'personal' | 'guarantor' | 'kyc' | 'loans' | 'orders' | 'billing';
+
+const CUSTOMER_DETAIL_TABS: {
+  id: CustomerDetailsTab;
+  label: string;
+  icon: typeof UserRound;
+}[] = [
+  { id: 'personal', label: 'Personal & Contact', icon: UserRound },
+  { id: 'guarantor', label: 'Guarantor / Surety', icon: ShieldCheck },
+  { id: 'kyc', label: 'KYC Documents', icon: FileText },
+  { id: 'loans', label: 'Loan History', icon: MapPin },
+  { id: 'orders', label: 'Take Order History', icon: ShoppingBag },
+  { id: 'billing', label: 'Billing History', icon: CreditCard },
+];
+
+function formatDate(value?: string | null, includeTime = false) {
   if (!value) return '—';
   const date = new Date(value);
   return Number.isNaN(date.valueOf())
     ? '—'
-    : date.toLocaleDateString('en-IN', { dateStyle: 'medium' });
+    : date.toLocaleString('en-IN', includeTime ? undefined : { dateStyle: 'medium' });
 }
 
 function formatCurrency(value?: number | string | null) {
+  if (value == null || value === '') return '—';
   const amount = Number(value);
   return Number.isFinite(amount)
     ? `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
@@ -108,14 +178,36 @@ function getPrivateResourceUrl(reference?: string | null) {
   return `${API_BASE_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
-function Detail({ label, value }: { label: string; value?: string | null }) {
+function parseArray(value: unknown): Record<string, unknown>[] {
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null && !Array.isArray(item),
+    );
+  }
+  if (typeof value !== 'string') return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (item): item is Record<string, unknown> =>
+            typeof item === 'object' && item !== null && !Array.isArray(item),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function Detail({ label, value }: { label: string; value?: unknown }) {
+  const displayValue = value == null || value === '' ? '—' : String(value);
   return (
     <View className="min-w-0 flex-1 rounded-xl border border-[#E6E9E3] bg-white p-3">
       <Text className="text-[10px] font-bold uppercase tracking-wide text-[#8A8F8B]">
         {label}
       </Text>
       <Text className="mt-1 text-sm font-bold text-[#173F35]">
-        {value?.trim() || '—'}
+        {displayValue.trim() || '—'}
       </Text>
     </View>
   );
@@ -126,17 +218,25 @@ export default function LoanCustomerDetails({
   refreshKey,
   onBack,
   onEdit,
+  onViewLoan,
 }: Props) {
   const { showAlert } = useCustomAlert();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [documents, setDocuments] = useState<CustomerDocument[]>([]);
   const [loans, setLoans] = useState<CustomerLoan[]>([]);
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [billings, setBillings] = useState<CustomerBill[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [activityLoading, setActivityLoading] = useState(true);
+  const [activityError, setActivityError] = useState('');
+  const [activeTab, setActiveTab] = useState<CustomerDetailsTab>('personal');
+  const [expandedLoanIds, setExpandedLoanIds] = useState<Set<string>>(() => new Set());
   const [authToken, setAuthToken] = useState('');
   const [viewingDocument, setViewingDocument] =
     useState<CustomerDocument | null>(null);
   const [documentError, setDocumentError] = useState('');
+  const [unavailableGuarantorPhoto, setUnavailableGuarantorPhoto] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -206,9 +306,30 @@ export default function LoanCustomerDetails({
     }
   }, [customerId]);
 
+  const loadActivity = useCallback(async () => {
+    setActivityLoading(true);
+    setActivityError('');
+    try {
+      const [ordersResponse, billingsResponse] = await Promise.all([
+        api.get('/tack-orders', { params: { customer_id: customerId } }),
+        api.get('/billings', { params: { customer_id: customerId } }),
+      ]);
+      if (!Array.isArray(ordersResponse.data) || !Array.isArray(billingsResponse.data)) {
+        throw new Error('The server returned invalid order or billing history.');
+      }
+      setOrders(ordersResponse.data as CustomerOrder[]);
+      setBillings(billingsResponse.data as CustomerBill[]);
+    } catch (error) {
+      setActivityError(errorMessage(error));
+    } finally {
+      setActivityLoading(false);
+    }
+  }, [customerId]);
+
   useEffect(() => {
     loadDetails();
-  }, [loadDetails, refreshKey]);
+    loadActivity();
+  }, [loadActivity, loadDetails, refreshKey]);
 
   const address = useMemo(
     () =>
@@ -226,6 +347,58 @@ export default function LoanCustomerDetails({
   );
   const documentUrl = getPrivateResourceUrl(viewingDocument?.file_ref);
   const documentHeaders = { Authorization: `Bearer ${authToken}` };
+  const activeLoans = loans.filter(
+    loan => loan.loan_status?.toLowerCase() !== 'completed',
+  );
+  const loanSummary = loans.reduce(
+    (summary, loan) => {
+      summary.loanAmountCents += Math.round((Number(loan.principal_amount) || 0) * 100);
+      summary.paidAmountCents += Math.round((Number(loan.paid_amount) || 0) * 100);
+      if (loan.loan_status?.toLowerCase() === 'pending') summary.pendingLoanCount += 1;
+      return summary;
+    },
+    { loanAmountCents: 0, paidAmountCents: 0, pendingLoanCount: 0 },
+  );
+  const tabCounts: Partial<Record<CustomerDetailsTab, number>> = {
+    kyc: documents.length,
+    loans: loans.length,
+    orders: orders.length,
+    billing: billings.length,
+  };
+  const loanMetrics = [
+    {
+      label: 'Total Loan Amount',
+      value: formatCurrency(loanSummary.loanAmountCents / 100),
+      description: 'Original principal across loans',
+      icon: DollarSign,
+      iconColor: '#047857',
+      iconBackground: '#ECFDF5',
+    },
+    {
+      label: 'Amount Paid',
+      value: formatCurrency(loanSummary.paidAmountCents / 100),
+      description: 'Collected from loan payments',
+      icon: CheckCircle2,
+      iconColor: '#0369A1',
+      iconBackground: '#F0F9FF',
+    },
+    {
+      label: 'Pending Loans',
+      value: String(loanSummary.pendingLoanCount),
+      description: 'Awaiting approval or processing',
+      icon: Clock3,
+      iconColor: '#B45309',
+      iconBackground: '#FFFBEB',
+    },
+    {
+      label: 'Loan Count',
+      value: String(loans.length),
+      description: 'All recorded loans',
+      icon: Layers,
+      iconColor: '#6D28D9',
+      iconBackground: '#F5F3FF',
+    },
+  ];
 
   return (
     <View className="flex-1 bg-[#F8F7F2]">
@@ -309,6 +482,75 @@ export default function LoanCustomerDetails({
             </Pressable>
           </View>
 
+          <View
+            accessibilityLabel="Customer loan summary"
+            className="mb-4 flex-row flex-wrap justify-between">
+            {loanMetrics.map(({ label, value, description, icon: Icon, iconColor, iconBackground }) => (
+              <View
+                key={label}
+                className="mb-3 min-h-[104px] w-[48%] justify-between rounded-2xl border border-[#E6E9E3] bg-white p-3.5 shadow-sm">
+                <View className="flex-row items-start justify-between gap-2">
+                  <Text className="flex-1 text-[10px] font-bold uppercase tracking-wide text-[#6B7E76]">
+                    {label}
+                  </Text>
+                  <View
+                    className="h-9 w-9 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: iconBackground }}>
+                    <Icon size={18} color={iconColor} />
+                  </View>
+                </View>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  className="mt-2 text-base font-black tabular-nums text-[#173F35]">
+                  {value}
+                </Text>
+                <Text numberOfLines={1} className="mt-1 text-[9px] text-[#6B7E76]">
+                  {description}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <View
+            accessibilityRole="tablist"
+            accessibilityLabel="Customer detail sections"
+            className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-1.5 shadow-sm">
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {CUSTOMER_DETAIL_TABS.map(({ id, label, icon: Icon }) => {
+                const selected = id === activeTab;
+                return (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    onPress={() => setActiveTab(id)}
+                    testID={`customer-detail-tab-${id}`}
+                    className={`mr-1 min-h-10 flex-row items-center rounded-xl px-3 ${
+                      selected ? 'bg-[#07564B]' : 'bg-white'
+                    }`}>
+                    <Icon size={15} color={selected ? '#FFFFFF' : '#52645F'} />
+                    <Text
+                      className={`ml-1.5 text-xs font-bold ${
+                        selected ? 'text-white' : 'text-[#52645F]'
+                      }`}>
+                      {label}
+                    </Text>
+                    {tabCounts[id] != null ? (
+                      <Text
+                        className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                          selected ? 'bg-white/15 text-white' : 'bg-[#F1F4F1] text-[#52645F]'
+                        }`}>
+                        {tabCounts[id]}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {activeTab === 'personal' ? (
           <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
             <View className="mb-3 flex-row items-center">
               <UserRound size={18} color="#07564B" />
@@ -331,7 +573,9 @@ export default function LoanCustomerDetails({
               <Detail label="Last Updated" value={formatDate(customer.updated_at)} />
             </View>
           </View>
+          ) : null}
 
+          {activeTab === 'guarantor' ? (
           <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
             <View className="mb-3 flex-row items-center">
               <ShieldCheck size={18} color="#07564B" />
@@ -339,25 +583,53 @@ export default function LoanCustomerDetails({
                 Guarantor / Surety Details
               </Text>
             </View>
-            {customer.guarantor_photo_url && authToken ? (
-              <Image
-                accessibilityLabel="Guarantor photo"
-                source={{
-                  uri: getPrivateResourceUrl(customer.guarantor_photo_url),
-                  headers: documentHeaders,
-                }}
-                resizeMode="cover"
-                className="mb-3 h-16 w-16 rounded-xl"
-              />
-            ) : null}
+            {customer.guarantor_photo_url &&
+            authToken &&
+            unavailableGuarantorPhoto !== customer.guarantor_photo_url ? (
+              <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-white p-3">
+                <Image
+                  accessibilityLabel="Guarantor photo"
+                  source={{
+                    uri: getPrivateResourceUrl(customer.guarantor_photo_url),
+                    headers: documentHeaders,
+                  }}
+                  resizeMode="cover"
+                  onError={() => setUnavailableGuarantorPhoto(customer.guarantor_photo_url || '')}
+                  className="mr-3 h-12 w-12 rounded-xl"
+                />
+                <Text className="text-xs font-semibold text-[#52645F]">
+                  Guarantor profile photo
+                </Text>
+              </View>
+            ) : (
+              <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-white p-3">
+                <View className="mr-3 h-12 w-12 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                  {customer.guarantor_name?.trim() ? (
+                    <Text className="text-lg font-extrabold text-[#07564B]">
+                      {customer.guarantor_name.trim().charAt(0).toUpperCase()}
+                    </Text>
+                  ) : (
+                    <UserRound size={22} color="#07564B" />
+                  )}
+                </View>
+                <Text className="text-xs font-semibold text-[#52645F]">
+                  {customer.guarantor_photo_url
+                    ? 'Guarantor photo unavailable'
+                    : 'Guarantor profile photo not provided'}
+                </Text>
+              </View>
+            )}
             <View className="gap-2">
               <Detail label="Guarantor Name" value={customer.guarantor_name} />
               <Detail label="Guarantor Mobile" value={customer.guarantor_mobile} />
-              <Detail label="Relationship" value={customer.guarantor_relationship} />
+              <Detail label="Guarantor Email" value={customer.guarantor_email} />
+              <Detail label="Relationship to Customer" value={customer.guarantor_relationship} />
               <Detail label="Guarantor Address" value={customer.guarantor_address} />
             </View>
           </View>
+          ) : null}
 
+          {activeTab === 'kyc' ? (
           <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
             <View className="mb-3 flex-row items-center">
               <FileText size={18} color="#07564B" />
@@ -393,7 +665,9 @@ export default function LoanCustomerDetails({
               <Text className="text-xs text-[#6B7E76]">No KYC documents uploaded.</Text>
             )}
           </View>
+          ) : null}
 
+          {activeTab === 'loans' ? (
           <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
             <View className="mb-3 flex-row items-center">
               <MapPin size={18} color="#07564B" />
@@ -401,9 +675,14 @@ export default function LoanCustomerDetails({
                 Loan History
               </Text>
             </View>
+            <Text className="mb-3 ml-7 text-[10px] font-medium text-[#6B7E76]">
+              {activeLoans.length} unfinished loan{activeLoans.length === 1 ? '' : 's'} · {loans.length} total
+            </Text>
             {loans.length ? (
               loans.map(loan => {
                 const status = loan.loan_status || 'Unknown';
+                const isExpanded = expandedLoanIds.has(String(loan.id));
+                const weightUnit = loan.rate_unit === 'carat' ? 'ct' : 'g';
                 const statusStyle =
                   status.toLowerCase() === 'active'
                     ? 'bg-[#EFF9F5] text-[#07564B]'
@@ -413,6 +692,45 @@ export default function LoanCustomerDetails({
                         ? 'bg-[#FEF2F2] text-[#B42332]'
                         : 'bg-[#F3F4F1] text-[#52645F]';
                 const [statusBackground, statusText] = statusStyle.split(' ');
+                const goldDetails: [string, unknown][] = [
+                  ['Jewellery / Item', loan.jewellery_type],
+                  ['Metal', loan.metal_type],
+                  ['Purity', loan.gold_purity],
+                  ['Gross Weight', loan.gross_weight == null ? '—' : `${loan.gross_weight} ${weightUnit}`],
+                  ['Stone Weight', loan.stone_weight == null ? '—' : `${loan.stone_weight} ${weightUnit}`],
+                  ['Net Pledged Weight', loan.net_gold_weight == null ? '—' : `${loan.net_gold_weight} ${weightUnit}`],
+                  ['Gold Valuation', formatCurrency(loan.gold_valuation)],
+                  ['Rate at Loan Date', loan.gold_rate_per_gram == null
+                    ? '—'
+                    : `${formatCurrency(loan.gold_rate_per_gram)} / ${weightUnit}`],
+                  ['Rate Date', formatDate(loan.gold_rate_date)],
+                ];
+                const financeDetails: [string, unknown][] = [
+                  ['Loan Amount', formatCurrency(loan.principal_amount)],
+                  ['Outstanding Principal', formatCurrency(loan.outstanding_principal)],
+                  ['Interest Method', loan.interest_type],
+                  ['Interest Rate', loan.interest_rate == null ? '—' : `${loan.interest_rate}%`],
+                  ['Fixed Interest Amount', formatCurrency(loan.fixed_interest_amount)],
+                  ['Interest Frequency', loan.interest_frequency?.replaceAll('_', ' ')],
+                  ['Processing Fee', formatCurrency(loan.processing_fee)],
+                  ['Other Charges', formatCurrency(loan.other_charges)],
+                  ['Payment Frequency', loan.payment_frequency],
+                  ['Loan Date', formatDate(loan.loan_date)],
+                  ['Interest Starts', formatDate(loan.interest_calculation_start_date)],
+                  ['Maturity Date', formatDate(loan.maturity_date)],
+                  ['Amount Paid', formatCurrency(loan.paid_amount)],
+                ];
+                const releaseDetails: [string, unknown][] = [
+                  ['Release Status', loan.release_status],
+                  ['Gold Released To', loan.gold_released_to],
+                  ['Released At', formatDate(loan.gold_released_at, true)],
+                  ['Created At', formatDate(loan.created_at, true)],
+                ];
+                const detailGroups = [
+                  { title: 'Pledged Gold / Item', details: goldDetails },
+                  { title: 'Loan & Repayment', details: financeDetails },
+                  { title: 'Release & Record', details: releaseDetails },
+                ];
                 return (
                   <View
                     key={String(loan.id)}
@@ -439,6 +757,34 @@ export default function LoanCustomerDetails({
                           {status}
                         </Text>
                       </View>
+                      <Pressable
+                        testID={`loan-history-expand-${String(loan.id)}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${isExpanded ? 'Hide' : 'Show'} details for loan ${loan.loan_number || loan.id}`}
+                        accessibilityState={{ expanded: isExpanded }}
+                        onPress={() => setExpandedLoanIds(current => {
+                          const next = new Set(current);
+                          if (isExpanded) next.delete(String(loan.id));
+                          else next.add(String(loan.id));
+                          return next;
+                        })}
+                        className="ml-2 h-9 w-9 items-center justify-center rounded-lg border border-[#E6E9E3]">
+                        <ChevronDown
+                          size={18}
+                          color="#07564B"
+                          style={{ transform: [{ rotate: isExpanded ? '180deg' : '0deg' }] }}
+                        />
+                      </Pressable>
+                      {onViewLoan ? (
+                        <Pressable
+                          testID={`loan-history-open-${String(loan.id)}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Open loan ${loan.loan_number || loan.id}`}
+                          onPress={() => onViewLoan(loan.id)}
+                          className="ml-2 rounded-lg bg-[#07564B] px-3 py-2">
+                          <Text className="text-[10px] font-bold text-white">Open Loan</Text>
+                        </Pressable>
+                      ) : null}
                     </View>
                     <View className="p-3">
                       <View className="flex-row items-center rounded-xl bg-[#F7F9F6] px-3 py-2.5">
@@ -464,6 +810,23 @@ export default function LoanCustomerDetails({
                             </Text>
                           </View>
                         </View>
+                        {isExpanded ? (
+                          <View className="border-t border-[#EDF0EC] p-3">
+                            {detailGroups.map(group => (
+                              <View key={group.title} className="mb-3">
+                                <Text className="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-[#6B7E76]">
+                                  {group.title}
+                                </Text>
+                                <View className="gap-2">
+                                  {group.details.map(([label, value]) => (
+                                    <Detail key={label} label={label} value={value} />
+                                  ))}
+                                </View>
+                              </View>
+                            ))}
+                            {loan.notes ? <Detail label="Loan Notes" value={loan.notes} /> : null}
+                          </View>
+                        ) : null}
                       </View>
                       <View className="mt-3 flex-row items-center">
                         <FileText size={14} color="#A77B15" />
@@ -484,6 +847,184 @@ export default function LoanCustomerDetails({
               <Text className="text-xs text-[#6B7E76]">No loans found for this customer.</Text>
             )}
           </View>
+          ) : null}
+
+          {activeTab === 'orders' ? (
+            <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
+              <View className="mb-4 flex-row items-center">
+                <ShoppingBag size={18} color="#07564B" />
+                <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
+                  Take Order History ({orders.length})
+                </Text>
+              </View>
+              {activityLoading ? (
+                <Text className="rounded-lg bg-white p-4 text-xs text-[#6B7E76]">
+                  Loading purchase history...
+                </Text>
+              ) : activityError ? (
+                <View className="rounded-xl border border-rose-100 bg-rose-50 p-4">
+                  <Text accessibilityRole="alert" className="text-xs text-rose-700">
+                    {activityError}
+                  </Text>
+                  <Pressable
+                    testID="customer-activity-retry"
+                    accessibilityRole="button"
+                    onPress={loadActivity}
+                    className="mt-3 self-start rounded-lg bg-[#07564B] px-3 py-2">
+                    <Text className="text-xs font-bold text-white">Try again</Text>
+                  </Pressable>
+                </View>
+              ) : orders.length === 0 ? (
+                <Text className="rounded-lg bg-white p-4 text-xs text-[#6B7E76]">
+                  No take orders found for this customer.
+                </Text>
+              ) : (
+                orders.map(order => (
+                  <View
+                    key={String(order.id)}
+                    testID={`customer-order-${String(order.id)}`}
+                    className="mb-3 overflow-hidden rounded-xl border border-[#E6E9E3] bg-white">
+                    <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[#EDF0EC] px-3 py-3">
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-sm font-extrabold text-[#173F35]">
+                          {order.order_no || `Order #${order.id}`}
+                        </Text>
+                        <Text className="mt-1 text-[10px] text-[#6B7E76]">
+                          {formatDate(order.created_at, true)}
+                        </Text>
+                      </View>
+                      <View className="items-end">
+                        <Text className="text-sm font-extrabold text-[#07564B]">
+                          {formatCurrency(order.total_amount)}
+                        </Text>
+                        <Text className="mt-1 text-[10px] font-semibold text-[#6B7E76]">
+                          {order.order_status || '—'} · {order.payment_status || '—'}
+                        </Text>
+                      </View>
+                    </View>
+                    <View className="divide-y divide-[#F1F2EE] px-3">
+                      {parseArray(order.items).map((item, index) => {
+                        const quantity = Number(item.quantity) || 1;
+                        const total = item.total_price == null
+                          ? (Number(item.price) || 0) * quantity
+                          : Number(item.total_price);
+                        const variants = [
+                          item.variant_color,
+                          item.variant_size,
+                          item.net_gold_weight ? `${item.net_gold_weight} g` : '',
+                        ].map(value => value == null ? '' : String(value)).filter(Boolean);
+                        return (
+                          <View
+                            key={`${String(item.product_id || item.product_name || 'product')}-${index}`}
+                            className="flex-row flex-wrap items-center justify-between gap-2 py-3">
+                            <View className="min-w-0 flex-1">
+                              <Text className="text-xs font-bold text-[#52645F]">
+                                {String(item.product_name || 'Product')}
+                              </Text>
+                              <Text className="mt-0.5 text-[10px] text-[#6B7E76]">
+                                Qty {quantity}{variants.length ? ` · ${variants.join(' · ')}` : ''}
+                              </Text>
+                            </View>
+                            <Text className="text-xs font-bold text-[#52645F]">
+                              {formatCurrency(total)}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ))
+              )}
+            </View>
+          ) : null}
+
+          {activeTab === 'billing' ? (
+            <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
+              <View className="mb-4 flex-row items-center">
+                <CreditCard size={18} color="#07564B" />
+                <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
+                  Billing History ({billings.length})
+                </Text>
+              </View>
+              {activityLoading ? (
+                <Text className="rounded-lg bg-white p-4 text-xs text-[#6B7E76]">
+                  Loading billing history...
+                </Text>
+              ) : activityError ? (
+                <View className="rounded-xl border border-rose-100 bg-rose-50 p-4">
+                  <Text accessibilityRole="alert" className="text-xs text-rose-700">
+                    {activityError}
+                  </Text>
+                  <Pressable
+                    testID="customer-activity-retry"
+                    accessibilityRole="button"
+                    onPress={loadActivity}
+                    className="mt-3 self-start rounded-lg bg-[#07564B] px-3 py-2">
+                    <Text className="text-xs font-bold text-white">Try again</Text>
+                  </Pressable>
+                </View>
+              ) : billings.length === 0 ? (
+                <Text className="rounded-lg bg-white p-4 text-xs text-[#6B7E76]">
+                  No bills found for this customer.
+                </Text>
+              ) : (
+                billings.map(bill => (
+                  <View
+                    key={String(bill.id)}
+                    testID={`customer-billing-${String(bill.id)}`}
+                    className="mb-3 overflow-hidden rounded-xl border border-[#E6E9E3] bg-white">
+                    <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-[#EDF0EC] px-3 py-3">
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-sm font-extrabold text-[#173F35]">
+                          {bill.invoice_no || `Bill #${bill.id}`}
+                        </Text>
+                        <Text className="mt-1 text-[10px] text-[#6B7E76]">
+                          {formatDate(bill.created_at, true)}
+                        </Text>
+                      </View>
+                      <View className="items-end">
+                        <Text className="text-sm font-extrabold text-[#07564B]">
+                          {formatCurrency(bill.total_amount)}
+                        </Text>
+                        <Text className="mt-1 text-[10px] font-semibold text-[#6B7E76]">
+                          {bill.payment_status || '—'}
+                        </Text>
+                      </View>
+                    </View>
+                    <View className="divide-y divide-[#F1F2EE] px-3">
+                      {parseArray(bill.products).map((product, index) => {
+                        const quantity = Number(product.quantity) || 1;
+                        const total = product.total_price == null
+                          ? (Number(product.price) || 0) * quantity
+                          : Number(product.total_price);
+                        const details = [
+                          product.purity,
+                          product.net_gold_weight ? `${product.net_gold_weight} g` : '',
+                        ].map(value => value == null ? '' : String(value)).filter(Boolean);
+                        return (
+                          <View
+                            key={`${String(product.product_id || product.product_name || 'product')}-${index}`}
+                            className="flex-row flex-wrap items-center justify-between gap-2 py-3">
+                            <View className="min-w-0 flex-1">
+                              <Text className="text-xs font-bold text-[#52645F]">
+                                {String(product.product_name || 'Product')}
+                              </Text>
+                              <Text className="mt-0.5 text-[10px] text-[#6B7E76]">
+                                Qty {quantity}{details.length ? ` · ${details.join(' · ')}` : ''}
+                              </Text>
+                            </View>
+                            <Text className="text-xs font-bold text-[#52645F]">
+                              {formatCurrency(total)}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ))
+              )}
+            </View>
+          ) : null}
         </ScrollView>
       )}
       <Modal
