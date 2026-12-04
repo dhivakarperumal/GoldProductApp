@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image as RNImage,
   Keyboard,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -36,6 +37,12 @@ type Customer = {
   district?: string;
   state?: string;
   pincode?: string;
+};
+
+type CustomerLoan = {
+  id: number | string;
+  loan_number: string;
+  loan_status: string;
 };
 
 type InterestType = {
@@ -431,6 +438,12 @@ export default function CreateLoan({
   const [otherJewelleryType, setOtherJewelleryType] = useState('');
   const [loanAmountMode, setLoanAmountMode] = useState<'auto' | 'manual'>('auto');
   const [customerId, setCustomerId] = useState('');
+  const [pendingCustomerConfirmation, setPendingCustomerConfirmation] = useState<{
+    customer: Customer;
+    loan: CustomerLoan;
+  } | null>(null);
+  const [allowExistingLoan, setAllowExistingLoan] = useState(false);
+  const [loadingCustomer, setLoadingCustomer] = useState(false);
   const [goldImage, setGoldImage] = useState<PickedImage | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [optionsError, setOptionsError] = useState('');
@@ -440,6 +453,7 @@ export default function CreateLoan({
   const [fundBalanceLoading, setFundBalanceLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const customerLookupRequest = useRef(0);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -632,6 +646,56 @@ export default function CreateLoan({
   const selectedCustomer = customers.find(
     customer => String(customer.id) === customerId,
   );
+  const selectCustomer = async (id: string) => {
+    const requestId = ++customerLookupRequest.current;
+    setCustomerId('');
+    setPendingCustomerConfirmation(null);
+    setAllowExistingLoan(false);
+    if (!id) return;
+
+    const customer = customers.find(item => String(item.id) === id);
+    if (!customer) {
+      showAlert('Customer unavailable', 'Select a registered customer and try again.', {
+        variant: 'warning',
+      });
+      return;
+    }
+    if (loanId) {
+      setCustomerId(id);
+      return;
+    }
+
+    setLoadingCustomer(true);
+    try {
+      const { data } = await api.get(`/customers/${id}/loans`);
+      if (requestId !== customerLookupRequest.current) return;
+      if (!Array.isArray(data)) {
+        throw new Error('The server returned invalid customer loan history.');
+      }
+      const loans = data as CustomerLoan[];
+      const unfinishedLoan = loans.find(loan => loan.loan_status !== 'Completed');
+      if (unfinishedLoan) {
+        setPendingCustomerConfirmation({ customer, loan: unfinishedLoan });
+      } else {
+        setCustomerId(id);
+      }
+    } catch (error) {
+      if (requestId !== customerLookupRequest.current) return;
+      if (__DEV__) console.warn('[Loans] Could not load customer loan history:', error);
+      showAlert('Customer loans unavailable', errorMessage(error), {
+        variant: 'error',
+      });
+    } finally {
+      if (requestId === customerLookupRequest.current) setLoadingCustomer(false);
+    }
+  };
+  const resolveCustomerConfirmation = (approved: boolean) => {
+    if (approved && pendingCustomerConfirmation) {
+      setCustomerId(String(pendingCustomerConfirmation.customer.id));
+      setAllowExistingLoan(true);
+    }
+    setPendingCustomerConfirmation(null);
+  };
   const enabledInterestTypes = interestTypes;
   const interestOptions = enabledInterestTypes.map(type => ({
     value: type.type_key,
@@ -929,6 +993,7 @@ export default function CreateLoan({
         payment_frequency: form.payment_frequency,
         loan_status: form.loan_status,
         notes: form.notes,
+        ...(!loanId && allowExistingLoan ? { allow_existing_loan: 'true' } : {}),
       };
 
       let requestBody: FormData | Record<string, string> = payload;
@@ -972,10 +1037,14 @@ export default function CreateLoan({
   };
 
   const resetForm = () => {
+    customerLookupRequest.current += 1;
     setForm(emptyLoan());
     setOtherJewelleryType('');
     setLoanAmountMode('auto');
     setCustomerId('');
+    setLoadingCustomer(false);
+    setPendingCustomerConfirmation(null);
+    setAllowExistingLoan(false);
     setGoldImage(null);
     setSavedRateSnapshot(null);
   };
@@ -1035,7 +1104,7 @@ export default function CreateLoan({
               label="Select Customer"
               value={customerId}
               options={customersOptions}
-              onSelect={setCustomerId}
+              onSelect={selectCustomer}
               placeholder="Select a Customer"
               required
               searchable
@@ -1049,8 +1118,15 @@ export default function CreateLoan({
               </Text>
             </View>
           )}
+          {loadingCustomer ? (
+            <Text accessibilityRole="progressbar" className="mb-3 text-xs text-[#6B7E76]">
+              Checking this customer's loan history...
+            </Text>
+          ) : null}
           {selectedCustomer ? (
-            <View className="rounded-xl border border-[#A7D6C9] bg-[#EFF9F5] p-3">
+            <View
+              testID="selected-customer-card"
+              className="rounded-xl border border-[#A7D6C9] bg-[#EFF9F5] p-3">
               <Text className="text-sm font-bold text-[#173F35]">
                 {selectedCustomer.full_name}
               </Text>
@@ -1565,6 +1641,91 @@ export default function CreateLoan({
           />
         </View>
       </View>
+      <Modal
+        transparent
+        animationType="fade"
+        visible={pendingCustomerConfirmation !== null}
+        onRequestClose={() => resolveCustomerConfirmation(false)}>
+        <View className="flex-1 items-center justify-center bg-black/60 px-5">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel existing loan confirmation"
+            onPress={() => resolveCustomerConfirmation(false)}
+            className="absolute inset-0"
+          />
+          {pendingCustomerConfirmation ? (
+            <View
+              testID="existing-loan-confirmation"
+              accessible
+              accessibilityRole="alert"
+              className="w-full max-w-[440px] overflow-hidden rounded-3xl bg-white shadow-2xl">
+              <View className="h-2 bg-[#F45E78]" />
+              <View className="p-5">
+                <View className="mb-4 flex-row items-start">
+                  <View className="mr-3 h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF2C2]">
+                    <Text className="text-2xl font-black text-[#C45A00]">!</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-xl font-extrabold tracking-tight text-[#111827]">
+                      Existing loan found
+                    </Text>
+                    <Text
+                      accessibilityLabel="Existing loan confirmation details"
+                      className="mt-2 text-sm leading-6 text-[#52617A]">
+                      <Text className="font-bold text-[#111827]">
+                        {pendingCustomerConfirmation.customer.full_name}
+                      </Text>
+                      {pendingCustomerConfirmation.loan.loan_status === 'Active'
+                        ? ' already has an active loan. '
+                        : ' already has an unfinished loan. '}
+                      Do you want to continue creating another loan for this customer?
+                    </Text>
+                  </View>
+                </View>
+                <View className="rounded-2xl border border-[#F6D46A] bg-[#FFFCF1] p-4">
+                  <Text className="text-[11px] font-bold uppercase tracking-[1.2px] text-[#B94A00]">
+                    Current loan
+                  </Text>
+                  <View className="mt-2 flex-row items-center justify-between">
+                    <Text className="flex-1 text-sm font-extrabold text-[#111827]">
+                      {pendingCustomerConfirmation.loan.loan_number}
+                    </Text>
+                    <View className="rounded-full bg-[#FFF0BE] px-3 py-1">
+                      <Text className="text-xs font-extrabold text-[#9A4200]">
+                        {pendingCustomerConfirmation.loan.loan_status}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+                <Text className="mt-4 text-xs leading-5 text-[#64748B]">
+                  Continuing will let you select this customer and create an additional loan.
+                  Choosing no will leave the customer unselected.
+                </Text>
+                <View className="mt-5 flex-row justify-end gap-2">
+                  <Pressable
+                    testID="existing-loan-cancel"
+                    accessibilityRole="button"
+                    onPress={() => resolveCustomerConfirmation(false)}
+                    className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-3">
+                    <Text className="text-center text-sm font-bold text-[#334155]">
+                      No, don't create
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    testID="existing-loan-continue"
+                    accessibilityRole="button"
+                    onPress={() => resolveCustomerConfirmation(true)}
+                    className="min-h-12 flex-1 items-center justify-center rounded-xl bg-[#087568] px-3 shadow-md">
+                    <Text className="text-center text-sm font-bold text-white">
+                      Yes, continue
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }

@@ -32,6 +32,32 @@ npm run android
 yarn android
 ```
 
+### Build a signed Android release APK
+
+Release builds use a dedicated signing key, never the Android debug key. Keep
+`android/app/release.keystore` and `android/keystore.properties` private, and
+back them up securely; the same key is required for future app updates.
+
+To create a new key, run `keytool -genkeypair` and save it as
+`android/app/release.keystore` with alias `goldproductsapp`. Put the key details
+in the ignored `android/keystore.properties` file:
+
+```properties
+storeFile=app/release.keystore
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyAlias=goldproductsapp
+keyPassword=YOUR_KEY_PASSWORD
+```
+
+From the repository root, build the release APK with:
+
+```powershell
+android\gradlew.bat -p android assembleRelease
+```
+
+The APK is written to
+`android/app/build/outputs/apk/release/app-release.apk`.
+
 ### iOS
 
 For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).

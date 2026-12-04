@@ -8,6 +8,7 @@ type SkeletonVariant =
   | 'products'
   | 'customerProducts'
   | 'customerProductDetail'
+  | 'customerDetails'
   | 'detail'
   | 'form'
   | 'compact';
@@ -172,6 +173,66 @@ function CustomerProductDetailSkeleton({
   );
 }
 
+function CustomerDetailsSkeleton({ opacity }: { opacity: Animated.Value }) {
+  return (
+    <View testID="customer-details-loading-content">
+      <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-4">
+        <View className="flex-row items-center">
+          <SkeletonBlock opacity={opacity} className="mr-3 h-14 w-14 rounded-2xl" />
+          <View className="flex-1">
+            <SkeletonBlock opacity={opacity} className="h-3 w-2/5" />
+            <SkeletonBlock opacity={opacity} className="mt-2 h-5 w-3/5" />
+            <SkeletonBlock opacity={opacity} className="mt-1 h-3 w-1/2" />
+          </View>
+        </View>
+        <View className="mt-4 flex-row items-center justify-between border-t border-[#E8D596] pt-3">
+          <SkeletonBlock opacity={opacity} className="h-4 w-2/5" />
+          <SkeletonBlock opacity={opacity} className="h-6 w-20 rounded-full" />
+        </View>
+        <SkeletonBlock opacity={opacity} className="mt-4 h-11 w-full rounded-xl" />
+      </View>
+
+      <View
+        testID="customer-details-loading-summary"
+        className="mb-1 flex-row flex-wrap justify-between">
+        {[0, 1, 2, 3].map(index => (
+          <View
+            key={index}
+            className="mb-3 w-[48%] rounded-2xl border border-[#E8D596] bg-white p-4">
+            <SkeletonBlock opacity={opacity} className="h-3 w-3/5" />
+            <SkeletonBlock opacity={opacity} className="mt-3 h-7 w-4/5" />
+            <SkeletonBlock opacity={opacity} className="mt-3 h-3 w-2/5" />
+          </View>
+        ))}
+      </View>
+
+      <View className="mb-4 flex-row rounded-2xl border border-[#E6E9E3] bg-white p-1.5">
+        {[0, 1, 2, 3].map(index => (
+          <SkeletonBlock
+            key={index}
+            opacity={opacity}
+            className={`mr-1 h-10 ${index === 0 ? 'w-20' : 'w-16'} rounded-xl`}
+          />
+        ))}
+      </View>
+
+      <View
+        testID="customer-details-loading-fields"
+        className="mb-4 rounded-2xl border border-[#E6E9E3] bg-[#F4F7F4] p-4">
+        <SkeletonBlock opacity={opacity} className="mb-4 h-5 w-3/5" />
+        {[0, 1, 2, 3, 4, 5].map(index => (
+          <View
+            key={index}
+            className="mb-3 flex-row items-center justify-between border-b border-[#E6E9E3] pb-3">
+            <SkeletonBlock opacity={opacity} className="h-3 w-1/3" />
+            <SkeletonBlock opacity={opacity} className="h-3 w-2/5" />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export default function AdminLoadingSkeleton({
   variant = 'list',
   count = 4,
@@ -202,6 +263,8 @@ export default function AdminLoadingSkeleton({
           ? 'Loading customer products'
           : variant === 'customerProductDetail'
             ? 'Loading customer product details'
+            : variant === 'customerDetails'
+              ? 'Loading customer details'
             : 'Loading admin page'
       }
       testID={
@@ -211,6 +274,8 @@ export default function AdminLoadingSkeleton({
             ? 'customer-products-loading-skeleton'
             : variant === 'customerProductDetail'
               ? 'customer-product-detail-loading-skeleton'
+                : variant === 'customerDetails'
+                  ? 'customer-details-loading-skeleton'
               : undefined
       }
       className={`w-full ${className}`}
@@ -325,6 +390,8 @@ export default function AdminLoadingSkeleton({
         <View testID="customer-product-detail-loading-content">
           <CustomerProductDetailSkeleton opacity={opacity} />
         </View>
+      ) : variant === 'customerDetails' ? (
+        <CustomerDetailsSkeleton opacity={opacity} />
       ) : variant === 'detail' ? (
         <>
           <View className="mb-4 rounded-2xl border border-[#E8D596] bg-white p-4">

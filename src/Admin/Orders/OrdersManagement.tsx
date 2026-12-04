@@ -61,10 +61,24 @@ type PaymentKind = 'PAYMENT' | 'REFUND';
 type PaymentMethod = 'Cash' | 'UPI' | 'Card' | 'Bank Transfer' | 'Cheque' | 'Other';
 type Option = { value: string; label: string };
 type Customer = {
+  id?: number | string;
   name: string;
   phone: string;
   email: string;
   address: string;
+  city?: string;
+  district?: string;
+  state?: string;
+  pincode?: string;
+};
+type RegisteredCustomer = {
+  id: number | string;
+  customer_code?: string;
+  full_name: string;
+  mobile?: string;
+  alternate_mobile?: string;
+  email?: string;
+  address?: string;
   city?: string;
   district?: string;
   state?: string;
@@ -601,6 +615,8 @@ type OrdersManagementProps = {
   onFormVisibilityChange?: (visible: boolean) => void;
   onBack?: () => void;
   refreshKey?: number;
+  requestedBillId?: number | string | null;
+  onRequestedBillHandled?: () => void;
 };
 
 export default function OrdersManagement({
@@ -609,6 +625,8 @@ export default function OrdersManagement({
   onFormVisibilityChange,
   onBack,
   refreshKey,
+  requestedBillId,
+  onRequestedBillHandled,
 }: OrdersManagementProps) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
@@ -633,6 +651,8 @@ export default function OrdersManagement({
         setEditingBillId(null);
         setBillFormStep('products');
         setBillDraft(emptyBillDraft());
+        setBillCustomerMode('manual');
+        setBillCustomerId('__manual_later__');
         setBillSearchCatalog('');
         setBillPage('form');
       } else {
@@ -651,6 +671,14 @@ export default function OrdersManagement({
   const [billsLoading, setBillsLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [registeredCustomers, setRegisteredCustomers] = useState<RegisteredCustomer[]>([]);
+  const [registeredCustomersLoading, setRegisteredCustomersLoading] = useState(false);
+  const [registeredCustomersLoaded, setRegisteredCustomersLoaded] = useState(false);
+  const [registeredCustomersError, setRegisteredCustomersError] = useState('');
+  const [orderCustomerMode, setOrderCustomerMode] = useState<'registered' | 'manual'>('registered');
+  const [billCustomerMode, setBillCustomerMode] = useState<'registered' | 'manual'>('registered');
+  const [orderCustomerId, setOrderCustomerId] = useState('__manual_later__');
+  const [billCustomerId, setBillCustomerId] = useState('__manual_later__');
   const [exchangeOptionsLoaded, setExchangeOptionsLoaded] = useState(false);
   const [exchangeOptionsLoading, setExchangeOptionsLoading] = useState(false);
   const [ratesLoaded, setRatesLoaded] = useState(false);
@@ -687,8 +715,13 @@ export default function OrdersManagement({
   const [viewingBill, setViewingBill] = useState<Bill | null>(null);
   const [selectedProductsModal, setSelectedProductsModal] = useState<Section | null>(null);
   const [paymentDraft, setPaymentDraft] = useState<BillPaymentDraft | null>(null);
+  const onRequestedBillHandledRef = useRef(onRequestedBillHandled);
 
-  const loadBills = useCallback(async () => {
+  useEffect(() => {
+    onRequestedBillHandledRef.current = onRequestedBillHandled;
+  }, [onRequestedBillHandled]);
+
+  const loadBills = useCallback(async (): Promise<Bill[] | null> => {
     setBillsLoading(true);
     setBillsError('');
     try {
@@ -698,16 +731,61 @@ export default function OrdersManagement({
       if (!Array.isArray(response.data)) {
         throw new TypeError('The server returned an invalid bills list.');
       }
-      setBills(response.data.map(parseBill));
+      const loadedBills = response.data.map(parseBill);
+      setBills(loadedBills);
+      return loadedBills;
     } catch (error) {
       const message = errorText(error, 'Could not load bills.');
       setBillsError(message);
       setBills([]);
       console.error('[Orders] Could not load bills:', error);
+      return null;
     } finally {
       setBillsLoading(false);
     }
   }, [billEndDate, billStartDate]);
+
+  useEffect(() => {
+    if (
+      requestedBillId == null ||
+      section !== 'billing' ||
+      billPage !== 'list'
+    ) {
+      return;
+    }
+    let active = true;
+    const openRequestedBill = async () => {
+      const loadedBills = await loadBills();
+      if (!active) return;
+      if (!loadedBills) {
+        showAlert(
+          'Could not open billing record',
+          'Bills could not be loaded. Please try again.',
+          { variant: 'error' },
+        );
+      } else {
+        const bill = loadedBills.find(item => String(item.id) === String(requestedBillId));
+        if (bill) {
+          setViewingBill(bill);
+        } else {
+          showAlert('Billing record not found', 'This bill is no longer available.', {
+            variant: 'warning',
+          });
+        }
+      }
+      onRequestedBillHandledRef.current?.();
+    };
+    openRequestedBill();
+    return () => {
+      active = false;
+    };
+  }, [
+    billPage,
+    loadBills,
+    requestedBillId,
+    section,
+    showAlert,
+  ]);
 
   const loadOrders = useCallback(async () => {
     setOrdersLoading(true);
@@ -761,6 +839,50 @@ export default function OrdersManagement({
     }
   }, []);
 
+  const loadRegisteredCustomers = useCallback(async () => {
+    setRegisteredCustomersLoading(true);
+    setRegisteredCustomersError('');
+    try {
+      const response = await api.get('/customers');
+      if (!Array.isArray(response.data)) {
+        throw new TypeError('The server returned an invalid customer list.');
+      }
+      const loadedCustomers = response.data
+        .filter(isRecord)
+        .map(customer => ({
+          id: customer.id as number | string,
+          customer_code: typeof customer.customer_code === 'string' ? customer.customer_code : undefined,
+          full_name: typeof customer.full_name === 'string'
+            ? customer.full_name
+            : typeof customer.name === 'string'
+              ? customer.name
+              : '',
+          mobile: typeof customer.mobile === 'string'
+            ? customer.mobile
+            : typeof customer.phone === 'string'
+              ? customer.phone
+              : undefined,
+          alternate_mobile: typeof customer.alternate_mobile === 'string' ? customer.alternate_mobile : undefined,
+          email: typeof customer.email === 'string' ? customer.email : undefined,
+          address: typeof customer.address === 'string' ? customer.address : undefined,
+          city: typeof customer.city === 'string' ? customer.city : undefined,
+          district: typeof customer.district === 'string' ? customer.district : undefined,
+          state: typeof customer.state === 'string' ? customer.state : undefined,
+          pincode: typeof customer.pincode === 'string' ? customer.pincode : undefined,
+        }))
+        .filter(customer => customer.id != null);
+      setRegisteredCustomers(loadedCustomers);
+      setRegisteredCustomersLoaded(true);
+    } catch (error) {
+      setRegisteredCustomersError(errorText(error, 'Could not load registered customers.'));
+      setRegisteredCustomers([]);
+      setRegisteredCustomersLoaded(false);
+      console.error('[Orders] Could not load registered customers:', error);
+    } finally {
+      setRegisteredCustomersLoading(false);
+    }
+  }, []);
+
   const loadGoldRates = useCallback(async () => {
     setRatesLoading(true);
     setRatesError('');
@@ -806,18 +928,24 @@ export default function OrdersManagement({
   }, []);
 
   useEffect(() => {
-    if (section === 'billing' && billPage === 'list') void loadBills();
-  }, [billPage, loadBills, section]);
+    if (section === 'billing' && billPage === 'list' && requestedBillId == null) {
+      void loadBills();
+    }
+  }, [billPage, loadBills, requestedBillId, section]);
 
   const lastRefreshKeyRef = useRef(refreshKey);
   useEffect(() => {
     if (refreshKey !== undefined && refreshKey !== lastRefreshKeyRef.current) {
       lastRefreshKeyRef.current = refreshKey;
-      if (section === 'billing' && billPage === 'list') {
+      if (
+        section === 'billing' &&
+        billPage === 'list' &&
+        requestedBillId == null
+      ) {
         void loadBills();
       }
     }
-  }, [billPage, loadBills, refreshKey, section]);
+  }, [billPage, loadBills, refreshKey, requestedBillId, section]);
 
   useEffect(() => {
     if (section === 'orders' && ordersPage === 'list') void loadOrders();
@@ -830,13 +958,20 @@ export default function OrdersManagement({
     if (formOpen && !catalogLoaded && !catalogLoading && !catalogError) {
       void loadCatalog();
     }
+    if (formOpen && !registeredCustomersLoaded && !registeredCustomersLoading && !registeredCustomersError) {
+      void loadRegisteredCustomers();
+    }
   }, [
     billPage,
     catalogLoaded,
     catalogError,
     catalogLoading,
     loadCatalog,
+    loadRegisteredCustomers,
     ordersPage,
+    registeredCustomersError,
+    registeredCustomersLoaded,
+    registeredCustomersLoading,
     section,
   ]);
 
@@ -1054,7 +1189,40 @@ export default function OrdersManagement({
   const updateOrderCustomer = (field: keyof Customer, value: string) => {
     setOrderDraft(current => ({
       ...current,
-      customer: { ...current.customer, [field]: value },
+      customer: { ...current.customer, id: undefined, [field]: value },
+    }));
+    setOrderCustomerId('__manual_later__');
+    setOrderCustomerMode('manual');
+  };
+
+  const registeredCustomerOptions = useMemo(
+    () => [
+      { value: '__manual_later__', label: 'Manual entry / choose later' },
+      ...registeredCustomers.map(customer => ({
+        value: String(customer.id),
+        label: `${customer.customer_code || `ID ${customer.id}`} · ${customer.full_name}${customer.mobile ? ` · ${customer.mobile}` : ''}`,
+      })),
+    ],
+    [registeredCustomers],
+  );
+
+  const selectOrderCustomer = (id: string) => {
+    setOrderCustomerId(id);
+    const customer = registeredCustomers.find(item => String(item.id) === id);
+    if (!customer) return;
+    setOrderDraft(current => ({
+      ...current,
+      customer: {
+        id: customer.id,
+        name: customer.full_name,
+        phone: customer.mobile || customer.alternate_mobile || '',
+        email: customer.email || '',
+        address: customer.address || '',
+        city: customer.city || '',
+        district: customer.district || '',
+        state: customer.state || '',
+        pincode: customer.pincode || '',
+      },
     }));
   };
 
@@ -1130,7 +1298,14 @@ export default function OrdersManagement({
   };
 
   const createTackOrder = async () => {
-    if (!orderDraft.customer.name.trim() || !orderDraft.customer.phone.trim()) {
+    const orderCustomerName = orderDraft.customer.name.trim();
+    const orderCustomerPhone = orderDraft.customer.phone.trim();
+    if (orderCustomerMode === 'registered' && orderCustomerId && orderDraft.customer.id == null) {
+      showAlert('Customer required', 'Select a registered customer or choose manual entry.', { variant: 'warning' });
+      return;
+    }
+    if (orderCustomerMode === 'manual' && (orderCustomerName || orderCustomerPhone) &&
+      (!orderCustomerName || !orderCustomerPhone)) {
       showAlert('Customer required', 'Enter a customer name and phone number.', { variant: 'warning' });
       return;
     }
@@ -1170,16 +1345,23 @@ export default function OrdersManagement({
     setOrdersError('');
     try {
       const response = await api.post('/tack-orders', {
-        customer: {
-          name: orderDraft.customer.name.trim(),
-          phone: orderDraft.customer.phone.trim(),
-          email: orderDraft.customer.email.trim(),
-          address: orderDraft.customer.address.trim(),
-          city: orderDraft.customer.city?.trim() || '',
-          district: orderDraft.customer.district?.trim() || '',
-          state: orderDraft.customer.state?.trim() || '',
-          pincode: orderDraft.customer.pincode?.trim() || '',
-        },
+        ...(orderCustomerMode === 'registered' && orderDraft.customer.id != null
+          ? { customer_id: orderDraft.customer.id }
+          : {}),
+        ...(orderDraft.customer.name.trim() || orderDraft.customer.phone.trim()
+          ? {
+              customer: {
+                name: orderDraft.customer.name.trim(),
+                phone: orderDraft.customer.phone.trim(),
+                email: orderDraft.customer.email.trim(),
+                address: orderDraft.customer.address.trim(),
+                city: orderDraft.customer.city?.trim() || '',
+                district: orderDraft.customer.district?.trim() || '',
+                state: orderDraft.customer.state?.trim() || '',
+                pincode: orderDraft.customer.pincode?.trim() || '',
+              },
+            }
+          : {}),
         items: orderDraft.items.map(item => ({
           product_id: Number(item.product_id),
           quantity: item.quantity,
@@ -1244,6 +1426,8 @@ export default function OrdersManagement({
     setEditingBillId(null);
     setBillFormStep('products');
     setBillDraft(emptyBillDraft());
+    setBillCustomerMode('manual');
+    setBillCustomerId('__manual_later__');
     setBillSearchCatalog('');
     setBillPage('form');
   };
@@ -1299,7 +1483,29 @@ export default function OrdersManagement({
   const updateBillCustomer = (field: keyof Customer, value: string) => {
     setBillDraft(current => ({
       ...current,
-      customer: { ...current.customer, [field]: value },
+      customer: { ...current.customer, id: undefined, [field]: value },
+    }));
+    setBillCustomerId('__manual_later__');
+    setBillCustomerMode('manual');
+  };
+
+  const selectBillCustomer = (id: string) => {
+    setBillCustomerId(id);
+    const customer = registeredCustomers.find(item => String(item.id) === id);
+    if (!customer) return;
+    setBillDraft(current => ({
+      ...current,
+      customer: {
+        id: customer.id,
+        name: customer.full_name,
+        phone: customer.mobile || customer.alternate_mobile || '',
+        email: customer.email || '',
+        address: customer.address || '',
+        city: customer.city || '',
+        district: customer.district || '',
+        state: customer.state || '',
+        pincode: customer.pincode || '',
+      },
     }));
   };
 
@@ -1368,7 +1574,10 @@ export default function OrdersManagement({
   };
 
   const saveBill = async () => {
-    if (!billDraft.customer.name.trim() || !billDraft.customer.phone.trim()) {
+    const billCustomerName = billDraft.customer.name.trim();
+    const billCustomerPhone = billDraft.customer.phone.trim();
+    if (billCustomerMode === 'manual' && (billCustomerName || billCustomerPhone) &&
+      (!billCustomerName || !billCustomerPhone)) {
       showAlert('Customer required', 'Enter a customer name and phone number.', { variant: 'warning' });
       return;
     }
@@ -1409,12 +1618,19 @@ export default function OrdersManagement({
     setBillSaving(true);
     try {
       const payload = {
-        customers: [{
-          name: billDraft.customer.name.trim(),
-          phone: billDraft.customer.phone.trim(),
-          email: billDraft.customer.email.trim(),
-          address: billDraft.customer.address.trim(),
-        }],
+        ...(billCustomerMode === 'registered' && billDraft.customer.id != null
+          ? { customer_id: billDraft.customer.id }
+          : {}),
+        ...(billDraft.customer.name.trim() || billDraft.customer.phone.trim()
+          ? {
+              customers: [{
+                name: billDraft.customer.name.trim(),
+                phone: billDraft.customer.phone.trim(),
+                email: billDraft.customer.email.trim(),
+                address: billDraft.customer.address.trim(),
+              }],
+            }
+          : { customers: [] }),
         products: billDraft.items.map(item => ({
           product_id: Number(item.product_id),
           quantity: item.quantity,
@@ -1587,6 +1803,8 @@ export default function OrdersManagement({
   const openOrderForm = () => {
     onFormVisibilityChange?.(true);
     setOrderDraft(emptyOrderDraft());
+    setOrderCustomerMode('manual');
+    setOrderCustomerId('__manual_later__');
     setOrderSearchCatalog('');
     setOrderFormStep('products');
     setOrdersPage('create');
@@ -2079,10 +2297,35 @@ export default function OrdersManagement({
 
               <View testID="billing-customer-details" className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
                 <Text className="mb-3 text-base font-extrabold text-[#173F35]">Customer details</Text>
+                {registeredCustomersLoading ? (
+                  <Text className="mb-3 text-sm text-[#6B7E76]">Loading saved customers...</Text>
+                ) : registeredCustomersError ? (
+                  <Pressable onPress={() => void loadRegisteredCustomers()} className="mb-3 rounded-xl bg-[#FFF4E5] p-3">
+                    <Text className="text-sm text-[#70540D]">{registeredCustomersError} Tap to retry.</Text>
+                  </Pressable>
+                ) : registeredCustomers.length > 0 ? (
+                  <CustomDropdown
+                    label="Saved customer (optional)"
+                    value={billCustomerId}
+                    options={registeredCustomerOptions}
+                    onSelect={value => {
+                      if (value === '__manual_later__') {
+                        setBillCustomerMode('manual');
+                        setBillCustomerId(value);
+                        setBillDraft(current => ({ ...current, customer: emptyCustomer() }));
+                      } else {
+                        setBillCustomerMode('registered');
+                        selectBillCustomer(value);
+                      }
+                    }}
+                    placeholder="Choose a saved customer"
+                    searchable
+                  />
+                ) : null}
                 <InputField label="Customer name *" value={billDraft.customer.name} onChangeText={value => updateBillCustomer('name', value)} placeholder="Enter customer name" />
                 <InputField label="Phone number *" value={billDraft.customer.phone} onChangeText={value => updateBillCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
                 <InputField label="Email address" value={billDraft.customer.email} onChangeText={value => updateBillCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
-                <InputField label="Address" value={billDraft.customer.address} onChangeText={value => updateBillCustomer('address', value)} multiline placeholder="Customer address" />
+                <InputField label="Address" value={billDraft.customer.address} onChangeText={value => updateBillCustomer('address', value)} multiline placeholder="Enter customer address" />
               </View>
 
               <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
@@ -2855,6 +3098,31 @@ export default function OrdersManagement({
               <>
                 <View testID="take-order-customer-details" className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
                   <Text className="mb-3 text-base font-extrabold text-[#173F35]">Customer details</Text>
+                  {registeredCustomersLoading ? (
+                    <Text className="mb-3 text-sm text-[#6B7E76]">Loading saved customers...</Text>
+                  ) : registeredCustomersError ? (
+                    <Pressable onPress={() => void loadRegisteredCustomers()} className="mb-3 rounded-xl bg-[#FFF4E5] p-3">
+                      <Text className="text-sm text-[#70540D]">{registeredCustomersError} Tap to retry.</Text>
+                    </Pressable>
+                  ) : registeredCustomers.length > 0 ? (
+                    <CustomDropdown
+                      label="Saved customer (optional)"
+                      value={orderCustomerId}
+                      options={registeredCustomerOptions}
+                      onSelect={value => {
+                        if (value === '__manual_later__') {
+                          setOrderCustomerMode('manual');
+                          setOrderCustomerId(value);
+                          setOrderDraft(current => ({ ...current, customer: emptyCustomer() }));
+                        } else {
+                          setOrderCustomerMode('registered');
+                          selectOrderCustomer(value);
+                        }
+                      }}
+                      placeholder="Choose a saved customer"
+                      searchable
+                    />
+                  ) : null}
                   <InputField label="Customer name *" value={orderDraft.customer.name} onChangeText={value => updateOrderCustomer('name', value)} placeholder="Enter customer name" />
                   <InputField label="Phone number *" value={orderDraft.customer.phone} onChangeText={value => updateOrderCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
                   <InputField label="Email address" value={orderDraft.customer.email} onChangeText={value => updateOrderCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />

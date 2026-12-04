@@ -64,6 +64,7 @@ type DateRange = { startDate: string; endDate: string };
 type LoansProps = {
   onCreateLoan: () => void;
   onCreateCustomer: () => void;
+  onOpenStickerPrint: () => void;
   onViewLoan: (loanId: number | string) => void;
   onEditLoan: (loanId: number | string) => void;
 };
@@ -127,6 +128,7 @@ function actionErrorMessage(error: unknown) {
 export default function Loans({
       onCreateLoan,
       onCreateCustomer,
+      onOpenStickerPrint,
       onViewLoan,
       onEditLoan,
 }: LoansProps) {
@@ -617,6 +619,19 @@ export default function Loans({
               <Users size={17} color="#07564B" />
               <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
                 Create Customer
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open loan sticker print"
+              onPress={() => {
+                setShowCreateOptions(false);
+                onOpenStickerPrint();
+              }}
+              className="mb-3 min-h-12 flex-row items-center rounded-full bg-white px-5 shadow-lg">
+              <Printer size={17} color="#07564B" />
+              <Text className="ml-2 text-sm font-extrabold text-[#173F35]">
+                Sticker Print
               </Text>
             </Pressable>
             <Pressable

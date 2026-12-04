@@ -130,6 +130,7 @@ test('loads and updates an existing customer without sending a password', async 
       pincode: '635601',
       kyc_status: 'Verified',
       customer_type: 'Individual',
+      guarantor_email: 'guarantor@example.com',
     },
   });
   mockPut.mockResolvedValue({
@@ -155,11 +156,17 @@ test('loads and updates an existing customer without sending a password', async 
   expect(
     renderer.root.findByProps({ accessibilityLabel: 'Full name' }).props.value,
   ).toBe('Existing Customer');
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Guarantor email' }).props.value,
+  ).toBe('guarantor@example.com');
 
   await act(async () => {
     renderer.root
       .findByProps({ accessibilityLabel: 'Full name' })
       .props.onChangeText('Updated Customer');
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Guarantor email' })
+      .props.onChangeText('updated@example.com');
   });
   await act(async () => {
     await renderer.root
@@ -173,6 +180,7 @@ test('loads and updates an existing customer without sending a password', async 
       full_name: 'Updated Customer',
       mobile: '9876543210',
       customer_type: 'Individual',
+      guarantor_email: 'updated@example.com',
     }),
   );
   expect(mockPut.mock.calls[0][1]).not.toHaveProperty('password');

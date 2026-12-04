@@ -8,6 +8,7 @@ import {
   FileText,
   Gem,
   Package,
+  Printer,
   ReceiptText,
   Shapes,
   Settings2,
@@ -35,7 +36,8 @@ export type MoreScreen =
   | 'profile'
   | 'catalog'
   | 'customerViewProducts'
-  | 'customerViewProductDetail';
+  | 'customerViewProductDetail'
+  | 'stickerPrint';
 
 type Props = { onNavigate: (screen: MoreScreen) => void };
 
@@ -76,6 +78,12 @@ const OPTIONS: Array<{
     icon: ClipboardList,
   },
   {
+    screen: 'stickerPrint',
+    title: 'Loan Sticker Print',
+    description: 'Select loans and print or share identification stickers.',
+    icon: Printer,
+  },
+  {
     screen: 'loanCustomers',
     title: 'Customers',
     description: 'Browse the customers added to your shop.',
@@ -98,6 +106,12 @@ const OPTIONS: Array<{
     title: 'Receipt Settings',
     description: 'Set the shop branding and contact details printed on receipts.',
     icon: ReceiptText,
+  },
+  {
+    screen: 'reports',
+    title: 'Reports',
+    description: 'Review loan, billing, and dealer reports.',
+    icon: ChartNoAxesColumnIncreasing,
   },
   {
     screen: 'dealers',
@@ -128,12 +142,6 @@ const OPTIONS: Array<{
     title: 'Stock Details',
     description: 'Review product stock and update available quantities.',
     icon: Package,
-  },
-  {
-    screen: 'reports',
-    title: 'Reports',
-    description: 'Review sales trends, customers, inventory, and loan activity.',
-    icon: ChartNoAxesColumnIncreasing,
   },
 ];
 
