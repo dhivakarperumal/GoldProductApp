@@ -651,6 +651,8 @@ export default function OrdersManagement({
         setEditingBillId(null);
         setBillFormStep('products');
         setBillDraft(emptyBillDraft());
+        setBillCustomerMode('manual');
+        setBillCustomerId('__manual_later__');
         setBillSearchCatalog('');
         setBillPage('form');
       } else {
@@ -675,8 +677,8 @@ export default function OrdersManagement({
   const [registeredCustomersError, setRegisteredCustomersError] = useState('');
   const [orderCustomerMode, setOrderCustomerMode] = useState<'registered' | 'manual'>('registered');
   const [billCustomerMode, setBillCustomerMode] = useState<'registered' | 'manual'>('registered');
-  const [orderCustomerId, setOrderCustomerId] = useState('');
-  const [billCustomerId, setBillCustomerId] = useState('');
+  const [orderCustomerId, setOrderCustomerId] = useState('__manual_later__');
+  const [billCustomerId, setBillCustomerId] = useState('__manual_later__');
   const [exchangeOptionsLoaded, setExchangeOptionsLoaded] = useState(false);
   const [exchangeOptionsLoading, setExchangeOptionsLoading] = useState(false);
   const [ratesLoaded, setRatesLoaded] = useState(false);
@@ -1189,16 +1191,18 @@ export default function OrdersManagement({
       ...current,
       customer: { ...current.customer, id: undefined, [field]: value },
     }));
-    setOrderCustomerId('');
+    setOrderCustomerId('__manual_later__');
     setOrderCustomerMode('manual');
   };
 
   const registeredCustomerOptions = useMemo(
-    () =>
-      registeredCustomers.map(customer => ({
+    () => [
+      { value: '__manual_later__', label: 'Manual entry / choose later' },
+      ...registeredCustomers.map(customer => ({
         value: String(customer.id),
         label: `${customer.customer_code || `ID ${customer.id}`} · ${customer.full_name}${customer.mobile ? ` · ${customer.mobile}` : ''}`,
       })),
+    ],
     [registeredCustomers],
   );
 
@@ -1294,7 +1298,14 @@ export default function OrdersManagement({
   };
 
   const createTackOrder = async () => {
-    if (!orderDraft.customer.name.trim() || !orderDraft.customer.phone.trim()) {
+    const orderCustomerName = orderDraft.customer.name.trim();
+    const orderCustomerPhone = orderDraft.customer.phone.trim();
+    if (orderCustomerMode === 'registered' && orderCustomerId && orderDraft.customer.id == null) {
+      showAlert('Customer required', 'Select a registered customer or choose manual entry.', { variant: 'warning' });
+      return;
+    }
+    if (orderCustomerMode === 'manual' && (orderCustomerName || orderCustomerPhone) &&
+      (!orderCustomerName || !orderCustomerPhone)) {
       showAlert('Customer required', 'Enter a customer name and phone number.', { variant: 'warning' });
       return;
     }
@@ -1337,16 +1348,20 @@ export default function OrdersManagement({
         ...(orderCustomerMode === 'registered' && orderDraft.customer.id != null
           ? { customer_id: orderDraft.customer.id }
           : {}),
-        customer: {
-          name: orderDraft.customer.name.trim(),
-          phone: orderDraft.customer.phone.trim(),
-          email: orderDraft.customer.email.trim(),
-          address: orderDraft.customer.address.trim(),
-          city: orderDraft.customer.city?.trim() || '',
-          district: orderDraft.customer.district?.trim() || '',
-          state: orderDraft.customer.state?.trim() || '',
-          pincode: orderDraft.customer.pincode?.trim() || '',
-        },
+        ...(orderDraft.customer.name.trim() || orderDraft.customer.phone.trim()
+          ? {
+              customer: {
+                name: orderDraft.customer.name.trim(),
+                phone: orderDraft.customer.phone.trim(),
+                email: orderDraft.customer.email.trim(),
+                address: orderDraft.customer.address.trim(),
+                city: orderDraft.customer.city?.trim() || '',
+                district: orderDraft.customer.district?.trim() || '',
+                state: orderDraft.customer.state?.trim() || '',
+                pincode: orderDraft.customer.pincode?.trim() || '',
+              },
+            }
+          : {}),
         items: orderDraft.items.map(item => ({
           product_id: Number(item.product_id),
           quantity: item.quantity,
@@ -1411,6 +1426,8 @@ export default function OrdersManagement({
     setEditingBillId(null);
     setBillFormStep('products');
     setBillDraft(emptyBillDraft());
+    setBillCustomerMode('manual');
+    setBillCustomerId('__manual_later__');
     setBillSearchCatalog('');
     setBillPage('form');
   };
@@ -1468,7 +1485,7 @@ export default function OrdersManagement({
       ...current,
       customer: { ...current.customer, id: undefined, [field]: value },
     }));
-    setBillCustomerId('');
+    setBillCustomerId('__manual_later__');
     setBillCustomerMode('manual');
   };
 
@@ -1557,7 +1574,10 @@ export default function OrdersManagement({
   };
 
   const saveBill = async () => {
-    if (!billDraft.customer.name.trim() || !billDraft.customer.phone.trim()) {
+    const billCustomerName = billDraft.customer.name.trim();
+    const billCustomerPhone = billDraft.customer.phone.trim();
+    if (billCustomerMode === 'manual' && (billCustomerName || billCustomerPhone) &&
+      (!billCustomerName || !billCustomerPhone)) {
       showAlert('Customer required', 'Enter a customer name and phone number.', { variant: 'warning' });
       return;
     }
@@ -1601,12 +1621,16 @@ export default function OrdersManagement({
         ...(billCustomerMode === 'registered' && billDraft.customer.id != null
           ? { customer_id: billDraft.customer.id }
           : {}),
-        customers: [{
-          name: billDraft.customer.name.trim(),
-          phone: billDraft.customer.phone.trim(),
-          email: billDraft.customer.email.trim(),
-          address: billDraft.customer.address.trim(),
-        }],
+        ...(billDraft.customer.name.trim() || billDraft.customer.phone.trim()
+          ? {
+              customers: [{
+                name: billDraft.customer.name.trim(),
+                phone: billDraft.customer.phone.trim(),
+                email: billDraft.customer.email.trim(),
+                address: billDraft.customer.address.trim(),
+              }],
+            }
+          : { customers: [] }),
         products: billDraft.items.map(item => ({
           product_id: Number(item.product_id),
           quantity: item.quantity,
@@ -1779,6 +1803,8 @@ export default function OrdersManagement({
   const openOrderForm = () => {
     onFormVisibilityChange?.(true);
     setOrderDraft(emptyOrderDraft());
+    setOrderCustomerMode('manual');
+    setOrderCustomerId('__manual_later__');
     setOrderSearchCatalog('');
     setOrderFormStep('products');
     setOrdersPage('create');
@@ -2283,8 +2309,14 @@ export default function OrdersManagement({
                     value={billCustomerId}
                     options={registeredCustomerOptions}
                     onSelect={value => {
-                      setBillCustomerMode('registered');
-                      selectBillCustomer(value);
+                      if (value === '__manual_later__') {
+                        setBillCustomerMode('manual');
+                        setBillCustomerId(value);
+                        setBillDraft(current => ({ ...current, customer: emptyCustomer() }));
+                      } else {
+                        setBillCustomerMode('registered');
+                        selectBillCustomer(value);
+                      }
                     }}
                     placeholder="Choose a saved customer"
                     searchable
@@ -3078,8 +3110,14 @@ export default function OrdersManagement({
                       value={orderCustomerId}
                       options={registeredCustomerOptions}
                       onSelect={value => {
-                        setOrderCustomerMode('registered');
-                        selectOrderCustomer(value);
+                        if (value === '__manual_later__') {
+                          setOrderCustomerMode('manual');
+                          setOrderCustomerId(value);
+                          setOrderDraft(current => ({ ...current, customer: emptyCustomer() }));
+                        } else {
+                          setOrderCustomerMode('registered');
+                          selectOrderCustomer(value);
+                        }
                       }}
                       placeholder="Choose a saved customer"
                       searchable
