@@ -673,8 +673,8 @@ export default function OrdersManagement({
   const [registeredCustomersLoading, setRegisteredCustomersLoading] = useState(false);
   const [registeredCustomersLoaded, setRegisteredCustomersLoaded] = useState(false);
   const [registeredCustomersError, setRegisteredCustomersError] = useState('');
-  const [orderCustomerMode, setOrderCustomerMode] = useState<'registered' | 'manual'>('manual');
-  const [billCustomerMode, setBillCustomerMode] = useState<'registered' | 'manual'>('manual');
+  const [orderCustomerMode, setOrderCustomerMode] = useState<'registered' | 'manual'>('registered');
+  const [billCustomerMode, setBillCustomerMode] = useState<'registered' | 'manual'>('registered');
   const [orderCustomerId, setOrderCustomerId] = useState('');
   const [billCustomerId, setBillCustomerId] = useState('');
   const [exchangeOptionsLoaded, setExchangeOptionsLoaded] = useState(false);
@@ -1187,8 +1187,10 @@ export default function OrdersManagement({
   const updateOrderCustomer = (field: keyof Customer, value: string) => {
     setOrderDraft(current => ({
       ...current,
-      customer: { ...current.customer, [field]: value },
+      customer: { ...current.customer, id: undefined, [field]: value },
     }));
+    setOrderCustomerId('');
+    setOrderCustomerMode('manual');
   };
 
   const registeredCustomerOptions = useMemo(
@@ -1464,8 +1466,10 @@ export default function OrdersManagement({
   const updateBillCustomer = (field: keyof Customer, value: string) => {
     setBillDraft(current => ({
       ...current,
-      customer: { ...current.customer, [field]: value },
+      customer: { ...current.customer, id: undefined, [field]: value },
     }));
+    setBillCustomerId('');
+    setBillCustomerMode('manual');
   };
 
   const selectBillCustomer = (id: string) => {
@@ -2267,59 +2271,29 @@ export default function OrdersManagement({
 
               <View testID="billing-customer-details" className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
                 <Text className="mb-3 text-base font-extrabold text-[#173F35]">Customer details</Text>
-                <View testID="billing-customer-mode" className="mb-3 flex-row rounded-xl bg-[#EEF2EF] p-1">
-                  {([
-                    ['registered', 'Choose customer'],
-                    ['manual', 'Enter manually'],
-                  ] as const).map(([mode, label]) => (
-                    <Pressable
-                      key={mode}
-                      testID={`billing-customer-mode-${mode}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={label}
-                      onPress={() => {
-                        setBillCustomerMode(mode);
-                        setBillCustomerId('');
-                        if (mode === 'manual') {
-                          setBillDraft(current => ({ ...current, customer: emptyCustomer() }));
-                        }
-                      }}
-                      className={`flex-1 rounded-lg px-2 py-2 ${billCustomerMode === mode ? 'bg-[#07564B]' : 'bg-transparent'}`}>
-                      <Text className={`text-center text-xs font-bold ${billCustomerMode === mode ? 'text-white' : 'text-[#52645F]'}`}>{label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-                {billCustomerMode === 'registered' ? (
-                  <>
-                    {registeredCustomersLoading ? (
-                      <Text className="mb-3 text-sm text-[#6B7E76]">Loading registered customers...</Text>
-                    ) : registeredCustomersError ? (
-                      <Pressable onPress={() => void loadRegisteredCustomers()} className="mb-3 rounded-xl bg-[#FFF4E5] p-3">
-                        <Text className="text-sm text-[#70540D]">{registeredCustomersError} Tap to retry.</Text>
-                      </Pressable>
-                    ) : registeredCustomers.length > 0 ? (
-                      <CustomDropdown
-                        label="Select Customer"
-                        value={billCustomerId}
-                        options={registeredCustomerOptions}
-                        onSelect={selectBillCustomer}
-                        placeholder="Select a registered customer"
-                        required
-                        searchable
-                      />
-                    ) : (
-                      <Text className="mb-3 text-sm text-[#70540D]">No registered customers available. Choose Enter manually to continue.</Text>
-                    )}
-                  </>
+                {registeredCustomersLoading ? (
+                  <Text className="mb-3 text-sm text-[#6B7E76]">Loading saved customers...</Text>
+                ) : registeredCustomersError ? (
+                  <Pressable onPress={() => void loadRegisteredCustomers()} className="mb-3 rounded-xl bg-[#FFF4E5] p-3">
+                    <Text className="text-sm text-[#70540D]">{registeredCustomersError} Tap to retry.</Text>
+                  </Pressable>
+                ) : registeredCustomers.length > 0 ? (
+                  <CustomDropdown
+                    label="Saved customer (optional)"
+                    value={billCustomerId}
+                    options={registeredCustomerOptions}
+                    onSelect={value => {
+                      setBillCustomerMode('registered');
+                      selectBillCustomer(value);
+                    }}
+                    placeholder="Choose a saved customer"
+                    searchable
+                  />
                 ) : null}
-                {billCustomerMode === 'manual' ? (
-                  <>
-                    <InputField label="Customer name *" value={billDraft.customer.name} onChangeText={value => updateBillCustomer('name', value)} placeholder="Enter customer name" />
-                    <InputField label="Phone number *" value={billDraft.customer.phone} onChangeText={value => updateBillCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
-                    <InputField label="Email address" value={billDraft.customer.email} onChangeText={value => updateBillCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
-                    <InputField label="Address" value={billDraft.customer.address} onChangeText={value => updateBillCustomer('address', value)} multiline placeholder="Customer address" />
-                  </>
-                ) : null}
+                <InputField label="Customer name *" value={billDraft.customer.name} onChangeText={value => updateBillCustomer('name', value)} placeholder="Enter customer name" />
+                <InputField label="Phone number *" value={billDraft.customer.phone} onChangeText={value => updateBillCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
+                <InputField label="Email address" value={billDraft.customer.email} onChangeText={value => updateBillCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
+                <InputField label="Address" value={billDraft.customer.address} onChangeText={value => updateBillCustomer('address', value)} multiline placeholder="Enter customer address" />
               </View>
 
               <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
@@ -3092,78 +3066,49 @@ export default function OrdersManagement({
               <>
                 <View testID="take-order-customer-details" className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
                   <Text className="mb-3 text-base font-extrabold text-[#173F35]">Customer details</Text>
-                  <View testID="take-order-customer-mode" className="mb-3 flex-row rounded-xl bg-[#EEF2EF] p-1">
-                    {([
-                      ['registered', 'Choose customer'],
-                      ['manual', 'Enter manually'],
-                    ] as const).map(([mode, label]) => (
-                      <Pressable
-                        key={mode}
-                        testID={`take-order-customer-mode-${mode}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={label}
-                        onPress={() => {
-                          setOrderCustomerMode(mode);
-                          setOrderCustomerId('');
-                          if (mode === 'manual') {
-                            setOrderDraft(current => ({ ...current, customer: emptyCustomer() }));
-                          }
-                        }}
-                        className={`flex-1 rounded-lg px-2 py-2 ${orderCustomerMode === mode ? 'bg-[#07564B]' : 'bg-transparent'}`}>
-                        <Text className={`text-center text-xs font-bold ${orderCustomerMode === mode ? 'text-white' : 'text-[#52645F]'}`}>{label}</Text>
-                      </Pressable>
-                    ))}
+                  {registeredCustomersLoading ? (
+                    <Text className="mb-3 text-sm text-[#6B7E76]">Loading saved customers...</Text>
+                  ) : registeredCustomersError ? (
+                    <Pressable onPress={() => void loadRegisteredCustomers()} className="mb-3 rounded-xl bg-[#FFF4E5] p-3">
+                      <Text className="text-sm text-[#70540D]">{registeredCustomersError} Tap to retry.</Text>
+                    </Pressable>
+                  ) : registeredCustomers.length > 0 ? (
+                    <CustomDropdown
+                      label="Saved customer (optional)"
+                      value={orderCustomerId}
+                      options={registeredCustomerOptions}
+                      onSelect={value => {
+                        setOrderCustomerMode('registered');
+                        selectOrderCustomer(value);
+                      }}
+                      placeholder="Choose a saved customer"
+                      searchable
+                    />
+                  ) : null}
+                  <InputField label="Customer name *" value={orderDraft.customer.name} onChangeText={value => updateOrderCustomer('name', value)} placeholder="Enter customer name" />
+                  <InputField label="Phone number *" value={orderDraft.customer.phone} onChangeText={value => updateOrderCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
+                  <InputField label="Email address" value={orderDraft.customer.email} onChangeText={value => updateOrderCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
+                  <InputField label="Address" value={orderDraft.customer.address} onChangeText={value => updateOrderCustomer('address', value)} multiline placeholder="Street address" />
+                  <View className="flex-row gap-2">
+                    <View className="flex-1"><InputField label="City" value={orderDraft.customer.city || ''} onChangeText={value => updateOrderCustomer('city', value)} placeholder="City" /></View>
+                    <View className="flex-1"><InputField label="District" value={orderDraft.customer.district || ''} onChangeText={value => updateOrderCustomer('district', value)} placeholder="District" /></View>
                   </View>
-                  {orderCustomerMode === 'registered' ? (
-                    <>
-                      {registeredCustomersLoading ? (
-                        <Text className="mb-3 text-sm text-[#6B7E76]">Loading registered customers...</Text>
-                      ) : registeredCustomersError ? (
-                        <Pressable onPress={() => void loadRegisteredCustomers()} className="mb-3 rounded-xl bg-[#FFF4E5] p-3">
-                          <Text className="text-sm text-[#70540D]">{registeredCustomersError} Tap to retry.</Text>
-                        </Pressable>
-                      ) : registeredCustomers.length > 0 ? (
-                        <CustomDropdown
-                          label="Select Customer"
-                          value={orderCustomerId}
-                          options={registeredCustomerOptions}
-                          onSelect={selectOrderCustomer}
-                          placeholder="Select a registered customer"
-                          required
-                          searchable
-                        />
-                      ) : (
-                        <Text className="mb-3 text-sm text-[#70540D]">No registered customers available. Choose Enter manually to continue.</Text>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <InputField label="Customer name *" value={orderDraft.customer.name} onChangeText={value => updateOrderCustomer('name', value)} placeholder="Enter customer name" />
-                      <InputField label="Phone number *" value={orderDraft.customer.phone} onChangeText={value => updateOrderCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
-                      <InputField label="Email address" value={orderDraft.customer.email} onChangeText={value => updateOrderCustomer('email', value)} keyboardType="email-address" placeholder="Optional" />
-                      <InputField label="Address" value={orderDraft.customer.address} onChangeText={value => updateOrderCustomer('address', value)} multiline placeholder="Street address" />
-                      <View className="flex-row gap-2">
-                        <View className="flex-1"><InputField label="City" value={orderDraft.customer.city || ''} onChangeText={value => updateOrderCustomer('city', value)} placeholder="City" /></View>
-                        <View className="flex-1"><InputField label="District" value={orderDraft.customer.district || ''} onChangeText={value => updateOrderCustomer('district', value)} placeholder="District" /></View>
-                      </View>
-                      <View className="flex-row gap-2">
-                        <View className="flex-1">
-                          <CustomDropdown
-                            label="State"
-                            value={orderDraft.customer.state || ''}
-                            options={INDIAN_STATES_AND_UTS.map(state => ({
-                              value: state,
-                              label: state,
-                            }))}
-                            onSelect={value => updateOrderCustomer('state', value)}
-                            placeholder="Select state"
-                            searchable
-                          />
-                        </View>
-                        <View className="flex-1"><InputField label="PIN code" value={orderDraft.customer.pincode || ''} onChangeText={value => updateOrderCustomer('pincode', value)} keyboardType="number-pad" placeholder="6 digits" /></View>
-                      </View>
-                    </>
-                  )}
+                  <View className="flex-row gap-2">
+                    <View className="flex-1">
+                      <CustomDropdown
+                        label="State"
+                        value={orderDraft.customer.state || ''}
+                        options={INDIAN_STATES_AND_UTS.map(state => ({
+                          value: state,
+                          label: state,
+                        }))}
+                        onSelect={value => updateOrderCustomer('state', value)}
+                        placeholder="Select state"
+                        searchable
+                      />
+                    </View>
+                    <View className="flex-1"><InputField label="PIN code" value={orderDraft.customer.pincode || ''} onChangeText={value => updateOrderCustomer('pincode', value)} keyboardType="number-pad" placeholder="6 digits" /></View>
+                  </View>
                 </View>
 
                 <View testID="take-order-payment-summary" className="mb-4 rounded-2xl bg-[#173F35] p-4">
