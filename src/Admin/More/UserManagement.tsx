@@ -9,6 +9,10 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
+  CircleAlert,
+  CircleDollarSign,
+  CheckCircle2,
+  Clock3,
   Eye,
   FileText,
   Gem,
@@ -50,6 +54,7 @@ type RecordEntry = {
   paymentType?: string;
   createdBy?: string;
   updatedBy?: string;
+  customerId?: string | number;
 };
 
 type Customer = {
@@ -268,6 +273,7 @@ function mergeCustomers(lists: Lists): Customer[] {
       }
       const sourceEntries = customer.sources[source] || (customer.sources[source] = []);
       sourceEntries.push({
+        customerId: source === 'loans' ? entry.id : undefined,
         record: entry.record,
         status: entry.status,
         date: entry.date,
@@ -659,70 +665,304 @@ export default function UserManagement({ onBack }: { onBack: () => void }) {
   );
 }
 
+type DetailTab = 'overview' | 'loans' | 'orders' | 'bills';
+type LoanRecord = {
+  id?: string | number;
+  loan_number?: string;
+  loan_status?: string;
+  release_status?: string;
+  principal_amount?: number | string;
+  amount_paid?: number | string;
+  outstanding_principal?: number | string;
+  maturity_date?: string;
+  grace_period_days?: number | string;
+};
+
+const DETAIL_TABS: Array<{
+  key: DetailTab;
+  label: string;
+  source?: SourceKey;
+  icon: typeof UsersRound;
+}> = [
+  { key: 'overview', label: 'Overview', icon: UsersRound },
+  { key: 'loans', label: 'Loan Customer', source: 'loans', icon: Gem },
+  { key: 'orders', label: 'Take Order', source: 'orders', icon: ShoppingBag },
+  { key: 'bills', label: 'Billing', source: 'bills', icon: FileText },
+];
+
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function loanAmount(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+}
+
+function isLoanOverdue(loan: LoanRecord, today = new Date()): boolean {
+  const [year, month, day] = String(loan.maturity_date || '').slice(0, 10).split('-').map(Number);
+  if (!year || !month || !day) return false;
+  const graceDays = Math.max(0, loanAmount(loan.grace_period_days));
+  const dueDate = new Date(Date.UTC(year, month - 1, day + graceDays)).toISOString().slice(0, 10);
+  const status = String(loan.loan_status || '').toLowerCase();
+  return ['active', 'suspended'].includes(status)
+    && loan.release_status !== 'Released'
+    && loanAmount(loan.outstanding_principal ?? loan.principal_amount) > 0
+    && dueDate < localDateKey(today);
+}
+
 function CustomerDetails({ customer }: { customer: Customer }) {
-  const sources = SOURCE_KEYS.filter(source => customer.sources[source]);
+  const [activeTab, setActiveTab] = useState<DetailTab>('overview');
+  const [loanState, setLoanState] = useState<{
+    key: string;
+    loans: LoanRecord[];
+    loading: boolean;
+    error: string;
+  }>({ key: '', loans: [], loading: false, error: '' });
+  const loanCustomerIds = useMemo(
+    () => [...new Set((customer.sources.loans || [])
+      .map(entry => entry.customerId)
+      .filter((id): id is string | number => id !== undefined && id !== null)
+      .map(String))],
+    [customer],
+  );
+  const loanKey = loanCustomerIds.join(',');
+  const currentLoanState = loanState.key === loanKey ? loanState : null;
+  const loans = currentLoanState?.loans || [];
+  const loanLoading = Boolean(loanKey && (!currentLoanState || currentLoanState.loading));
+  const loanError = currentLoanState?.error || '';
+
+  useEffect(() => {
+    let active = true;
+    if (!loanKey) {
+      setLoanState({ key: '', loans: [], loading: false, error: '' });
+      return () => {
+        active = false;
+      };
+    }
+
+    setLoanState({ key: loanKey, loans: [], loading: true, error: '' });
+    Promise.all(loanCustomerIds.map(async id => {
+      const response = await api.get<unknown>(`/customers/${encodeURIComponent(id)}/loans`);
+      if (!Array.isArray(response.data) || !response.data.every(isObject)) {
+        throw new Error('Invalid loan history response.');
+      }
+      return response.data as LoanRecord[];
+    }))
+      .then(results => {
+        if (active) {
+          setLoanState({ key: loanKey, loans: results.flat(), loading: false, error: '' });
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setLoanState({ key: loanKey, loans: [], loading: false, error: apiError(error) });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loanKey, loanCustomerIds]);
+
+  const orders = customer.sources.orders || [];
+  const bills = customer.sources.bills || [];
+  const orderTotals = orders.reduce((summary, record) => ({
+    total: summary.total + record.totalAmount,
+    paid: summary.paid + record.paidAmount,
+    due: summary.due + record.balanceDue,
+  }), { total: 0, paid: 0, due: 0 });
+  const billTotals = bills.reduce((summary, record) => ({
+    total: summary.total + record.totalAmount,
+    paid: summary.paid + record.paidAmount,
+    due: summary.due + record.balanceDue,
+  }), { total: 0, paid: 0, due: 0 });
+  const loanTotals = loans.reduce((summary, loan) => ({
+    total: summary.total + loanAmount(loan.principal_amount),
+    paid: summary.paid + loanAmount(loan.amount_paid),
+    due: summary.due + loanAmount(loan.outstanding_principal ?? loan.principal_amount),
+    overdue: summary.overdue + Number(isLoanOverdue(loan)),
+    completed: summary.completed + Number(
+      loan.loan_status === 'Completed' || loan.release_status === 'Released',
+    ),
+  }), { total: 0, paid: 0, due: 0, overdue: 0, completed: 0 });
+  const activeTabDetails = DETAIL_TABS.find(tab => tab.key === activeTab) || DETAIL_TABS[0];
+  const summaryTitle = activeTab === 'orders'
+    ? 'Order Summary'
+    : activeTab === 'bills'
+      ? 'Billing Summary'
+      : 'Loan Summary';
+  const summaryMetrics = activeTab === 'orders'
+    ? [
+      { id: 'customer-order-value', label: 'Order Value', value: formatAmount(orderTotals.total), icon: CircleDollarSign, palette: 'today_collection' as const, trend: `${orders.length} orders` },
+      { id: 'customer-order-paid', label: 'Amount Paid', value: formatAmount(orderTotals.paid), icon: CheckCircle2, palette: 'total_customers' as const, trend: 'Collected' },
+      { id: 'customer-order-due', label: 'Balance Due', value: formatAmount(orderTotals.due), icon: Clock3, palette: 'low_stock_products' as const, trend: 'Outstanding' },
+      { id: 'customer-order-complete', label: 'Completed Orders', value: orders.filter(record => record.status.toLowerCase() === 'completed').length, icon: CheckCircle2, palette: 'completed_loans' as const, trend: 'Orders completed' },
+    ]
+    : activeTab === 'bills'
+      ? [
+        { id: 'customer-bill-value', label: 'Total Billed', value: formatAmount(billTotals.total), icon: CircleDollarSign, palette: 'gold_stock_value' as const, trend: `${bills.length} bills` },
+        { id: 'customer-bill-paid', label: 'Amount Paid', value: formatAmount(billTotals.paid), icon: CheckCircle2, palette: 'total_customers' as const, trend: 'Collected' },
+        { id: 'customer-bill-due', label: 'Balance Due', value: formatAmount(billTotals.due), icon: Clock3, palette: 'low_stock_products' as const, trend: 'Outstanding' },
+        { id: 'customer-bill-complete', label: 'Paid Bills', value: bills.filter(record => record.balanceDue <= 0).length, icon: CheckCircle2, palette: 'completed_loans' as const, trend: 'Bills paid' },
+      ]
+      : [
+        { id: 'customer-loan-paid', label: 'Amount Paid', value: loanLoading ? 'Loading…' : loanError ? 'Unavailable' : formatAmount(loanTotals.paid), icon: CircleDollarSign, palette: 'total_customers' as const, trend: 'Loan repayments' },
+        { id: 'customer-loan-due', label: 'Pending Amount', value: loanLoading ? 'Loading…' : loanError ? 'Unavailable' : formatAmount(loanTotals.due), icon: Clock3, palette: 'active_gold_loans' as const, trend: 'Outstanding' },
+        { id: 'customer-loan-overdue', label: 'Overdue Loans', value: loanLoading ? '…' : loanError ? '—' : loanTotals.overdue, icon: CircleAlert, palette: 'low_stock_products' as const, trend: 'Past maturity' },
+        { id: 'customer-loan-complete', label: 'Completed Loans', value: loanLoading ? '…' : loanError ? '—' : loanTotals.completed, icon: CheckCircle2, palette: 'completed_loans' as const, trend: 'Loans released or completed' },
+      ];
+
+  const renderRecords = (records: RecordEntry[], source: 'orders' | 'bills') => (
+    records.length ? records.map((record, index) => (
+      <View key={`${record.record}-${index}`} className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+        <View className="flex-row items-start justify-between">
+          <View className="mr-3 flex-1">
+            <Text className="text-sm font-extrabold text-[#173F35]">{record.record}</Text>
+            <Text className="mt-1 text-xs text-[#6B7E76]">{formatDate(record.date)}</Text>
+          </View>
+          <Text className="rounded-full bg-[#EAF3EF] px-2.5 py-1 text-[10px] font-bold text-[#07564B]">{record.status}</Text>
+        </View>
+        <View className="mt-3 flex-row flex-wrap">
+          <Text className="mr-3 text-xs text-[#52645F]">Total {formatAmount(record.totalAmount)}</Text>
+          <Text className="mr-3 text-xs text-[#52645F]">Paid {formatAmount(record.paidAmount)}</Text>
+          <Text className="text-xs text-[#52645F]">Due {formatAmount(record.balanceDue)}</Text>
+        </View>
+        {source === 'bills' && record.paymentType ? (
+          <Text className="mt-2 text-xs text-[#6B7E76]">Payment: {record.paymentType}</Text>
+        ) : null}
+      </View>
+    )) : (
+      <View className="rounded-2xl border border-dashed border-[#CDD7D0] bg-white p-5">
+        <Text className="text-center text-sm font-semibold text-[#52645F]">No {source === 'orders' ? 'take orders' : 'bills'} found for this customer.</Text>
+      </View>
+    )
+  );
+
   return (
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 pt-3">
       <View className="mb-4 rounded-2xl bg-[#07564B] p-4">
-        <Text className="text-xs font-bold uppercase tracking-wide text-[#EAD78A]">Customer details</Text>
+        <Text className="text-xs font-bold uppercase tracking-wide text-[#EAD78A]">Customer profile</Text>
         <Text className="mt-1 text-xl font-extrabold text-white">{customer.name || 'Customer'}</Text>
-        <Text className="mt-2 text-sm text-[#DCE8E4]">Combined records across the management system.</Text>
+        <Text className="mt-2 text-sm text-[#DCE8E4]">
+          {customer.phone || 'Phone not available'}{customer.email ? ` · ${customer.email}` : ''}
+        </Text>
+        <Text className="mt-1 text-xs text-[#DCE8E4]">Latest activity: {formatDate(customer.date)}</Text>
       </View>
-      <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-        <Text className="mb-3 text-base font-extrabold text-[#173F35]">Contact</Text>
-        <Text className="text-sm text-[#52645F]">{customer.phone || 'Phone not available'}</Text>
-        <Text className="mt-1 text-sm text-[#52645F]">{customer.email || 'Email not available'}</Text>
-        <Text className="mt-1 text-xs text-[#6B7E76]">Latest activity: {formatDate(customer.date)}</Text>
+
+      <View className="mb-2 flex-row items-center justify-between">
+        <View>
+          <Text className="text-base font-extrabold text-[#173F35]">{summaryTitle}</Text>
+          <Text className="mt-0.5 text-xs text-[#6B7E76]">
+            {activeTab === 'orders' ? 'Take order activity' : activeTab === 'bills' ? 'Billing activity' : 'Customer loan activity'}
+          </Text>
+        </View>
+        {loanError && (activeTab === 'overview' || activeTab === 'loans') ? (
+          <Text className="ml-2 text-right text-[10px] text-[#A13D32]">Loan summary unavailable</Text>
+        ) : null}
       </View>
-      {sources.map(source => {
-        const records = customer.sources[source] || [];
-        const totals = records.reduce((summary, item) => ({
-          total: summary.total + item.totalAmount,
-          paid: summary.paid + item.paidAmount,
-          due: summary.due + item.balanceDue,
-        }), { total: 0, paid: 0, due: 0 });
-        return (
-          <View key={source} className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-            <View className="mb-3 flex-row items-center justify-between">
-              <Text className="text-base font-extrabold text-[#173F35]">{SOURCE_LABELS[source]}</Text>
-              <Text className="rounded-full bg-[#EAF3EF] px-2.5 py-1 text-xs font-bold text-[#07564B]">
-                {records.length} {records.length === 1 ? 'record' : 'records'}
+      <DashboardMetricGrid metrics={summaryMetrics} />
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="mb-4"
+        contentContainerClassName="gap-2">
+        {DETAIL_TABS.map(tab => {
+          const Icon = tab.icon;
+          const count = tab.source === 'loans'
+            ? loanLoading ? '…' : String((customer.sources.loans || []).length)
+            : tab.source
+              ? String((customer.sources[tab.source] || []).length)
+              : '';
+          const selected = activeTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              testID={`admin-user-management-detail-tab-${tab.key}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => setActiveTab(tab.key)}
+              className={`flex-row items-center rounded-full border px-3 py-2.5 ${selected ? 'border-[#07564B] bg-[#07564B]' : 'border-[#DDE5DE] bg-white'}`}>
+              <Icon size={15} color={selected ? '#F5D76E' : '#52645F'} />
+              <Text className={`ml-1.5 text-xs font-bold ${selected ? 'text-white' : 'text-[#52645F]'}`}>{tab.label}</Text>
+              {count ? (
+                <Text className={`ml-1.5 text-[10px] font-extrabold ${selected ? 'text-[#F5D76E]' : 'text-[#07564B]'}`}>{count}</Text>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {activeTab === 'overview' ? (
+        <>
+          <View className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+            <Text className="mb-3 text-base font-extrabold text-[#173F35]">Contact Information</Text>
+            <Text className="text-sm text-[#52645F]">Phone: {customer.phone || 'Not available'}</Text>
+            <Text className="mt-1 text-sm text-[#52645F]">Email: {customer.email || 'Not available'}</Text>
+            <Text className="mt-1 text-xs text-[#6B7E76]">Latest activity: {formatDate(customer.date)}</Text>
+          </View>
+          {customer.sources.users?.length ? (
+            <View className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+              <Text className="mb-2 text-base font-extrabold text-[#173F35]">Account Activity</Text>
+              {customer.sources.users.map((record, index) => (
+                <Text key={`${record.record}-${index}`} className="text-xs leading-5 text-[#52645F]">
+                  {record.createdBy ? `Created by ${record.createdBy}` : 'Registered account'}
+                  {record.updatedBy ? ` · Updated by ${record.updatedBy}` : ''}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+          <View className="rounded-2xl border border-[#E6E9E3] bg-white p-4">
+            <Text className="mb-3 text-base font-extrabold text-[#173F35]">Connected Records</Text>
+            {DETAIL_TABS.filter(tab => tab.source).map(tab => {
+              const count = tab.source === 'loans'
+                ? (customer.sources.loans || []).length
+                : (customer.sources[tab.source!] || []).length;
+              return (
+                <View key={tab.key} className="flex-row items-center justify-between border-t border-[#EEF0EC] py-2.5">
+                  <Text className="text-sm text-[#52645F]">{tab.label}</Text>
+                  <Text className="text-sm font-extrabold text-[#07564B]">{count}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </>
+      ) : activeTab === 'loans' ? (
+        loanLoading ? (
+          <AdminLoadingSkeleton variant="list" count={3} className="w-full" />
+        ) : loanError ? (
+          <View className="rounded-2xl border border-[#F0D0CC] bg-[#FFF6F4] p-4">
+            <Text className="text-sm font-bold text-[#A13D32]">Could not load loan history</Text>
+            <Text className="mt-1 text-xs text-[#7D514B]">{loanError}</Text>
+          </View>
+        ) : !loanCustomerIds.length ? (
+          <View className="rounded-2xl border border-dashed border-[#CDD7D0] bg-white p-5">
+            <Text className="text-center text-sm font-semibold text-[#52645F]">No loan customer profile is linked to this customer.</Text>
+          </View>
+        ) : loans.length ? loans.map((loan, index) => (
+          <View key={String(loan.id ?? index)} className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+            <View className="flex-row items-start justify-between">
+              <View className="mr-3 flex-1">
+                <Text className="text-sm font-extrabold text-[#173F35]">{loan.loan_number || `Loan ${index + 1}`}</Text>
+                <Text className="mt-1 text-xs text-[#6B7E76]">Maturity: {formatDate(loan.maturity_date || '')}</Text>
+              </View>
+              <Text className="rounded-full bg-[#EAF3EF] px-2.5 py-1 text-[10px] font-bold text-[#07564B]">
+                {loan.loan_status || loan.release_status || 'Active'}
               </Text>
             </View>
-            {source === 'orders' || source === 'bills' ? (
-              <View className="mb-3 flex-row flex-wrap">
-                <Text className="mr-3 text-xs text-[#52645F]">Total {formatAmount(totals.total)}</Text>
-                <Text className="mr-3 text-xs text-[#52645F]">Paid {formatAmount(totals.paid)}</Text>
-                <Text className="text-xs text-[#52645F]">Due {formatAmount(totals.due)}</Text>
-              </View>
-            ) : null}
-            {records.map((record, index) => (
-              <View key={`${record.record}-${index}`} className="border-t border-[#E6E9E3] py-3">
-                <View className="flex-row items-start justify-between">
-                  <View className="mr-3 flex-1">
-                    <Text className="text-sm font-bold text-[#173F35]">{record.record}</Text>
-                    <Text className="mt-1 text-xs text-[#6B7E76]">{formatDate(record.date)}</Text>
-                  </View>
-                  <Text className="rounded-full bg-[#F1F4F1] px-2.5 py-1 text-[10px] font-bold text-[#52645F]">{record.status}</Text>
-                </View>
-                {record.totalAmount > 0 ? (
-                  <Text className="mt-2 text-xs text-[#52645F]">
-                    Total {formatAmount(record.totalAmount)} · Paid {formatAmount(record.paidAmount)} · Due {formatAmount(record.balanceDue)}
-                  </Text>
-                ) : null}
-                {record.paymentType ? <Text className="mt-1 text-xs text-[#6B7E76]">{record.paymentType}</Text> : null}
-                {record.createdBy || record.updatedBy ? (
-                  <Text className="mt-1 text-xs text-[#6B7E76]">
-                    {record.createdBy ? `Created by ${record.createdBy}` : ''}
-                    {record.createdBy && record.updatedBy ? ' · ' : ''}
-                    {record.updatedBy ? `Updated by ${record.updatedBy}` : ''}
-                  </Text>
-                ) : null}
-              </View>
-            ))}
+            <View className="mt-3 flex-row flex-wrap">
+              <Text className="mr-3 text-xs text-[#52645F]">Principal {formatAmount(loanAmount(loan.principal_amount))}</Text>
+              <Text className="mr-3 text-xs text-[#52645F]">Paid {formatAmount(loanAmount(loan.amount_paid))}</Text>
+              <Text className="text-xs text-[#52645F]">Pending {formatAmount(loanAmount(loan.outstanding_principal ?? loan.principal_amount))}</Text>
+            </View>
           </View>
-        );
-      })}
+        )) : (
+          <View className="rounded-2xl border border-dashed border-[#CDD7D0] bg-white p-5">
+            <Text className="text-center text-sm font-semibold text-[#52645F]">No loan history found for this customer.</Text>
+          </View>
+        )
+      ) : renderRecords(activeTabDetails.source === 'bills' ? bills : orders, activeTabDetails.source === 'bills' ? 'bills' : 'orders')}
     </ScrollView>
   );
 }

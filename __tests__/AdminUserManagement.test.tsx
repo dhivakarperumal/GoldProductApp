@@ -25,6 +25,9 @@ test('aggregates customer records from all sources and opens their details', asy
     if (path === '/loan-customers') {
       return { data: [{ id: 12, full_name: 'Asha Kumar', mobile: '9876543210', customer_code: 'CUS-12', kyc_status: 'Verified' }] };
     }
+    if (path === '/customers/12/loans') {
+      return { data: [{ id: 120, loan_number: 'LN-012', loan_status: 'Active', principal_amount: 10000, amount_paid: 1000, outstanding_principal: 9000, maturity_date: '2099-12-01' }] };
+    }
     if (path === '/tack-orders') {
       return { data: [{ id: 4, order_no: 'TO-004', customer: { name: 'Asha Kumar', phone: '9876543210' }, order_status: 'Order Placed', total_amount: 1200, advance_amount: 200, created_at: '2026-12-01T10:00:00Z' }] };
     }
@@ -66,9 +69,35 @@ test('aggregates customer records from all sources and opens their details', asy
   });
 
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Customer Details')).toBe(true);
-  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Loan Customers')).toBe(true);
-  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Take Order Customers')).toBe(true);
-  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Billing Customers')).toBe(true);
+  expect(renderer.root.findByProps({ testID: 'admin-user-management-detail-tab-overview' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'admin-user-management-detail-tab-loans' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'admin-user-management-detail-tab-orders' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'admin-user-management-detail-tab-bills' })).toBeDefined();
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-user-management-detail-tab-orders' }).props.onPress();
+  });
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Order Summary')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Order Value')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === '₹1,200')).toBe(true);
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-user-management-detail-tab-bills' }).props.onPress();
+  });
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Billing Summary')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Total Billed')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === '₹500')).toBe(true);
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-user-management-detail-tab-loans' }).props.onPress();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  expect(mockGet).toHaveBeenCalledWith('/customers/12/loans');
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'LN-012')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Pending Amount')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === '₹1,000')).toBe(true);
 });
 
 test('shows a customer-directory skeleton instead of a spinner while loading', () => {
