@@ -31,7 +31,6 @@ import {
   LogOut,
   Mail,
   Menu,
-  Phone,
   ShieldCheck,
   Trash2,
   UserRound,
@@ -70,16 +69,17 @@ type ProfileSection =
 type EditableField = 'name' | 'email' | 'phone' | 'address';
 
 const PROFILE_SECTIONS = [
-  { id: 'personal', label: 'Personal', icon: UserRound },
-  { id: 'shop', label: 'Shop Details', icon: Building2 },
-  { id: 'subscriptions', label: 'Subscription', icon: CreditCard },
-  { id: 'password', label: 'Password', icon: LockKeyhole },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'activity', label: 'Activity', icon: Activity },
-  { id: 'account', label: 'Account', icon: LogOut },
+  { id: 'personal', label: 'Personal', description: 'Your details and profile photo', icon: UserRound },
+  { id: 'shop', label: 'Shop Details', description: 'Business information on receipts', icon: Building2 },
+  { id: 'subscriptions', label: 'Subscription', description: 'Current and upcoming plans', icon: CreditCard },
+  { id: 'password', label: 'Password', description: 'Update your sign-in password', icon: LockKeyhole },
+  { id: 'notifications', label: 'Notifications', description: 'Choose the updates you receive', icon: Bell },
+  { id: 'activity', label: 'Activity', description: 'Account activity and timestamps', icon: Activity },
+  { id: 'account', label: 'Account', description: 'Account status and sign out', icon: LogOut },
 ] as const satisfies Array<{
   id: ProfileSection;
   label: string;
+  description: string;
   icon: typeof UserRound;
 }>;
 
@@ -475,6 +475,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
   const activeSectionInfo =
     PROFILE_SECTIONS.find(section => section.id === activeSection) ||
     PROFILE_SECTIONS[0];
+  const ActiveSectionIcon = activeSectionInfo.icon;
   const preferences = profile.notification_preferences || {
     email: true,
     orders: true,
@@ -862,7 +863,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
           >
             <View className="flex-row items-center">
               <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF3EF]">
-                <activeSectionInfo.icon size={20} color="#07564B" />
+                <ActiveSectionIcon size={20} color="#07564B" />
               </View>
               <View>
                 <Text className="text-[10px] font-extrabold uppercase tracking-wide text-[#82918B]">
@@ -878,6 +879,127 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
               <Text className="ml-1.5 text-xs font-bold text-white">Sections</Text>
             </View>
           </Pressable>
+
+          <Modal
+            testID="admin-profile-section-sidebar-modal"
+            visible={showProfileSidebar}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setShowProfileSidebar(false)}
+          >
+            <View className="flex-1 flex-row bg-black/45">
+              <View className="h-full w-[86%] max-w-[360px] bg-[#F8F7F2] shadow-2xl">
+                <View className="overflow-hidden bg-[#07564B] px-5 pb-5 pt-12">
+                  <View className="absolute -right-7 -top-8 h-32 w-32 rounded-full bg-[#08785A]" />
+                  <View className="relative flex-row items-start justify-between">
+                    <View>
+                      <Text className="text-[10px] font-extrabold uppercase tracking-[1.5px] text-[#EAD78A]">
+                        Account center
+                      </Text>
+                      <Text className="mt-1 text-xl font-extrabold text-white">
+                        Profile sections
+                      </Text>
+                      <Text className="mt-1 text-xs text-[#DCE8E4]">
+                        Choose what you want to manage
+                      </Text>
+                    </View>
+                    <Pressable
+                      testID="admin-profile-section-close"
+                      accessibilityRole="button"
+                      accessibilityLabel="Close profile sections"
+                      onPress={() => setShowProfileSidebar(false)}
+                      className="h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/10"
+                    >
+                      <X size={18} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                  <View className="mt-4 flex-row items-center rounded-2xl border border-white/10 bg-white/10 p-3">
+                    <View className="mr-3 h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-[#EAD78A] bg-[#173F35]">
+                      {profile.profile_image ? (
+                        <Image
+                          source={{ uri: getProfileImageUri(profile.profile_image) }}
+                          className="h-10 w-10"
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Text className="text-sm font-extrabold text-white">{initials}</Text>
+                      )}
+                    </View>
+                    <View className="flex-1">
+                      <Text numberOfLines={1} className="text-sm font-extrabold text-white">
+                        {profile.name || profile.username || 'Admin'}
+                      </Text>
+                      <Text numberOfLines={1} className="mt-0.5 text-[10px] text-[#DCE8E4]">
+                        {profile.email || roleLabel}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+                <ScrollView
+                  className="flex-1"
+                  contentContainerClassName="px-4 py-4"
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <Text className="mb-3 ml-1 text-[9px] font-extrabold uppercase tracking-[1.2px] text-[#82918B]">
+                    Manage your account
+                  </Text>
+                  {PROFILE_SECTIONS.map(section => {
+                    const Icon = section.icon;
+                    const isActive = activeSection === section.id;
+                    return (
+                      <Pressable
+                        key={section.id}
+                        accessibilityRole="button"
+                        testID={`admin-profile-section-${section.id}`}
+                        accessibilityState={{ selected: isActive }}
+                        onPress={() => {
+                          setActiveSection(section.id);
+                          setShowProfileSidebar(false);
+                        }}
+                        className={`mb-2 flex-row items-center rounded-2xl border p-3 ${
+                          isActive
+                            ? 'border-[#B8DBC9] bg-[#ECF7F0]'
+                            : 'border-[#E8ECE8] bg-white'
+                        }`}
+                      >
+                        <View className={`mr-3 h-10 w-10 items-center justify-center rounded-xl ${
+                          isActive ? 'bg-[#07564B]' : 'bg-[#F1F5F2]'
+                        }`}>
+                          <Icon size={18} color={isActive ? '#FFFFFF' : '#64736B'} />
+                        </View>
+                        <View className="flex-1">
+                          <Text className={`text-sm font-extrabold ${
+                            isActive ? 'text-[#07564B]' : 'text-[#344C43]'
+                          }`}>
+                            {section.label}
+                          </Text>
+                          <Text className="mt-0.5 text-[10px] text-[#82918B]">
+                            {section.description}
+                          </Text>
+                        </View>
+                        {isActive ? (
+                          <Check size={17} color="#07564B" />
+                        ) : (
+                          <ChevronRight size={16} color="#9AA79F" />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+                <View className="border-t border-[#E7ECE7] bg-white px-5 py-3">
+                  <Text className="text-center text-[10px] font-semibold text-[#82918B]">
+                    {profile.gold_shop_name || 'Gold Products'} · Admin account
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close profile sections"
+                onPress={() => setShowProfileSidebar(false)}
+                className="flex-1"
+              />
+            </View>
+          </Modal>
 
           {activeSection === 'personal' ? (
             <View className="mt-4 rounded-2xl border border-[#ECE7D8] bg-white p-4">

@@ -98,15 +98,19 @@ test('displays the linked shop details and subscription plan history', async () 
     await new Promise<void>(resolve => setImmediate(resolve));
   });
 
-  act(() => {
-    renderer.root.findByProps({ testID: 'admin-profile-section-shop' }).props.onPress();
-  });
+  act(() => renderer.root.findByProps({ testID: 'admin-profile-section-menu' }).props.onPress());
+  expect(renderer.root.findByProps({ testID: 'admin-profile-section-sidebar-modal' }).props.visible).toBe(true);
+  act(() => renderer.root.findByProps({ testID: 'admin-profile-section-close' }).props.onPress());
+  expect(renderer.root.findByProps({ testID: 'admin-profile-section-sidebar-modal' }).props.visible).toBe(false);
+
+  act(() => renderer.root.findByProps({ testID: 'admin-profile-section-menu' }).props.onPress());
+  act(() => renderer.root.findByProps({ testID: 'admin-profile-section-shop' }).props.onPress());
+  expect(renderer.root.findByProps({ testID: 'admin-profile-section-sidebar-modal' }).props.visible).toBe(false);
   expect(renderer.root.findByProps({ testID: 'admin-profile-shop-details' })).toBeDefined();
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'GST-123')).toBe(true);
 
-  act(() => {
-    renderer.root.findByProps({ testID: 'admin-profile-section-subscriptions' }).props.onPress();
-  });
+  act(() => renderer.root.findByProps({ testID: 'admin-profile-section-menu' }).props.onPress());
+  act(() => renderer.root.findByProps({ testID: 'admin-profile-section-subscriptions' }).props.onPress());
   expect(renderer.root.findByProps({ testID: 'admin-profile-subscriptions' })).toBeDefined();
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Gold Plus')).toBe(true);
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Gold Pro')).toBe(true);
