@@ -5,11 +5,13 @@ import OrdersManagement from '../src/Admin/Orders/OrdersManagement';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
 const mockGet = jest.fn();
+const mockPost = jest.fn();
 
 jest.mock('../src/api', () => ({
   __esModule: true,
   default: {
     get: (...args: unknown[]) => mockGet(...args),
+    post: (...args: unknown[]) => mockPost(...args),
   },
 }));
 
@@ -326,6 +328,138 @@ test('opens the billing cards list from the bill product selection screen', asyn
   expect(renderer.root.findByProps({ testID: 'billing-new-button' })).toBeDefined();
   expect(onFormVisibilityChange).toHaveBeenLastCalledWith(false);
 });
+
+test('adds and saves a manual billing product with calculated charges and saved Tamil name', async () => {
+  const savedProduct = {
+    product_name: 'Gold Ring',
+    product_name_tamil: 'தங்க மோதிரம்',
+    category: 'Manual',
+    metal_type: 'Gold',
+    purity: '22K',
+    gross_weight: 10,
+    stone_weight: 1,
+    net_gold_weight: 9,
+    making_charge_type: 'Percentage',
+    making_charge: 10,
+    making_charge_amount: 5580,
+    wastage_type: 'Percentage',
+    wastage: 2,
+    wastage_amount: 1116,
+    rate_per_gram: 6200,
+    rate_unit: 'gram',
+    quantity: 1,
+    price: 62496,
+  };
+  mockGet.mockImplementation((path: string) => {
+    if (path === '/product-names') {
+      return Promise.resolve({
+        data: [{
+          id: 5,
+          name_english: 'Gold Ring',
+          name_tamil: 'தங்க மோதிரம்',
+          status: 'Active',
+        }],
+      });
+    }
+    if (path === '/gold-rates/current') {
+      return Promise.resolve({
+        data: {
+          rates: [{
+            metal_type: 'Gold',
+            purity: '916',
+            rate_per_unit: 6200,
+            rate_unit: 'gram',
+          }],
+        },
+      });
+    }
+    if (path === '/products/mine') {
+      return Promise.resolve({
+        data: { products: [], pagination: { totalPages: 1 } },
+      });
+    }
+    return Promise.resolve({ data: [] });
+  });
+  mockPost.mockImplementation((_path: string, payload: { customers: unknown[]; products: unknown[] }) =>
+    Promise.resolve({
+      data: {
+        id: 99,
+        invoice_no: 'INV-099',
+        customers: payload.customers,
+        products: payload.products,
+        exchanges: [],
+        payment_type: 'FULL_PAYMENT',
+        sub_total: 62496,
+        discount_amount: 0,
+        gst_amount: 0,
+        gst_rate: 0,
+        tax_mode: 'Tax Exclusive',
+        total_amount: 62496,
+        paid_amount: 0,
+        balance_due: 62496,
+      },
+    }),
+  );
+
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <OrdersManagement requestedSection="billing" sectionRequestKey={1} />
+      </CustomAlertProvider>,
+    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'billing-product-mode-manual' })
+      .props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Product name' })
+      .props.onChangeText('Gold Ring');
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Gross weight (g)' })
+      .props.onChangeText('10');
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Stone weight (g)' })
+      .props.onChangeText('1');
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Making charge (%)' })
+      .props.onChangeText('10');
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Wastage (%)' })
+      .props.onChangeText('2');
+  });
+
+  await act(async () => {
+    renderer.root
+      .findByProps({ testID: 'billing-add-manual-product' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findAllByType(Text).some(node =>
+      node.props.children === 'தங்க மோதிரம்',
+    ),
+  ).toBe(true);
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'billing-next-button' }).props.onPress();
+  });
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'billing-save-button' }).props.onPress();
+    await new Promise<void>(resolve => setImmediate(resolve));
+  });
+
+  expect(mockPost).toHaveBeenCalledWith('/billings', expect.objectContaining({
+    products: [savedProduct],
+  }));
+  act(() => renderer.unmount());
+}, 15000);
 
 test('shows a green bill details header and keeps actions above the safe area', async () => {
   mockGet.mockImplementation((path: string) =>

@@ -54,10 +54,18 @@ import type { Category, Metal } from '../Products/inventory';
 import CreateBillScreen from './CreateBillScreen';
 import CreateTackOrderScreen from './CreateTackOrderScreen';
 import { printBillReceipt, printTakeOrderReceipt } from './billActions';
+import {
+  buildManualBillingProduct,
+  calculateManualBillingPrice,
+  emptyManualBillingProduct,
+  type ManualBillingProductDraft,
+  type ManualBillingProductName,
+} from './manualBilling';
 
 type Section = 'billing' | 'orders';
 type PaymentType = 'FULL_PAYMENT' | 'EXCHANGE_GOLD';
 type PaymentKind = 'PAYMENT' | 'REFUND';
+type BillProductEntryMode = 'catalog' | 'manual';
 type PaymentMethod = 'Cash' | 'UPI' | 'Card' | 'Bank Transfer' | 'Cheque' | 'Other';
 type Option = { value: string; label: string };
 type Customer = {
@@ -134,8 +142,21 @@ type TackOrder = {
 type BillProduct = {
   product_id?: number | string;
   product_name: string;
+  product_name_tamil?: string;
   category: string;
   purity: string;
+  metal_type?: string;
+  gross_weight?: number | string;
+  stone_weight?: number | string;
+  net_gold_weight?: number | string;
+  making_charge_type?: 'Percentage' | 'Fixed Amount';
+  making_charge?: number | string;
+  making_charge_amount?: number | string;
+  wastage_type?: 'Percentage' | 'Fixed Amount';
+  wastage?: number | string;
+  wastage_amount?: number | string;
+  rate_per_gram?: number | string;
+  rate_unit?: string;
   quantity: number;
   price: number | string;
   total_price?: number | string;
@@ -219,6 +240,10 @@ type GoldRate = {
   rate_per_gram?: number | string;
   rate_unit?: string;
 };
+type SavedProductName = ManualBillingProductName & {
+  id: number | string;
+  status?: string;
+};
 
 const PAYMENT_METHODS: PaymentMethod[] = [
   'Cash',
@@ -228,6 +253,13 @@ const PAYMENT_METHODS: PaymentMethod[] = [
   'Cheque',
   'Other',
 ];
+const GOLD_PURITY_LABELS: Record<string, string> = {
+  '999': '24K',
+  '916': '22K',
+  '833': '20K',
+  '750': '18K',
+  '585': '14K',
+};
 const screenStyles = StyleSheet.create({
   stepButtonEnabled: { backgroundColor: '#07564B' },
   stepButtonDisabled: { backgroundColor: '#B7C7C0' },
@@ -340,6 +372,18 @@ function parseCustomer(value: unknown, label: string): Customer {
   };
 }
 
+function optionalNumberOrString(value: unknown): number | string | undefined {
+  return typeof value === 'number' || typeof value === 'string'
+    ? value
+    : undefined;
+}
+
+function parseManualChargeType(
+  value: unknown,
+): 'Percentage' | 'Fixed Amount' | undefined {
+  return value === 'Percentage' || value === 'Fixed Amount' ? value : undefined;
+}
+
 function parseTackOrder(value: unknown): TackOrder {
   if (!isRecord(value) || value.id == null) {
     throw new TypeError('The server returned an invalid take order.');
@@ -394,10 +438,25 @@ function parseBill(value: unknown): Bill {
   const products = parseArray(value.products, 'bill products').map((item, index) => {
     if (!isRecord(item)) throw new TypeError(`Bill product ${index + 1} is invalid.`);
     return {
-      product_id: item.product_id as number | string | undefined,
+      product_id: optionalNumberOrString(item.product_id),
       product_name: typeof item.product_name === 'string' ? item.product_name : 'Product',
+      product_name_tamil: typeof item.product_name_tamil === 'string'
+        ? item.product_name_tamil
+        : '',
       category: typeof item.category === 'string' ? item.category : '',
       purity: typeof item.purity === 'string' ? item.purity : '',
+      metal_type: typeof item.metal_type === 'string' ? item.metal_type : undefined,
+      gross_weight: optionalNumberOrString(item.gross_weight),
+      stone_weight: optionalNumberOrString(item.stone_weight),
+      net_gold_weight: optionalNumberOrString(item.net_gold_weight),
+      making_charge_type: parseManualChargeType(item.making_charge_type),
+      making_charge: optionalNumberOrString(item.making_charge),
+      making_charge_amount: optionalNumberOrString(item.making_charge_amount),
+      wastage_type: parseManualChargeType(item.wastage_type),
+      wastage: optionalNumberOrString(item.wastage),
+      wastage_amount: optionalNumberOrString(item.wastage_amount),
+      rate_per_gram: optionalNumberOrString(item.rate_per_gram),
+      rate_unit: typeof item.rate_unit === 'string' ? item.rate_unit : undefined,
       quantity: Math.max(1, Number(item.quantity) || 1),
       price: Number(item.price) || 0,
       total_price: Number(item.total_price) || undefined,
@@ -545,6 +604,7 @@ function InputField({
   keyboardType = 'default',
   multiline = false,
   editable = true,
+  maxLength,
 }: {
   label: string;
   labelClassName?: string;
@@ -555,6 +615,7 @@ function InputField({
   keyboardType?: TextInputProps['keyboardType'];
   multiline?: boolean;
   editable?: boolean;
+  maxLength?: number;
 }) {
   const inputRef = useRef<TextInputInstance>(null);
 
@@ -576,6 +637,7 @@ function InputField({
         keyboardType={keyboardType}
         multiline={multiline}
         editable={editable}
+        maxLength={maxLength}
         textAlignVertical={multiline ? 'top' : 'center'}
         className={`min-h-12 rounded-xl border border-[#E6E9E3] bg-white px-3.5 py-3 text-sm text-[#173F35] ${multiline ? 'min-h-20' : ''}`}
       />
@@ -649,6 +711,7 @@ export default function OrdersManagement({
       if (requestedSection === 'billing') {
         onFormVisibilityChange?.(true);
         setEditingBillId(null);
+        setBillProductEntryMode('catalog');
         setBillFormStep('products');
         setBillDraft(emptyBillDraft());
         setBillCustomerMode('manual');
@@ -665,6 +728,15 @@ export default function OrdersManagement({
   const [bills, setBills] = useState<Bill[]>([]);
   const [catalog, setCatalog] = useState<CatalogProduct[]>([]);
   const [goldRates, setGoldRates] = useState<GoldRate[]>([]);
+  const [billProductEntryMode, setBillProductEntryMode] = useState<
+    'catalog' | 'manual'
+  >('catalog');
+  const [manualProductToAdd, setManualProductToAdd] =
+    useState<ManualBillingProductDraft>(() => emptyManualBillingProduct([]));
+  const [savedProductNames, setSavedProductNames] = useState<SavedProductName[]>([]);
+  const [savedProductNamesLoading, setSavedProductNamesLoading] = useState(false);
+  const [savedProductNamesLoaded, setSavedProductNamesLoaded] = useState(false);
+  const [savedProductNamesError, setSavedProductNamesError] = useState('');
   const [exchangeCategories, setExchangeCategories] = useState<Category[]>([]);
   const [exchangeMetals, setExchangeMetals] = useState<Metal[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -839,6 +911,45 @@ export default function OrdersManagement({
     }
   }, []);
 
+  const loadSavedProductNames = useCallback(async () => {
+    setSavedProductNamesLoading(true);
+    setSavedProductNamesError('');
+    try {
+      const response = await api.get<unknown>('/product-names');
+      if (!Array.isArray(response.data)) {
+        throw new TypeError('The server returned an invalid product name list.');
+      }
+      const names = response.data
+        .filter(isRecord)
+        .filter(
+          (item): item is Record<string, unknown> & {
+            id: number | string;
+            name_english: string;
+            name_tamil: string;
+          } =>
+            item.id != null &&
+            typeof item.name_english === 'string' &&
+            typeof item.name_tamil === 'string' &&
+            item.status === 'Active',
+        )
+        .map(item => ({
+          id: item.id,
+          name_english: item.name_english,
+          name_tamil: item.name_tamil,
+          status: 'Active',
+        }));
+      setSavedProductNames(names);
+      setSavedProductNamesLoaded(true);
+    } catch (error) {
+      const message = errorText(error, 'Could not load saved product names.');
+      setSavedProductNamesError(message);
+      setSavedProductNamesLoaded(false);
+      console.error('[Billing] Could not load saved product names:', error);
+    } finally {
+      setSavedProductNamesLoading(false);
+    }
+  }, []);
+
   const loadRegisteredCustomers = useCallback(async () => {
     setRegisteredCustomersLoading(true);
     setRegisteredCustomersError('');
@@ -961,6 +1072,14 @@ export default function OrdersManagement({
     if (formOpen && !registeredCustomersLoaded && !registeredCustomersLoading && !registeredCustomersError) {
       void loadRegisteredCustomers();
     }
+    if (
+      formOpen &&
+      !savedProductNamesLoaded &&
+      !savedProductNamesLoading &&
+      !savedProductNamesError
+    ) {
+      loadSavedProductNames();
+    }
   }, [
     billPage,
     catalogLoaded,
@@ -969,9 +1088,13 @@ export default function OrdersManagement({
     loadCatalog,
     loadRegisteredCustomers,
     ordersPage,
+    loadSavedProductNames,
     registeredCustomersError,
     registeredCustomersLoaded,
     registeredCustomersLoading,
+    savedProductNamesError,
+    savedProductNamesLoaded,
+    savedProductNamesLoading,
     section,
   ]);
 
@@ -979,7 +1102,8 @@ export default function OrdersManagement({
     if (
       section === 'billing' &&
       billPage === 'form' &&
-      billDraft.paymentType === 'EXCHANGE_GOLD' &&
+      (billDraft.paymentType === 'EXCHANGE_GOLD' ||
+        billProductEntryMode === 'manual') &&
       !ratesLoaded &&
       !ratesLoading &&
       !ratesError
@@ -987,6 +1111,7 @@ export default function OrdersManagement({
       loadGoldRates();
     }
   }, [
+    billProductEntryMode,
     billDraft.paymentType,
     billPage,
     loadGoldRates,
@@ -994,6 +1119,27 @@ export default function OrdersManagement({
     ratesLoaded,
     ratesLoading,
     section,
+  ]);
+
+  useEffect(() => {
+    if (
+      billProductEntryMode === 'manual' &&
+      ratesLoaded &&
+      !manualProductToAdd.product_name &&
+      !manualProductToAdd.gross_weight &&
+      !manualProductToAdd.purity &&
+      !manualProductToAdd.rate_per_gram
+    ) {
+      setManualProductToAdd(emptyManualBillingProduct(goldRates));
+    }
+  }, [
+    billProductEntryMode,
+    goldRates,
+    manualProductToAdd.gross_weight,
+    manualProductToAdd.purity,
+    manualProductToAdd.product_name,
+    manualProductToAdd.rate_per_gram,
+    ratesLoaded,
   ]);
 
   useEffect(() => {
@@ -1093,6 +1239,116 @@ export default function OrdersManagement({
       label: labels[purityCode(value)] || value,
     }));
   }, [exchangeMetals, goldRates]);
+
+  const manualMetalOptions = useMemo(() => {
+    const metals = [
+      ...new Set(
+        goldRates
+          .map(rate => rate.metal_type.trim())
+          .filter(Boolean),
+      ),
+    ];
+    if (!metals.includes(manualProductToAdd.metal_type)) {
+      metals.unshift(manualProductToAdd.metal_type || 'Gold');
+    }
+    return metals.map(value => ({ value, label: value }));
+  }, [goldRates, manualProductToAdd.metal_type]);
+
+  const manualPurityOptions = useMemo(() => {
+    const selectedRates = goldRates.filter(
+      rate =>
+        rate.metal_type.toLowerCase() ===
+        manualProductToAdd.metal_type.trim().toLowerCase(),
+    );
+    const purities = selectedRates.length
+      ? [
+          ...new Set(
+            selectedRates.map(rate =>
+              manualProductToAdd.metal_type === 'Gold'
+                ? GOLD_PURITY_LABELS[rate.purity] || rate.purity
+                : rate.purity,
+            ),
+          ),
+        ]
+      : manualProductToAdd.metal_type === 'Gold'
+        ? ['14K', '18K', '20K', '22K', '24K']
+        : [];
+    return purities.map(value => ({ value, label: value }));
+  }, [goldRates, manualProductToAdd.metal_type]);
+
+  const savedProductNameOptions = useMemo(() => {
+    const uniqueNames = savedProductNames.filter(
+      (item, index, names) =>
+        names.findIndex(
+          other =>
+            other.name_english.toLocaleLowerCase() ===
+            item.name_english.toLocaleLowerCase(),
+        ) === index,
+    );
+    return [
+      { value: '__manual_custom__', label: 'Enter a new product name' },
+      ...uniqueNames.map(item => ({
+        value: item.name_english,
+        label: `${item.name_english} · ${item.name_tamil}`,
+      })),
+    ];
+  }, [savedProductNames]);
+
+  const selectedSavedProductName = savedProductNames.find(
+    item =>
+      item.name_english.toLocaleLowerCase() ===
+      manualProductToAdd.product_name.trim().toLocaleLowerCase(),
+  );
+  const manualProductEstimate =
+    calculateManualBillingPrice(manualProductToAdd);
+
+  const selectManualProductName = (productName: string) => {
+    if (productName === '__manual_custom__') {
+      setManualProductToAdd(current => ({
+        ...current,
+        product_name_tamil: '',
+      }));
+      return;
+    }
+    const normalizedName = productName.trim();
+    const savedName = savedProductNames.find(
+      item =>
+        item.name_english.toLocaleLowerCase() ===
+        normalizedName.toLocaleLowerCase(),
+    );
+    setManualProductToAdd(current => ({
+      ...current,
+      product_name: savedName?.name_english || productName,
+      product_name_tamil: savedName?.name_tamil || '',
+    }));
+  };
+
+  const selectManualMetal = (metalType: string) => {
+    const firstRate = goldRates.find(rate => rate.metal_type === metalType);
+    const firstRateValue =
+      firstRate?.rate_per_unit ?? firstRate?.rate_per_gram;
+    setManualProductToAdd(current => ({
+      ...current,
+      metal_type: metalType,
+      purity: firstRate
+        ? metalType === 'Gold'
+          ? GOLD_PURITY_LABELS[firstRate.purity] || firstRate.purity
+          : firstRate.purity
+        : '',
+      rate_per_gram:
+        firstRateValue == null ? '' : String(firstRateValue),
+    }));
+  };
+
+  const selectManualPurity = (purity: string) => {
+    const rate = findRate(manualProductToAdd.metal_type, purity);
+    const rateValue = rate?.rate_per_unit ?? rate?.rate_per_gram;
+    setManualProductToAdd(current => ({
+      ...current,
+      purity,
+      rate_per_gram: rateValue == null ? '' : String(rateValue),
+    }));
+  };
 
   const billTotals = useMemo(() => {
     const subtotal = billDraft.items.reduce(
@@ -1424,6 +1680,8 @@ export default function OrdersManagement({
   const openNewBill = () => {
     onFormVisibilityChange?.(true);
     setEditingBillId(null);
+    setBillProductEntryMode('catalog');
+    setManualProductToAdd(emptyManualBillingProduct(goldRates));
     setBillFormStep('products');
     setBillDraft(emptyBillDraft());
     setBillCustomerMode('manual');
@@ -1435,6 +1693,7 @@ export default function OrdersManagement({
   const openBillFromOrder = (order: TackOrder) => {
     onFormVisibilityChange?.(true);
     setEditingBillId(null);
+    setBillProductEntryMode('catalog');
     setBillDraft({
       ...emptyBillDraft(),
       customer: { ...order.customer },
@@ -1464,6 +1723,7 @@ export default function OrdersManagement({
     }
     onFormVisibilityChange?.(true);
     setEditingBillId(bill.id);
+    setBillProductEntryMode('catalog');
     setBillDraft({
       customer: { ...(bill.customers[0] || emptyCustomer()) },
       items: bill.products.map(item => ({ ...item })),
@@ -1540,6 +1800,22 @@ export default function OrdersManagement({
     });
   };
 
+  const addManualBillProduct = () => {
+    const result = buildManualBillingProduct(
+      manualProductToAdd,
+      savedProductNames,
+    );
+    if ('error' in result) {
+      showAlert('Invalid manual product', result.error, { variant: 'warning' });
+      return;
+    }
+    setBillDraft(current => ({
+      ...current,
+      items: [...current.items, result.product],
+    }));
+    setManualProductToAdd(emptyManualBillingProduct(goldRates));
+  };
+
   const updateBillItem = (index: number, patch: Partial<BillProduct>) => {
     setBillDraft(current => ({
       ...current,
@@ -1583,6 +1859,58 @@ export default function OrdersManagement({
     }
     if (billDraft.items.length === 0) {
       showAlert('Products required', 'Add at least one product to this bill.', { variant: 'warning' });
+      return;
+    }
+    const invalidManualProduct = billDraft.items.some(item => {
+      if (item.product_id != null && item.product_id !== '') return false;
+      const estimate = calculateManualBillingPrice({
+        gross_weight: String(item.gross_weight ?? ''),
+        stone_weight: String(item.stone_weight ?? ''),
+        rate_per_gram: String(item.rate_per_gram ?? ''),
+        making_charge_type: item.making_charge_type || 'Percentage',
+        making_charge: String(item.making_charge ?? ''),
+        wastage_type: item.wastage_type || 'Percentage',
+        wastage: String(item.wastage ?? ''),
+      });
+      const makingCharge = Number(item.making_charge);
+      const wastage = Number(item.wastage);
+      const makingChargeType = item.making_charge_type || 'Percentage';
+      const wastageType = item.wastage_type || 'Percentage';
+      return !item.product_name.trim() ||
+        !item.category.trim() ||
+        !item.metal_type?.trim() ||
+        !item.purity.trim() ||
+        !Number.isSafeInteger(item.quantity) ||
+        item.quantity < 1 ||
+        item.quantity > 10000 ||
+        !Number.isFinite(Number(item.gross_weight)) ||
+        Number(item.gross_weight) <= 0 ||
+        !Number.isFinite(Number(item.stone_weight)) ||
+        Number(item.stone_weight) < 0 ||
+        Number(item.stone_weight) > Number(item.gross_weight) ||
+        !Number.isFinite(Number(item.rate_per_gram)) ||
+        Number(item.rate_per_gram) <= 0 ||
+        !Number.isFinite(makingCharge) ||
+        (item.making_charge_type !== 'Percentage' &&
+          item.making_charge_type !== 'Fixed Amount') ||
+        makingCharge < 0 ||
+        (makingChargeType === 'Percentage' && makingCharge > 100) ||
+        !Number.isFinite(wastage) ||
+        (item.wastage_type !== 'Percentage' &&
+          item.wastage_type !== 'Fixed Amount') ||
+        wastage < 0 ||
+        (wastageType === 'Percentage' && wastage > 100) ||
+        !Number.isFinite(Number(item.price)) ||
+        Number(item.price) <= 0 ||
+        !Number.isFinite(estimate.total) ||
+        estimate.total <= 0;
+    });
+    if (invalidManualProduct) {
+      showAlert(
+        'Invalid manual product',
+        'Review the name, metal, purity, weights, rate, charges, and price for each manual product.',
+        { variant: 'warning' },
+      );
       return;
     }
     if (!billTotals.validGstRate) {
@@ -1631,10 +1959,33 @@ export default function OrdersManagement({
               }],
             }
           : { customers: [] }),
-        products: billDraft.items.map(item => ({
-          product_id: Number(item.product_id),
-          quantity: item.quantity,
-        })),
+        products: billDraft.items.map(item =>
+          item.product_id != null && item.product_id !== ''
+            ? {
+                product_id: Number(item.product_id),
+                quantity: item.quantity,
+              }
+            : {
+                product_name: item.product_name.trim(),
+                product_name_tamil: item.product_name_tamil?.trim() || '',
+                category: item.category.trim(),
+                metal_type: item.metal_type || '',
+                purity: item.purity.trim(),
+                gross_weight: Number(item.gross_weight),
+                stone_weight: Number(item.stone_weight) || 0,
+                net_gold_weight: Number(item.net_gold_weight),
+                making_charge_type: item.making_charge_type,
+                making_charge: Number(item.making_charge),
+                making_charge_amount: Number(item.making_charge_amount) || 0,
+                wastage_type: item.wastage_type,
+                wastage: Number(item.wastage),
+                wastage_amount: Number(item.wastage_amount) || 0,
+                rate_per_gram: Number(item.rate_per_gram),
+                rate_unit: item.rate_unit || 'gram',
+                quantity: Number(item.quantity),
+                price: Number(item.price),
+              },
+        ),
         ...(billDraft.tackOrder ? { tack_order_id: billDraft.tackOrder.id } : {}),
         ...(billDraft.tackOrder && advanceAmount > 0
           ? { advance_payment_method: billDraft.advancePaymentMethod }
@@ -2119,6 +2470,37 @@ export default function OrdersManagement({
 
           {billFormStep === 'products' && !billDraft.tackOrder ? (
             <>
+              <View
+                testID="billing-product-entry-mode"
+                className="mb-3 flex-row rounded-xl border border-[#DDE6E0] bg-white p-1">
+                {([
+                  ['catalog', 'Catalog products'],
+                  ['manual', 'Manual product'],
+                ] as Array<[BillProductEntryMode, string]>).map(([mode, label]) => (
+                  <Pressable
+                    key={mode}
+                    testID={`billing-product-mode-${mode}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: billProductEntryMode === mode }}
+                    onPress={() => {
+                      setBillProductEntryMode(mode);
+                      if (mode === 'manual') {
+                        setManualProductToAdd(emptyManualBillingProduct(goldRates));
+                      }
+                    }}
+                    className={`min-h-11 flex-1 items-center justify-center rounded-lg px-2 ${
+                      billProductEntryMode === mode ? 'bg-[#07564B]' : 'bg-white'
+                    }`}>
+                    <Text className={`text-xs font-extrabold ${
+                      billProductEntryMode === mode ? 'text-white' : 'text-[#52645F]'
+                    }`}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              {billProductEntryMode === 'catalog' ? (
               <View className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-3">
                 <View className="mb-3 flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
                   <Search size={16} color="#7B8A83" />
@@ -2221,6 +2603,231 @@ export default function OrdersManagement({
                   </View>
                 )}
               </View>
+              ) : (
+                <View
+                  testID="billing-manual-product-fields"
+                  className="mb-4 rounded-2xl border border-[#E6E9E3] bg-white p-4">
+                  <Text className="mb-1 text-base font-extrabold text-[#173F35]">
+                    Add a manual product
+                  </Text>
+                  <Text className="mb-3 text-xs leading-5 text-[#6B7E76]">
+                    Enter product details and review the calculated price before adding it.
+                  </Text>
+
+                  {savedProductNamesLoading ? (
+                    <View className="mb-3 flex-row items-center">
+                      <ActivityIndicator size="small" color="#07564B" />
+                      <Text className="ml-2 text-xs text-[#6B7E76]">Loading saved product names...</Text>
+                    </View>
+                  ) : savedProductNamesError ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry loading saved product names"
+                      onPress={loadSavedProductNames}
+                      className="mb-3 rounded-xl bg-[#FFF4E5] p-3">
+                      <Text className="text-xs leading-5 text-[#70540D]">
+                        {savedProductNamesError} Tap to retry.
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  {savedProductNames.length > 0 ? (
+                    <CustomDropdown
+                      label="Saved product name (optional)"
+                      value={selectedSavedProductName?.name_english || '__manual_custom__'}
+                      options={savedProductNameOptions}
+                      onSelect={selectManualProductName}
+                      placeholder="Choose a saved name or enter a new one"
+                      searchable
+                    />
+                  ) : null}
+                  <InputField
+                    label="Product name"
+                    value={manualProductToAdd.product_name}
+                    onChangeText={selectManualProductName}
+                    placeholder="Enter product name"
+                    maxLength={150}
+                  />
+                  {selectedSavedProductName?.name_tamil ? (
+                    <Text className="-mt-2 mb-3 text-xs text-[#6B7E76]">
+                      Tamil name: {selectedSavedProductName.name_tamil}
+                    </Text>
+                  ) : null}
+
+                  {ratesLoading ? (
+                    <View className="mb-3 flex-row items-center">
+                      <ActivityIndicator size="small" color="#07564B" />
+                      <Text className="ml-2 text-xs text-[#6B7E76]">Loading metal rates...</Text>
+                    </View>
+                  ) : ratesError ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry loading metal rates"
+                      onPress={loadGoldRates}
+                      className="mb-3 rounded-xl bg-[#FFF4E5] p-3">
+                      <Text className="text-xs leading-5 text-[#70540D]">
+                        {ratesError} Tap to retry.
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  <CustomDropdown
+                    label="Metal"
+                    value={manualProductToAdd.metal_type}
+                    options={manualMetalOptions}
+                    onSelect={selectManualMetal}
+                    required
+                  />
+                  <CustomDropdown
+                    label="Purity"
+                    value={manualProductToAdd.purity}
+                    options={manualPurityOptions}
+                    onSelect={selectManualPurity}
+                    placeholder="Select purity"
+                    required
+                  />
+
+                  <View className="flex-row gap-3">
+                    <View className="flex-1">
+                      <InputField
+                        label="Gross weight (g)"
+                        value={manualProductToAdd.gross_weight}
+                        onChangeText={value => setManualProductToAdd(current => ({
+                          ...current,
+                          gross_weight: value,
+                        }))}
+                        placeholder="0.000"
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <InputField
+                        label="Stone weight (g)"
+                        value={manualProductToAdd.stone_weight}
+                        onChangeText={value => setManualProductToAdd(current => ({
+                          ...current,
+                          stone_weight: value,
+                        }))}
+                        placeholder="0.000"
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+                  </View>
+                  <InputField
+                    label="Net gold weight (g)"
+                    value={Number(manualProductToAdd.gross_weight) > 0 &&
+                      Number(manualProductToAdd.stone_weight) >= 0 &&
+                      Number(manualProductToAdd.stone_weight) <=
+                        Number(manualProductToAdd.gross_weight)
+                      ? manualProductEstimate.netWeight.toFixed(3)
+                      : ''}
+                    onChangeText={() => {}}
+                    editable={false}
+                  />
+
+                  <CustomDropdown
+                    label="Making charge type"
+                    value={manualProductToAdd.making_charge_type}
+                    options={[
+                      { value: 'Percentage', label: 'Percentage' },
+                      { value: 'Fixed Amount', label: 'Fixed amount' },
+                    ]}
+                    onSelect={value => setManualProductToAdd(current => ({
+                      ...current,
+                      making_charge_type: value as ManualBillingProductDraft['making_charge_type'],
+                    }))}
+                  />
+                  <InputField
+                    label={manualProductToAdd.making_charge_type === 'Percentage'
+                      ? 'Making charge (%)'
+                      : 'Making charge (₹)'}
+                    value={manualProductToAdd.making_charge}
+                    onChangeText={value => setManualProductToAdd(current => ({
+                      ...current,
+                      making_charge: value,
+                    }))}
+                    placeholder="0"
+                    keyboardType="decimal-pad"
+                  />
+                  <CustomDropdown
+                    label="Wastage type"
+                    value={manualProductToAdd.wastage_type}
+                    options={[
+                      { value: 'Percentage', label: 'Percentage' },
+                      { value: 'Fixed Amount', label: 'Fixed amount' },
+                    ]}
+                    onSelect={value => setManualProductToAdd(current => ({
+                      ...current,
+                      wastage_type: value as ManualBillingProductDraft['wastage_type'],
+                    }))}
+                  />
+                  <InputField
+                    label={manualProductToAdd.wastage_type === 'Percentage'
+                      ? 'Wastage (%)'
+                      : 'Wastage (₹)'}
+                    value={manualProductToAdd.wastage}
+                    onChangeText={value => setManualProductToAdd(current => ({
+                      ...current,
+                      wastage: value,
+                    }))}
+                    placeholder="0"
+                    keyboardType="decimal-pad"
+                  />
+                  <InputField
+                    label="Rate per gram (₹)"
+                    value={manualProductToAdd.rate_per_gram}
+                    onChangeText={value => setManualProductToAdd(current => ({
+                      ...current,
+                      rate_per_gram: value,
+                    }))}
+                    placeholder="Enter rate per gram"
+                    keyboardType="decimal-pad"
+                  />
+                  <InputField
+                    label="Quantity"
+                    value={String(manualProductToAdd.quantity)}
+                    onChangeText={value => setManualProductToAdd(current => ({
+                      ...current,
+                      quantity: value === '' ? 0 : Number(value),
+                    }))}
+                    placeholder="1"
+                    keyboardType="number-pad"
+                  />
+
+                  <View className="mb-3 rounded-xl bg-[#EAF3EF] p-3">
+                    <View className="flex-row justify-between py-1">
+                      <Text className="text-xs text-[#52645F]">Gold value</Text>
+                      <Text className="text-xs font-bold text-[#173F35]">
+                        {currency(manualProductEstimate.goldValue)}
+                      </Text>
+                    </View>
+                    <View className="flex-row justify-between py-1">
+                      <Text className="text-xs text-[#52645F]">Making + wastage</Text>
+                      <Text className="text-xs font-bold text-[#173F35]">
+                        {currency(
+                          manualProductEstimate.makingChargeAmount +
+                            manualProductEstimate.wastageAmount,
+                        )}
+                      </Text>
+                    </View>
+                    <View className="mt-1 flex-row justify-between border-t border-[#D5E4DC] pt-2">
+                      <Text className="text-sm font-extrabold text-[#07564B]">Unit price</Text>
+                      <Text testID="billing-manual-unit-price" className="text-sm font-black text-[#07564B]">
+                        {currency(manualProductEstimate.total)}
+                      </Text>
+                    </View>
+                  </View>
+                  <Pressable
+                    testID="billing-add-manual-product"
+                    accessibilityRole="button"
+                    accessibilityLabel="Add manual product to bill"
+                    onPress={addManualBillProduct}
+                    className="min-h-12 flex-row items-center justify-center rounded-xl bg-[#07564B] px-4">
+                    <Plus size={17} color="white" />
+                    <Text className="ml-2 text-sm font-extrabold text-white">
+                      Add product to bill
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
 
               <View className="mb-2 rounded-2xl border border-[#E6E9E3] bg-white p-4">
                 <View className="mb-3 flex-row items-center justify-between border-b border-[#E6E9E3] pb-3">
@@ -2256,9 +2863,19 @@ export default function OrdersManagement({
                         <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">
                           {item.product_name}
                         </Text>
+                        {item.product_name_tamil ? (
+                          <Text numberOfLines={1} className="mt-0.5 text-[10px] text-[#6B7E76]">
+                            {item.product_name_tamil}
+                          </Text>
+                        ) : null}
                         <Text numberOfLines={1} className="mt-0.5 text-[10px] text-[#6B7E76]">
-                          {item.category || 'Product'} · {item.purity || '—'} · {currency(item.price)} each
+                          {item.category || 'Product'} · {item.metal_type || 'Metal'} · {item.purity || '—'} · {currency(item.price)} each
                         </Text>
+                        {item.gross_weight != null ? (
+                          <Text numberOfLines={1} className="mt-0.5 text-[10px] text-[#6B7E76]">
+                            Gross {item.gross_weight} g · Net {item.net_gold_weight ?? '—'} g · Rate {currency(Number(item.rate_per_gram) || 0)}/g
+                          </Text>
+                        ) : null}
                       </View>
                       <TextInput
                         accessibilityLabel={`Quantity for ${item.product_name}`}
