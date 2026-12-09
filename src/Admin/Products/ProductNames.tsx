@@ -17,7 +17,18 @@ import {
   Search,
   Tag,
   XCircle,
+  Download,
+  FileSpreadsheet,
+  Upload,
 } from 'lucide-react-native';
+import {
+  errorCodes,
+  isErrorWithCode,
+  keepLocalCopy,
+  pick,
+  types,
+} from '@react-native-documents/picker';
+import ReactNativeBlobUtil from 'react-native-blob-util';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
@@ -29,6 +40,11 @@ import FilterBottomSheet, {
   FilterSearchBar,
 } from '../Components/FilterBottomSheet';
 import { inventoryError } from './inventory';
+import {
+  createProductNamesWorkbookBase64,
+  parseProductNamesWorkbook,
+  type ProductNameSpreadsheetRow,
+} from './productNamesSpreadsheet';
 
 type ProductName = {
   id: number | string;
@@ -41,6 +57,9 @@ type Props = { onBack: () => void };
 
 const EMPTY_FORM = { name_english: '', name_tamil: '' };
 const PAGE_SIZE = 20;
+const MAX_IMPORT_SIZE = 8 * 1024 * 1024;
+const EXCEL_CONTENT_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export default function ProductNames({ onBack }: Props) {
   const { showAlert } = useCustomAlert();
@@ -49,6 +68,8 @@ export default function ProductNames({ onBack }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
@@ -213,6 +234,164 @@ export default function ProductNames({ onBack }: Props) {
     }
   };
 
+  const exportProductNames = async (includeSavedNames: boolean) => {
+    setExporting(true);
+    try {
+      const contents = createProductNamesWorkbookBase64(
+        includeSavedNames ? productNames : [],
+      );
+      const fileName = includeSavedNames
+        ? 'product-names.xlsx'
+        : 'product-names-template.xlsx';
+      const path = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${fileName}`;
+      await ReactNativeBlobUtil.fs.writeFile(path, contents, 'base64');
+      const { default: Share } = await import('react-native-share');
+      await Share.open({
+        title: includeSavedNames ? 'Product Names' : 'Product Names Template',
+        subject: includeSavedNames ? 'Product Names' : 'Product Names Template',
+        url: `file://${path}`,
+        type: EXCEL_CONTENT_TYPE,
+        filename: fileName,
+        failOnCancel: false,
+      });
+    } catch (exportError) {
+      showAlert(
+        'Could not create Excel file',
+        inventoryError(exportError),
+        { variant: 'error' },
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const importProductNames = async () => {
+    setImporting(true);
+    try {
+      const [document] = await pick({
+        type: [types.xlsx],
+        allowMultiSelection: false,
+        mode: 'import',
+      });
+      if (!document) return;
+      const fileName = document.name || 'product-names.xlsx';
+      if (
+        !document.hasRequestedType ||
+        !fileName.toLowerCase().endsWith('.xlsx')
+      ) {
+        showAlert(
+          'Unsupported file',
+          'Choose an Excel workbook with the .xlsx extension.',
+          { variant: 'warning' },
+        );
+        return;
+      }
+      if (document.size !== null && document.size > MAX_IMPORT_SIZE) {
+        throw new Error('Excel files must be 8 MB or smaller.');
+      }
+
+      const [copy] = await keepLocalCopy({
+        files: [{ uri: document.uri, fileName }],
+        destination: 'cachesDirectory',
+      });
+      if (copy.status !== 'success') {
+        throw new Error(copy.copyError || 'Could not read the selected file.');
+      }
+      const localPath = decodeURIComponent(
+        copy.localUri.replace(/^file:\/\//, ''),
+      );
+      const fileInfo = await ReactNativeBlobUtil.fs.stat(localPath);
+      if (Number(fileInfo.size) > MAX_IMPORT_SIZE) {
+        throw new Error('Excel files must be 8 MB or smaller.');
+      }
+
+      const workbookBase64 = await ReactNativeBlobUtil.fs.readFile(
+        localPath,
+        'base64',
+      );
+      const parsedNames = parseProductNamesWorkbook(workbookBase64);
+      const seenNames = new Set(
+        productNames.map(item => item.name_english.toLocaleLowerCase()),
+      );
+      const uniqueNames: Array<
+        Pick<ProductNameSpreadsheetRow, 'name_english' | 'name_tamil'>
+      > = [];
+      let skippedDuplicates = 0;
+      parsedNames.forEach(item => {
+        const key = item.name_english.toLocaleLowerCase();
+        if (seenNames.has(key)) {
+          skippedDuplicates += 1;
+          return;
+        }
+        seenNames.add(key);
+        uniqueNames.push(item);
+      });
+
+      const addedNames: ProductName[] = [];
+      const failedNames: string[] = [];
+      for (let offset = 0; offset < uniqueNames.length; offset += 10) {
+        const batch = uniqueNames.slice(offset, offset + 10);
+        const results = await Promise.allSettled(
+          batch.map(item => api.post<ProductName>('/product-names', item)),
+        );
+        results.forEach((result, index) => {
+          if (result.status === 'fulfilled') {
+            addedNames.push(result.value.data);
+          } else if (
+            typeof result.reason === 'object' &&
+            result.reason !== null &&
+            'response' in result.reason &&
+            typeof result.reason.response === 'object' &&
+            result.reason.response !== null &&
+            'status' in result.reason.response &&
+            result.reason.response.status === 409
+          ) {
+            skippedDuplicates += 1;
+          } else {
+            failedNames.push(batch[index].name_english);
+          }
+        });
+      }
+
+      if (addedNames.length) {
+        setProductNames(items =>
+          [...items, ...addedNames].sort((a, b) =>
+            a.name_english.localeCompare(b.name_english),
+          ),
+        );
+      }
+      if (failedNames.length) {
+        const failedList = failedNames.slice(0, 3).join(', ');
+        const remainingCount = failedNames.length - 3;
+        showAlert(
+          'Import completed with errors',
+          `${addedNames.length} imported; ${skippedDuplicates} duplicate(s) skipped; ${failedNames.length} failed. Failed: ${failedList}${remainingCount > 0 ? `, and ${remainingCount} more` : ''}.`,
+          { variant: 'error' },
+        );
+      } else {
+        showAlert(
+          'Import complete',
+          `${addedNames.length} imported; ${skippedDuplicates} duplicate(s) skipped.`,
+          { variant: 'success' },
+        );
+      }
+    } catch (importError) {
+      if (
+        isErrorWithCode(importError) &&
+        importError.code === errorCodes.OPERATION_CANCELED
+      ) {
+        return;
+      }
+      showAlert(
+        'Could not import product names',
+        inventoryError(importError),
+        { variant: 'error' },
+      );
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <View className="flex-1 bg-[#F8F7F2]">
       <InnerHeader
@@ -329,6 +508,52 @@ export default function ProductNames({ onBack }: Props) {
               >
                 Showing {paginatedProductNames.length} of {visibleProductNames.length}
               </Text>
+            </View>
+            <View className="flex-row gap-2">
+              <Pressable
+                testID="product-names-import"
+                accessibilityRole="button"
+                accessibilityLabel="Import product names from Excel"
+                accessibilityState={{ disabled: importing }}
+                disabled={importing}
+                onPress={importProductNames}
+                className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl border border-[#D5E4DC] bg-white px-2"
+              >
+                <Upload size={15} color="#07564B" />
+                <Text className="ml-1 text-[10px] font-bold text-[#173F35]">
+                  {importing ? 'Importing...' : 'Import Excel'}
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="product-names-export"
+                accessibilityRole="button"
+                accessibilityLabel="Export product names to Excel"
+                accessibilityState={{
+                  disabled: exporting || productNames.length === 0,
+                }}
+                disabled={exporting || productNames.length === 0}
+                onPress={() => exportProductNames(true)}
+                className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl border border-[#C7E0F5] bg-[#F0F8FF] px-2 disabled:opacity-50"
+              >
+                <Download size={15} color="#075B90" />
+                <Text className="ml-1 text-[10px] font-bold text-[#075B90]">
+                  {exporting ? 'Preparing...' : 'Export Excel'}
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="product-names-template"
+                accessibilityRole="button"
+                accessibilityLabel="Share product names Excel template"
+                accessibilityState={{ disabled: exporting }}
+                disabled={exporting}
+                onPress={() => exportProductNames(false)}
+                className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl border border-[#D5E4DC] bg-white px-2 disabled:opacity-50"
+              >
+                <FileSpreadsheet size={15} color="#07564B" />
+                <Text className="ml-1 text-[10px] font-bold text-[#173F35]">
+                  Template
+                </Text>
+              </Pressable>
             </View>
           </View>
 

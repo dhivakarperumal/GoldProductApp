@@ -4,10 +4,15 @@ import { Text } from 'react-native';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 import Products from '../src/Admin/Products/Products';
 import ProductNames from '../src/Admin/Products/ProductNames';
+import { createProductNamesWorkbookBase64 } from '../src/Admin/Products/productNamesSpreadsheet';
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockPut = jest.fn();
+const mockPick = jest.fn();
+const mockKeepLocalCopy = jest.fn();
+const mockReadFile = jest.fn();
+const mockStat = jest.fn();
 
 jest.mock('../src/api', () => ({
   __esModule: true,
@@ -17,6 +22,29 @@ jest.mock('../src/api', () => ({
     put: (...args: unknown[]) => mockPut(...args),
   },
   API_BASE_URL: 'https://example.test/api',
+}));
+
+jest.mock('@react-native-documents/picker', () => ({
+  errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
+  isErrorWithCode: (error: unknown) =>
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error,
+  keepLocalCopy: (...args: unknown[]) => mockKeepLocalCopy(...args),
+  pick: (...args: unknown[]) => mockPick(...args),
+  types: { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+}));
+
+jest.mock('react-native-blob-util', () => ({
+  __esModule: true,
+  default: {
+    fs: {
+      dirs: { CacheDir: '/cache' },
+      readFile: (...args: unknown[]) => mockReadFile(...args),
+      stat: (...args: unknown[]) => mockStat(...args),
+      writeFile: jest.fn(),
+    },
+  },
 }));
 
 jest.mock('../src/Admin/Products/AllProducts', () => ({
@@ -41,6 +69,11 @@ beforeEach(() => {
   });
   mockPost.mockReset();
   mockPut.mockReset();
+  mockPick.mockReset();
+  mockKeepLocalCopy.mockReset();
+  mockReadFile.mockReset();
+  mockStat.mockReset();
+  mockStat.mockResolvedValue({ size: '100' });
 });
 
 test('opens Product Names from the products FAB menu', () => {
@@ -167,6 +200,73 @@ test('loads, adds, edits, and changes the status of product names', async () => 
     name_tamil: 'தங்க நெக்லஸ்',
     status: 'Inactive',
   });
+  act(() => renderer.unmount());
+});
+
+test('imports XLSX names in batches and skips existing and repeated English names', async () => {
+  const rows = [
+    {
+      name_english: 'Gold Necklace',
+      name_tamil: 'ஏற்கனவே உள்ளது',
+    },
+    ...Array.from({ length: 11 }, (_, index) => ({
+      name_english: `Imported ${index + 1}`,
+      name_tamil: `பெயர் ${index + 1}`,
+    })),
+    {
+      name_english: 'imported 1',
+      name_tamil: 'மீண்டும்',
+    },
+  ];
+  mockPick.mockResolvedValue([
+    {
+      uri: 'content://products.xlsx',
+      name: 'products.xlsx',
+      size: 100,
+      hasRequestedType: true,
+    },
+  ]);
+  mockKeepLocalCopy.mockResolvedValue([
+    { status: 'success', localUri: 'file:///cache/products.xlsx' },
+  ]);
+  mockReadFile.mockResolvedValue(createProductNamesWorkbookBase64(rows));
+  let nextId = 2;
+  mockPost.mockImplementation(async (_url: string, payload: object) => ({
+    data: { id: nextId++, ...payload, status: 'Active' },
+  }));
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <ProductNames onBack={jest.fn()} />
+      </CustomAlertProvider>,
+    );
+  });
+  await act(async () => {});
+
+  await act(async () => {
+    await renderer.root
+      .findByProps({ testID: 'product-names-import' })
+      .props.onPress();
+  });
+
+  expect(mockPick).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+      allowMultiSelection: false,
+    }),
+  );
+  expect(mockReadFile).toHaveBeenCalledWith('/cache/products.xlsx', 'base64');
+  expect(mockPost).toHaveBeenCalledTimes(11);
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Edit Imported 11' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findByProps({
+      accessibilityLabel: 'Export product names to Excel',
+    }),
+  ).toBeDefined();
   act(() => renderer.unmount());
 });
 
