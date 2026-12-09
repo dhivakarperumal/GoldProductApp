@@ -19,9 +19,11 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import {
   Activity,
   Bell,
+  Building2,
   CalendarDays,
   Camera,
   Check,
+  CreditCard,
   Eye,
   EyeOff,
   LockKeyhole,
@@ -45,6 +47,7 @@ type ProfileData = {
   email?: string;
   phone?: string;
   address?: string;
+  gold_shop_name?: string;
   role?: string;
   status?: string;
   created_at?: string;
@@ -55,6 +58,8 @@ type ProfileData = {
 
 type ProfileSection =
   | 'personal'
+  | 'shop'
+  | 'subscriptions'
   | 'password'
   | 'notifications'
   | 'activity'
@@ -63,6 +68,8 @@ type EditableField = 'name' | 'email' | 'phone' | 'address';
 
 const PROFILE_SECTIONS = [
   { id: 'personal', label: 'Personal', icon: UserRound },
+  { id: 'shop', label: 'Shop Details', icon: Building2 },
+  { id: 'subscriptions', label: 'Subscription', icon: CreditCard },
   { id: 'password', label: 'Password', icon: LockKeyhole },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'activity', label: 'Activity', icon: Activity },
@@ -72,6 +79,209 @@ const PROFILE_SECTIONS = [
   label: string;
   icon: typeof UserRound;
 }>;
+
+type ShopDetailsData = {
+  shopName: string;
+  logoUrl: string;
+  address: string;
+  gstNumber: string;
+  phone: string;
+  email: string;
+  footerMessage: string;
+};
+
+type SubscriptionRecord = {
+  subscription_id: string | number;
+  plan_name: string;
+  plan_type: string;
+  duration: string;
+  duration_days: number | null;
+  trial_days: number;
+  trial_start_date: string;
+  trial_end_date: string;
+  start_date: string;
+  end_date: string;
+  amount: number | null;
+  payment_status: string;
+  subscription_status: string;
+  is_lifetime: boolean;
+};
+
+type SubscriptionHistory = {
+  current: SubscriptionRecord | null;
+  upcoming: SubscriptionRecord[];
+  previous: SubscriptionRecord[];
+};
+
+const EMPTY_SUBSCRIPTION_HISTORY: SubscriptionHistory = {
+  current: null,
+  upcoming: [],
+  previous: [],
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function recordString(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+
+function parseSubscription(value: unknown): SubscriptionRecord {
+  if (
+    !isRecord(value) ||
+    (typeof value.subscription_id !== 'string' &&
+      typeof value.subscription_id !== 'number')
+  ) {
+    throw new Error('Subscription history contains an invalid plan.');
+  }
+  const amount = value.amount == null ? null : Number(value.amount);
+  return {
+    subscription_id: value.subscription_id,
+    plan_name: recordString(value.plan_name),
+    plan_type: recordString(value.plan_type),
+    duration: recordString(value.duration),
+    duration_days: value.duration_days == null ? null : Number(value.duration_days),
+    trial_days: Number(value.trial_days) || 0,
+    trial_start_date: recordString(value.trial_start_date),
+    trial_end_date: recordString(value.trial_end_date),
+    start_date: recordString(value.start_date),
+    end_date: recordString(value.end_date),
+    amount: amount !== null && Number.isFinite(amount) ? amount : null,
+    payment_status: recordString(value.payment_status),
+    subscription_status: recordString(value.subscription_status),
+    is_lifetime: value.is_lifetime === true || Number(value.is_lifetime) === 1,
+  };
+}
+
+function parseSubscriptionHistory(value: unknown): SubscriptionHistory {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.upcoming) ||
+    !Array.isArray(value.previous)
+  ) {
+    throw new Error('Subscription history response is invalid.');
+  }
+  return {
+    current: value.current == null ? null : parseSubscription(value.current),
+    upcoming: value.upcoming.map(parseSubscription),
+    previous: value.previous.map(parseSubscription),
+  };
+}
+
+function subscriptionDuration(subscription: SubscriptionRecord): string {
+  if (subscription.plan_type.toLowerCase() === 'trial') {
+    return `${subscription.trial_days || subscription.duration_days || 0} days`;
+  }
+  if (subscription.duration === 'days') {
+    return `${subscription.duration_days || 0} days`;
+  }
+  return subscription.is_lifetime
+    ? 'Lifetime'
+    : subscription.duration.replace(/_/g, ' ') || 'Not recorded';
+}
+
+function currencyLabel(value: number | null): string {
+  return value == null
+    ? 'Not recorded'
+    : `₹${value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+}
+
+function SubscriptionPlanCard({
+  title,
+  subscription,
+}: {
+  title: string;
+  subscription: SubscriptionRecord | null;
+}) {
+  if (!subscription) {
+    return (
+      <View className="mt-3 rounded-xl border border-dashed border-[#D8DED9] bg-[#FAFBFA] p-4">
+        <Text className="text-sm font-extrabold text-[#374151]">{title}</Text>
+        <Text className="mt-1 text-xs text-[#6B7280]">
+          No subscription is recorded.
+        </Text>
+      </View>
+    );
+  }
+  const isTrial = subscription.plan_type.toLowerCase() === 'trial';
+  return (
+    <View className="mt-3 rounded-xl border border-[#E1E9E3] bg-[#FAFCFA] p-4">
+      <View className="flex-row items-start justify-between">
+        <View className="mr-3 flex-1">
+          <Text className="text-[10px] font-extrabold uppercase tracking-wide text-[#07564B]">
+            {title}
+          </Text>
+          <Text className="mt-1 text-base font-extrabold text-[#173F35]">
+            {subscription.plan_name || 'Unavailable plan'}
+          </Text>
+        </View>
+        {subscription.subscription_status ? (
+          <Text className="rounded-full bg-[#EAF3EF] px-2.5 py-1 text-[10px] font-bold text-[#07564B]">
+            {subscription.subscription_status}
+          </Text>
+        ) : null}
+      </View>
+      <View className="mt-3 flex-row flex-wrap">
+        {[
+          ['Plan type', subscription.plan_type || '—'],
+          ['Duration', subscriptionDuration(subscription)],
+          ['Amount', currencyLabel(subscription.amount)],
+          [
+            'Starts',
+            dateLabel(
+              isTrial
+                ? subscription.trial_start_date || subscription.start_date
+                : subscription.start_date,
+            ),
+          ],
+          [
+            'Ends',
+            dateLabel(
+              isTrial
+                ? subscription.trial_end_date || subscription.end_date
+                : subscription.end_date,
+            ),
+          ],
+          ['Payment', subscription.payment_status || '—'],
+        ].map(([label, value]) => (
+          <View
+            key={label}
+            className="mb-2 mr-2 min-w-[44%] flex-1 rounded-lg border border-[#E6ECE7] bg-white px-3 py-2">
+            <Text className="text-[9px] font-bold uppercase tracking-wide text-[#8A9891]">
+              {label}
+            </Text>
+            <Text className="mt-1 text-xs font-bold capitalize text-[#374151]">
+              {value}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function ProfileDetailRow({
+  label,
+  value,
+  last = false,
+}: {
+  label: string;
+  value: string;
+  last?: boolean;
+}) {
+  return (
+    <View
+      className={`flex-row items-start justify-between gap-3 py-3 ${
+        last ? '' : 'border-b border-[#F0F2F0]'
+      }`}>
+      <Text className="w-28 text-xs font-semibold text-[#6B7280]">{label}</Text>
+      <Text className="flex-1 text-right text-xs leading-5 font-medium text-[#374151]">
+        {value}
+      </Text>
+    </View>
+  );
+}
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (
@@ -124,6 +334,14 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
   const [profile, setProfile] = useState<ProfileData>({
     notification_preferences: { email: true, orders: true },
   });
+  const [shopDetails, setShopDetails] = useState<ShopDetailsData | null>(null);
+  const [shopDetailsLoading, setShopDetailsLoading] = useState(true);
+  const [shopDetailsError, setShopDetailsError] = useState('');
+  const [subscriptionHistory, setSubscriptionHistory] =
+    useState<SubscriptionHistory>(EMPTY_SUBSCRIPTION_HISTORY);
+  const [subscriptionHistoryLoading, setSubscriptionHistoryLoading] =
+    useState(true);
+  const [subscriptionHistoryError, setSubscriptionHistoryError] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -182,6 +400,62 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  const loadShopDetails = useCallback(async () => {
+    setShopDetailsError('');
+    try {
+      const response = await api.get<unknown>('/receipt-settings');
+      if (!isRecord(response.data)) {
+        throw new Error('The server returned invalid shop details.');
+      }
+      const data = response.data;
+      setShopDetails({
+        shopName: recordString(data.shopName),
+        logoUrl: recordString(data.logoUrl),
+        address: recordString(data.address),
+        gstNumber: recordString(data.gstNumber),
+        phone: recordString(data.phone),
+        email: recordString(data.email),
+        footerMessage: recordString(data.footerMessage),
+      });
+    } catch (error) {
+      setShopDetailsError(getErrorMessage(error, 'Unable to load shop details.'));
+    } finally {
+      setShopDetailsLoading(false);
+    }
+  }, []);
+
+  const loadSubscriptionHistory = useCallback(async () => {
+    setSubscriptionHistoryError('');
+    try {
+      const response = await api.get<unknown>('/subscriptions/history');
+      if (!isRecord(response.data) || !isRecord(response.data.history)) {
+        throw new Error('The server returned invalid subscription history.');
+      }
+      setSubscriptionHistory(parseSubscriptionHistory(response.data.history));
+    } catch (error) {
+      setSubscriptionHistoryError(
+        getErrorMessage(error, 'Unable to load subscription details.'),
+      );
+    } finally {
+      setSubscriptionHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadShopDetails();
+    loadSubscriptionHistory();
+  }, [loadShopDetails, loadSubscriptionHistory]);
+
+  const retryShopDetails = () => {
+    setShopDetailsLoading(true);
+    loadShopDetails();
+  };
+
+  const retrySubscriptionHistory = () => {
+    setSubscriptionHistoryLoading(true);
+    loadSubscriptionHistory();
+  };
 
   const initials = useMemo(() => {
     const source = (profile.name || profile.username || 'A').trim();
@@ -507,6 +781,8 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
               onRefresh={() => {
                 setRefreshing(true);
                 loadProfile();
+                retryShopDetails();
+                retrySubscriptionHistory();
               }}
             />
           }
@@ -575,6 +851,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
                 <Pressable
                   key={section.id}
                   accessibilityRole="button"
+                  testID={`admin-profile-section-${section.id}`}
                   accessibilityState={{ selected: isActive }}
                   onPress={() => setActiveSection(section.id)}
                   className={
@@ -716,6 +993,187 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
                   </Text>
                 )}
               </Pressable>
+            </View>
+          ) : null}
+
+          {activeSection === 'shop' ? (
+            <View
+              testID="admin-profile-shop-details"
+              className="mt-4 rounded-2xl border border-[#DDEBE3] bg-white p-4">
+              <View className="mb-3 flex-row items-center border-b border-[#EDF4EF] pb-3">
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                  <Building2 size={18} color="#07564B" />
+                </View>
+                <View className="ml-3 flex-1">
+                  <Text className="text-sm font-extrabold text-[#1F2937]">
+                    Shop Information
+                  </Text>
+                  <Text className="mt-1 text-[11px] text-[#6B7280]">
+                    Business details used on receipts.
+                  </Text>
+                </View>
+              </View>
+              {shopDetailsLoading ? (
+                <View className="py-5">
+                  <ActivityIndicator color="#07564B" />
+                  <Text className="mt-2 text-center text-xs text-[#6B7280]">
+                    Loading shop details...
+                  </Text>
+                </View>
+              ) : shopDetailsError ? (
+                <View className="py-2">
+                  <Text accessibilityRole="alert" className="text-xs leading-5 text-[#B42332]">
+                    {shopDetailsError}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={retryShopDetails}
+                    className="mt-3 self-start">
+                    <Text className="text-xs font-extrabold text-[#07564B]">Try again</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View>
+                  <ProfileDetailRow
+                    label="Shop name"
+                    value={profile.gold_shop_name || shopDetails?.shopName || 'No linked shop'}
+                  />
+                  <View className="flex-row items-start justify-between border-b border-[#F0F2F0] py-3">
+                    <Text className="w-28 text-xs font-semibold text-[#6B7280]">Receipt logo</Text>
+                    {shopDetails?.logoUrl ? (
+                      <Image
+                        source={{
+                          uri: /^data:|^https?:\/\//i.test(shopDetails.logoUrl)
+                            ? shopDetails.logoUrl
+                            : getProfileImageUri(shopDetails.logoUrl),
+                        }}
+                        resizeMode="contain"
+                        className="h-16 w-28 rounded-lg border border-[#E5E7EB] bg-white p-2"
+                      />
+                    ) : (
+                      <Text className="flex-1 text-right text-xs font-medium text-[#374151]">Not set</Text>
+                    )}
+                  </View>
+                  <ProfileDetailRow label="Address" value={shopDetails?.address || 'Not set'} />
+                  <ProfileDetailRow label="GSTIN" value={shopDetails?.gstNumber || 'Not set'} />
+                  <ProfileDetailRow label="Phone" value={shopDetails?.phone || 'Not set'} />
+                  <ProfileDetailRow label="Email" value={shopDetails?.email || 'Not set'} />
+                  <ProfileDetailRow label="Receipt footer" value={shopDetails?.footerMessage || 'Not set'} last />
+                </View>
+              )}
+              <Text className="mt-3 text-[11px] leading-4 text-[#718078]">
+                To change these details, open Receipt Settings from More.
+              </Text>
+            </View>
+          ) : null}
+
+          {activeSection === 'subscriptions' ? (
+            <View testID="admin-profile-subscriptions" className="mt-4">
+              <View className="rounded-2xl bg-[#07564B] p-4">
+                <View className="flex-row items-center">
+                  <CreditCard size={20} color="#EAD78A" />
+                  <View className="ml-3 flex-1">
+                    <Text className="text-[10px] font-extrabold uppercase tracking-wide text-[#EAD78A]">
+                      Billing overview
+                    </Text>
+                    <Text className="mt-1 text-lg font-extrabold text-white">
+                      Your subscriptions
+                    </Text>
+                    <Text className="mt-1 text-xs leading-5 text-[#DCE8E4]">
+                      Current plan, scheduled plans, and subscription history.
+                    </Text>
+                  </View>
+                </View>
+                {!subscriptionHistoryLoading && !subscriptionHistoryError ? (
+                  <View className="mt-4 gap-2">
+                    {[
+                      ['Current plan', subscriptionHistory.current?.plan_name || 'No active plan'],
+                      ['Scheduled', `${subscriptionHistory.upcoming.length} ${subscriptionHistory.upcoming.length === 1 ? 'plan' : 'plans'}`],
+                      ['Past plans', `${subscriptionHistory.previous.length} ${subscriptionHistory.previous.length === 1 ? 'plan' : 'plans'}`],
+                    ].map(([label, value]) => (
+                      <View key={label} className="rounded-xl border border-white/15 bg-white/10 px-3 py-2">
+                        <Text className="text-[9px] font-bold uppercase tracking-wide text-[#DCE8E4]">{label}</Text>
+                        <Text className="mt-1 text-sm font-extrabold text-white">{value}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+              {subscriptionHistoryLoading ? (
+                <View className="mt-3 rounded-2xl border border-[#E5E7EB] bg-white py-8">
+                  <ActivityIndicator color="#07564B" />
+                  <Text className="mt-2 text-center text-xs text-[#6B7280]">
+                    Loading subscription history...
+                  </Text>
+                </View>
+              ) : subscriptionHistoryError ? (
+                <View className="mt-3 rounded-2xl border border-[#F2C8C5] bg-white p-4">
+                  <Text accessibilityRole="alert" className="text-xs leading-5 text-[#B42332]">
+                    {subscriptionHistoryError}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={retrySubscriptionHistory}
+                    className="mt-3 self-start">
+                    <Text className="text-xs font-extrabold text-[#07564B]">Try again</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <>
+                  <SubscriptionPlanCard
+                    title="Current subscription"
+                    subscription={subscriptionHistory.current}
+                  />
+                  <View className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                    <View className="flex-row items-center justify-between">
+                      <Text className="text-sm font-extrabold text-[#173F35]">
+                        {subscriptionHistory.current?.plan_type.toLowerCase() === 'trial'
+                          ? 'Plan after this trial'
+                          : 'Upcoming plans'}
+                      </Text>
+                      <Text className="text-[10px] font-bold text-[#07564B]">
+                        {subscriptionHistory.upcoming.length} scheduled
+                      </Text>
+                    </View>
+                    {subscriptionHistory.upcoming.length ? (
+                      subscriptionHistory.upcoming.map((subscription, index) => (
+                        <SubscriptionPlanCard
+                          key={subscription.subscription_id}
+                          title={index === 0 ? 'Next scheduled plan' : 'Later scheduled plan'}
+                          subscription={subscription}
+                        />
+                      ))
+                    ) : (
+                      <Text className="mt-3 text-xs text-[#6B7280]">
+                        No future subscription is scheduled.
+                      </Text>
+                    )}
+                  </View>
+                  <View className="mt-3 rounded-2xl border border-[#E5E7EB] bg-white p-4">
+                    <View className="flex-row items-center justify-between">
+                      <Text className="text-sm font-extrabold text-[#173F35]">
+                        Previous subscriptions
+                      </Text>
+                      <Text className="text-[10px] font-bold text-[#6B7280]">
+                        {subscriptionHistory.previous.length} recorded
+                      </Text>
+                    </View>
+                    {subscriptionHistory.previous.length ? (
+                      subscriptionHistory.previous.map(subscription => (
+                        <SubscriptionPlanCard
+                          key={subscription.subscription_id}
+                          title="Previous plan"
+                          subscription={subscription}
+                        />
+                      ))
+                    ) : (
+                      <Text className="mt-3 text-xs text-[#6B7280]">
+                        No previous subscriptions are recorded.
+                      </Text>
+                    )}
+                  </View>
+                </>
+              )}
             </View>
           ) : null}
 
