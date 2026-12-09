@@ -2475,7 +2475,7 @@ export default function OrdersManagement({
                 className="mb-3 flex-row rounded-xl border border-[#DDE6E0] bg-white p-1">
                 {([
                   ['catalog', 'Catalog products'],
-                  ['manual', 'Manual product'],
+                  ['manual', 'Manual Entry'],
                 ] as Array<[BillProductEntryMode, string]>).map(([mode, label]) => (
                   <Pressable
                     key={mode}
