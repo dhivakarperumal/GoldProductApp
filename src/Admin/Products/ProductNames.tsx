@@ -57,7 +57,11 @@ type ProductName = {
   status?: string;
 };
 
-type Props = { onBack: () => void };
+type Props = {
+  onBack: () => void;
+  sectionLabel?: string;
+  backAccessibilityLabel?: string;
+};
 
 const EMPTY_FORM = { name_english: '', name_tamil: '' };
 const PAGE_SIZE = 20;
@@ -65,7 +69,11 @@ const MAX_IMPORT_SIZE = 8 * 1024 * 1024;
 const EXCEL_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export default function ProductNames({ onBack }: Props) {
+export default function ProductNames({
+  onBack,
+  sectionLabel = 'Product Setup',
+  backAccessibilityLabel = 'Back to products',
+}: Props) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
   const [productNames, setProductNames] = useState<ProductName[]>([]);
@@ -409,23 +417,23 @@ export default function ProductNames({ onBack }: Props) {
     <View className="flex-1 bg-[#F8F7F2]">
       <InnerHeader
         title="Product Names"
-        sectionLabel="Product Setup"
+        sectionLabel={sectionLabel}
         onBack={onBack}
-        backAccessibilityLabel="Back to products"
+        backAccessibilityLabel={backAccessibilityLabel}
         bottomSpacing={false}
       />
       {loading ? (
         <ScrollView
-          contentContainerClassName="px-4 pt-1"
+          contentContainerClassName="px-4 pt-4"
           contentContainerStyle={{
             paddingBottom: Math.max(insets.bottom, 16) + 88,
           }}
         >
-          <AdminLoadingSkeleton variant="list" />
+          <AdminLoadingSkeleton variant="productNames" count={4} />
         </ScrollView>
       ) : (
         <ScrollView
-          contentContainerClassName="px-4 pb-8 pt-1"
+          contentContainerClassName="px-4 pb-8 pt-4"
           contentContainerStyle={{
             paddingBottom: Math.max(insets.bottom, 16) + 88,
           }}
@@ -533,7 +541,7 @@ export default function ProductNames({ onBack }: Props) {
                 onPress={importProductNames}
                 className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl border border-[#D5E4DC] bg-white px-2"
               >
-                <Upload size={15} color="#07564B" />
+                <Download size={15} color="#07564B" />
                 <Text className="ml-1 text-[10px] font-bold text-[#173F35]">
                   {importing ? 'Importing...' : 'Import Excel'}
                 </Text>
@@ -549,7 +557,7 @@ export default function ProductNames({ onBack }: Props) {
                 onPress={() => exportProductNames(true)}
                 className="min-h-10 flex-1 flex-row items-center justify-center rounded-xl border border-[#C7E0F5] bg-[#F0F8FF] px-2 disabled:opacity-50"
               >
-                <Download size={15} color="#075B90" />
+                <Upload size={15} color="#075B90" />
                 <Text className="ml-1 text-[10px] font-bold text-[#075B90]">
                   {exporting ? 'Preparing...' : 'Export Excel'}
                 </Text>

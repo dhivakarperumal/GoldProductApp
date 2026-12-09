@@ -13,6 +13,7 @@ import {
   Shapes,
   Settings2,
   Store,
+  Tag,
   Users,
   UserRound,
 } from 'lucide-react-native';
@@ -35,6 +36,7 @@ export type MoreScreen =
   | 'editLoanCustomer'
   | 'profile'
   | 'catalog'
+  | 'productNames'
   | 'customerViewProducts'
   | 'customerViewProductDetail'
   | 'stickerPrint';
@@ -58,6 +60,12 @@ const OPTIONS: Array<{
     title: 'Product Catalog',
     description: 'Browse and download your complete product catalog.',
     icon: FileText,
+  },
+  {
+    screen: 'productNames',
+    title: 'Product Names',
+    description: 'Manage saved English and Tamil names used for billing.',
+    icon: Tag,
   },
   {
     screen: 'customerViewProducts',

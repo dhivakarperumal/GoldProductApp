@@ -1230,6 +1230,17 @@ function AppContent() {
             <Catalog onBack={() => navigateAdminMore('home')} />
           </CachedScreen>
           <CachedScreen
+            cacheKey="admin-More-productNames"
+            visited={visitedAdminScreens.has('More:productNames')}
+            active={activeAdminScreen === 'More:productNames'}
+          >
+            <ProductNames
+              onBack={() => navigateAdminMore('home')}
+              sectionLabel="More"
+              backAccessibilityLabel="Back to More"
+            />
+          </CachedScreen>
+          <CachedScreen
             cacheKey="admin-More-customerViewProducts"
             visited={visitedAdminScreens.has('More:customerViewProducts')}
             active={activeAdminScreen === 'More:customerViewProducts'}

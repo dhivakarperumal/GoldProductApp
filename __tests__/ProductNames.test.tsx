@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
+import { Download, Upload } from 'lucide-react-native';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 import Products from '../src/Admin/Products/Products';
 import ProductNames from '../src/Admin/Products/ProductNames';
@@ -104,6 +105,35 @@ test('opens Product Names from the products FAB menu', () => {
   expect(onNavigate).toHaveBeenCalledWith('productNames');
 });
 
+test('shows a Product Names-shaped loading skeleton with top spacing', () => {
+  mockGet.mockReturnValue(new Promise(() => {}));
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <ProductNames onBack={jest.fn()} />
+      </CustomAlertProvider>,
+    );
+  });
+
+  expect(
+    renderer.root.findByProps({ testID: 'product-names-loading-skeleton' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({ testID: 'product-names-loading-metric' }).length,
+  ).toBeGreaterThanOrEqual(4);
+  expect(
+    renderer.root.findByProps({ testID: 'product-names-loading-actions' }),
+  ).toBeDefined();
+  expect(
+    renderer.root
+      .findAllByType(ScrollView)
+      .some(scroll => scroll.props.contentContainerClassName === 'px-4 pt-4'),
+  ).toBe(true);
+  act(() => renderer.unmount());
+});
+
 test('loads, adds, edits, and changes the status of product names', async () => {
   const onBack = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -118,6 +148,16 @@ test('loads, adds, edits, and changes the status of product names', async () => 
   await act(async () => {});
 
   expect(mockGet).toHaveBeenCalledWith('/product-names');
+  expect(
+    renderer.root
+      .findByProps({ testID: 'product-names-import' })
+      .findAllByType(Download),
+  ).toHaveLength(1);
+  expect(
+    renderer.root
+      .findByProps({ testID: 'product-names-export' })
+      .findAllByType(Upload),
+  ).toHaveLength(1);
   expect(
     renderer.root.findByProps({
       accessibilityLabel: 'Deactivate Gold Necklace',
