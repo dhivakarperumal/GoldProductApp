@@ -270,6 +270,65 @@ test('imports XLSX names in batches and skips existing and repeated English name
   act(() => renderer.unmount());
 });
 
+test('reports server duplicates and individual partial-import failures', async () => {
+  mockPick.mockResolvedValue([
+    {
+      uri: 'content://products.xlsx',
+      name: 'products.xlsx',
+      size: 100,
+      hasRequestedType: true,
+    },
+  ]);
+  mockKeepLocalCopy.mockResolvedValue([
+    { status: 'success', localUri: 'file:///cache/products.xlsx' },
+  ]);
+  mockReadFile.mockResolvedValue(
+    createProductNamesWorkbookBase64([
+      {
+        name_english: 'Server duplicate',
+        name_tamil: 'ஏற்கனவே உள்ளது',
+      },
+      {
+        name_english: 'Rejected product',
+        name_tamil: 'நிராகரிக்கப்பட்டது',
+      },
+    ]),
+  );
+  mockPost.mockImplementation(async (_url: string, payload: { name_english: string }) => {
+    if (payload.name_english === 'Server duplicate') {
+      throw Object.assign(new Error('Already exists'), {
+        response: { status: 409 },
+      });
+    }
+    throw new Error('Server rejected this name');
+  });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <ProductNames onBack={jest.fn()} />
+      </CustomAlertProvider>,
+    );
+  });
+  await act(async () => {});
+
+  await act(async () => {
+    await renderer.root
+      .findByProps({ testID: 'product-names-import' })
+      .props.onPress();
+  });
+
+  const alertText = renderer.root
+    .findAllByType(Text)
+    .map(node => String(node.props.children))
+    .join(' ');
+  expect(alertText).toContain('Import completed with errors');
+  expect(alertText).toContain('1 duplicate(s) skipped');
+  expect(alertText).toContain('Rejected product (Server rejected this name)');
+  act(() => renderer.unmount());
+});
+
 test('shows product names in pages of 20', async () => {
   mockGet.mockResolvedValue({
     data: Array.from({ length: 21 }, (_, index) => ({

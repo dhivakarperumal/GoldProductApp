@@ -328,7 +328,7 @@ export default function ProductNames({ onBack }: Props) {
       });
 
       const addedNames: ProductName[] = [];
-      const failedNames: string[] = [];
+      const failedNames: Array<{ name: string; error: unknown }> = [];
       for (let offset = 0; offset < uniqueNames.length; offset += 10) {
         const batch = uniqueNames.slice(offset, offset + 10);
         const results = await Promise.allSettled(
@@ -348,7 +348,10 @@ export default function ProductNames({ onBack }: Props) {
           ) {
             skippedDuplicates += 1;
           } else {
-            failedNames.push(batch[index].name_english);
+            failedNames.push({
+              name: batch[index].name_english,
+              error: result.reason,
+            });
           }
         });
       }
@@ -361,7 +364,10 @@ export default function ProductNames({ onBack }: Props) {
         );
       }
       if (failedNames.length) {
-        const failedList = failedNames.slice(0, 3).join(', ');
+        const failedList = failedNames
+          .slice(0, 3)
+          .map(({ name, error: cause }) => `${name} (${inventoryError(cause)})`)
+          .join('; ');
         const remainingCount = failedNames.length - 3;
         showAlert(
           'Import completed with errors',
