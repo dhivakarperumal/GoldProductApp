@@ -301,6 +301,13 @@ function formatAmount(value: number): string {
   return `₹${value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 }
 
+function customerInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return parts.length
+    ? parts.slice(0, 2).map(part => part[0]).join('').toUpperCase()
+    : 'CU';
+}
+
 function apiError(error: unknown): string {
   if (isObject(error) && isObject(error.response) && isObject(error.response.data) &&
     typeof error.response.data.message === 'string') return error.response.data.message;
@@ -540,39 +547,72 @@ export default function UserManagement({ onBack }: { onBack: () => void }) {
               <Text className="mt-3 text-sm text-[#6B7E76]">Loading customer directory...</Text>
             </View>
           ) : visibleCustomers.length ? (
-            visibleCustomers.map((customer, index) => (
-              <View key={customer.id} className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-                <View className="flex-row items-start justify-between">
-                  <View className="mr-3 flex-1">
-                    <Text numberOfLines={1} className="text-base font-extrabold text-[#173F35]">{customer.name || 'Customer'}</Text>
-                    <Text className="mt-1 text-xs text-[#6B7E76]">{customer.phone || 'No phone number'}</Text>
-                    {customer.email ? <Text numberOfLines={1} className="mt-1 text-xs text-[#6B7E76]">{customer.email}</Text> : null}
+            visibleCustomers.map((customer, index) => {
+              const customerSources = SOURCE_KEYS.filter(source => customer.sources[source]);
+              return (
+                <View key={customer.id} className="mb-3 overflow-hidden rounded-2xl border border-[#DDE8E1] bg-white shadow-sm">
+                  <View className="flex-row items-center bg-[#F1F7F3] p-3">
+                    <View className="mr-3 h-12 w-12 items-center justify-center rounded-full border-2 border-[#E8D596] bg-[#07564B]">
+                      <Text className="text-sm font-extrabold text-white">
+                        {customerInitials(customer.name)}
+                      </Text>
+                    </View>
+                    <View className="mr-2 flex-1">
+                      <Text numberOfLines={1} className="text-base font-extrabold text-[#173F35]">
+                        {customer.name || 'Customer'}
+                      </Text>
+                      <Text numberOfLines={1} className="mt-1 text-xs text-[#52645F]">
+                        {customer.phone || 'No phone number'}
+                      </Text>
+                    </View>
+                    <View className="items-end rounded-xl border border-[#E8D596] bg-white px-2.5 py-1.5">
+                      <Text className="text-[9px] font-bold uppercase tracking-wide text-[#8A6A1D]">
+                        Last activity
+                      </Text>
+                      <Text className="mt-0.5 text-[10px] font-extrabold text-[#07564B]">
+                        {formatDate(customer.date)}
+                      </Text>
+                    </View>
                   </View>
-                  <Text className="rounded-lg bg-[#EAF3EF] px-2 py-1 text-[10px] font-bold text-[#07564B]">
-                    {formatDate(customer.date)}
-                  </Text>
-                </View>
-                <View className="mt-3 flex-row flex-wrap">
-                  {SOURCE_KEYS.filter(source => customer.sources[source]).map(source => (
-                    <Text key={source} className="mb-1 mr-1 rounded-full bg-[#F1F4F1] px-2.5 py-1 text-[10px] font-semibold text-[#52645F]">
-                      {SOURCE_LABELS[source]}
+                  <View className="p-3">
+                    {customer.email ? (
+                      <Text numberOfLines={1} className="mb-2 text-xs text-[#6B7E76]">
+                        {customer.email}
+                      </Text>
+                    ) : null}
+                    <Text className="mb-2 text-[10px] font-bold uppercase tracking-wide text-[#71837B]">
+                      Customer sources
                     </Text>
-                  ))}
+                    <View className="flex-row flex-wrap">
+                      {customerSources.map(source => (
+                        <Text key={source} className="mb-1 mr-1.5 rounded-full border border-[#DDE8E1] bg-[#F5F8F5] px-2.5 py-1 text-[10px] font-semibold text-[#426257]">
+                          {SOURCE_LABELS[source]}
+                        </Text>
+                      ))}
+                    </View>
+                    <View className="mt-2 flex-row items-center justify-between border-t border-[#E6E9E3] pt-3">
+                      <View>
+                        <Text className="text-xs font-bold text-[#173F35]">
+                          {customerSources.length} {customerSources.length === 1 ? 'source' : 'sources'}
+                        </Text>
+                        <Text className="mt-0.5 text-[10px] text-[#7B8982]">
+                          Customer {(safePage - 1) * PAGE_SIZE + index + 1}
+                        </Text>
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`View details for ${customer.name || 'Customer'}`}
+                        testID={`admin-user-management-view-${customer.id}`}
+                        onPress={() => openCustomer(customer)}
+                        className="flex-row items-center rounded-xl bg-[#07564B] px-3.5 py-2.5">
+                        <Eye size={15} color="white" />
+                        <Text className="ml-1.5 text-xs font-extrabold text-white">View details</Text>
+                      </Pressable>
+                    </View>
+                  </View>
                 </View>
-                <View className="mt-2 flex-row items-center justify-between border-t border-[#E6E9E3] pt-3">
-                  <Text className="text-xs text-[#6B7E76]">Record {(safePage - 1) * PAGE_SIZE + index + 1}</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`View details for ${customer.name || 'Customer'}`}
-                    testID={`admin-user-management-view-${customer.id}`}
-                    onPress={() => openCustomer(customer)}
-                    className="flex-row items-center rounded-lg px-2 py-1">
-                    <Eye size={15} color="#07564B" />
-                    <Text className="ml-1 text-xs font-bold text-[#07564B]">View</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ))
+              );
+            })
           ) : (
             <View className="items-center rounded-2xl border border-[#E6E9E3] bg-white px-4 py-10">
               <Text className="text-sm font-bold text-[#173F35]">
