@@ -1,0 +1,58 @@
+import React from 'react';
+import ReactTestRenderer, { act } from 'react-test-renderer';
+import { Text } from 'react-native';
+import UserManagement from '../src/Admin/More/UserManagement';
+
+const mockGet = jest.fn();
+
+jest.mock('../src/api', () => ({
+  __esModule: true,
+  default: {
+    get: (...args: unknown[]) => mockGet(...args),
+  },
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
+test('aggregates customer records from all sources and opens their details', async () => {
+  mockGet.mockImplementation(async (path: string) => {
+    if (path === '/auth/users') {
+      return { data: [{ id: 1, name: 'Asha Kumar', phone: '9876543210', email: 'asha@example.com' }] };
+    }
+    if (path === '/loan-customers') {
+      return { data: [{ id: 12, full_name: 'Asha Kumar', mobile: '9876543210', customer_code: 'CUS-12', kyc_status: 'Verified' }] };
+    }
+    if (path === '/tack-orders') {
+      return { data: [{ id: 4, order_no: 'TO-004', customer: { name: 'Asha Kumar', phone: '9876543210' }, order_status: 'Order Placed', total_amount: 1200, advance_amount: 200, created_at: '2026-12-01T10:00:00Z' }] };
+    }
+    if (path === '/billings') {
+      return { data: [{ id: 9, invoice_no: 'INV-009', customers: '[{"name":"Asha Kumar","phone":"9876543210"}]', total_amount: 500, paid_amount: 500, created_at: '2026-12-02T10:00:00Z' }] };
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  });
+
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(<UserManagement onBack={jest.fn()} />);
+    await new Promise<void>(resolve => {
+      setImmediate(() => resolve());
+    });
+  });
+
+  expect(mockGet).toHaveBeenCalledTimes(4);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Asha Kumar')).toBe(true);
+
+  const viewButton = renderer.root.findByProps({
+    testID: 'admin-user-management-view-phone:9876543210',
+  });
+  act(() => {
+    viewButton?.props.onPress();
+  });
+
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Customer Details')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Loan Customers')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Take Order Customers')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Billing Customers')).toBe(true);
+});

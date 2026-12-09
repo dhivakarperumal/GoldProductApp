@@ -86,6 +86,7 @@ module.exports = {
   Upload: MockIcon,
   UserRound: MockIcon,
   Users: MockIcon,
+  UsersRound: MockIcon,
   Wallet: MockIcon,
   Wrench: MockIcon,
   X: MockIcon,

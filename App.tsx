@@ -47,6 +47,7 @@ import FundManagement from './src/Admin/More/FundManagement';
 import DailyGoldRate from './src/Admin/More/DailyGoldRate';
 import ReceiptSettings from './src/Admin/More/ReceiptSettings';
 import CodeSettingsScreen from './src/Admin/More/CodeSettings';
+import UserManagement from './src/Admin/More/UserManagement';
 import Dealers from './src/Admin/More/Dealers';
 import DealerPurchases from './src/Admin/More/DealerPurchases';
 import AdminReports from './src/Admin/More/AdminReports';
@@ -1070,6 +1071,13 @@ function AppContent() {
             active={activeAdminScreen === 'More:codeSettings'}
           >
             <CodeSettingsScreen onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-userManagement"
+            visited={visitedAdminScreens.has('More:userManagement')}
+            active={activeAdminScreen === 'More:userManagement'}
+          >
+            <UserManagement onBack={() => navigateAdminMore('home')} />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-dealers"

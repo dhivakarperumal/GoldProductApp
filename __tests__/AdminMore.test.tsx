@@ -51,6 +51,9 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
   const codeSettingsOption = renderer.root.findByProps({
     testID: 'admin-more-option-codeSettings',
   });
+  const userManagementOption = renderer.root.findByProps({
+    testID: 'admin-more-option-userManagement',
+  });
   expect(stickerPrintOption.findAllByType(Text)[0].props.children).toBe(
     'Loan Sticker Print',
   );
@@ -103,6 +106,11 @@ test('shows Admin Profile first and Customer View Products below it in More', ()
     codeSettingsOption.props.onPress();
   });
   expect(onNavigate).toHaveBeenLastCalledWith('codeSettings');
+
+  act(() => {
+    userManagementOption.props.onPress();
+  });
+  expect(onNavigate).toHaveBeenLastCalledWith('userManagement');
 });
 
 test('renders More menu option cards at a consistent height', () => {

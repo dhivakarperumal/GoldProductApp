@@ -26,6 +26,7 @@ export type MoreScreen =
   | 'dailyRates'
   | 'receiptSettings'
   | 'codeSettings'
+  | 'userManagement'
   | 'dealers'
   | 'dealerPurchases'
   | 'metals'
@@ -128,6 +129,12 @@ const OPTIONS: Array<{
     title: 'Code Generation',
     description: 'Customize prefixes and number lengths for shop records.',
     icon: Hash,
+  },
+  {
+    screen: 'userManagement',
+    title: 'User Management',
+    description: 'View registered users and customers across loans, orders, and billing.',
+    icon: Users,
   },
   {
     screen: 'dealers',
