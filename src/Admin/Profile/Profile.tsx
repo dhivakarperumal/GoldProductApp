@@ -18,6 +18,7 @@ import {
 import { launchImageLibrary } from 'react-native-image-picker';
 import {
   Activity,
+  ChevronRight,
   Bell,
   Building2,
   CalendarDays,
@@ -29,10 +30,12 @@ import {
   LockKeyhole,
   LogOut,
   Mail,
+  Menu,
   Phone,
   ShieldCheck,
   Trash2,
   UserRound,
+  X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCustomAlert } from '../../Components/CustomAlert';
@@ -352,6 +355,7 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
   const [loadError, setLoadError] = useState('');
   const [activeSection, setActiveSection] =
     useState<ProfileSection>('personal');
+  const [showProfileSidebar, setShowProfileSidebar] = useState(false);
   const [passwords, setPasswords] = useState({
     current: '',
     next: '',
@@ -468,6 +472,9 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
   const roleLabel =
     (profile.role || 'Admin').charAt(0).toUpperCase() +
     (profile.role || 'Admin').slice(1);
+  const activeSectionInfo =
+    PROFILE_SECTIONS.find(section => section.id === activeSection) ||
+    PROFILE_SECTIONS[0];
   const preferences = profile.notification_preferences || {
     email: true,
     orders: true,
@@ -787,9 +794,15 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
             />
           }
         >
-          <View className="mt-2 rounded-2xl border border-[#ECE7D8] bg-white p-4">
-            <View className="flex-row items-center">
-              <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-[#173F35]">
+          <View className="mt-2 overflow-hidden rounded-[26px] bg-[#07564B] p-5">
+            <View className="absolute -right-8 -top-10 h-40 w-40 rounded-full bg-[#08785A]" />
+            <View className="absolute -bottom-12 right-20 h-28 w-28 rounded-full bg-[#0A6658]" />
+            <View className="relative">
+              <Text className="text-[10px] font-extrabold uppercase tracking-[2px] text-[#EAD78A]">
+                Account Center · Profile & Security
+              </Text>
+              <View className="mt-4 flex-row items-center">
+              <View className="h-[68px] w-[68px] items-center justify-center overflow-hidden rounded-full border-2 border-[#EAD78A] bg-[#173F35]">
                 {profile.profile_image ? (
                   <Image
                     source={{ uri: getProfileImageUri(profile.profile_image) }}
@@ -797,83 +810,74 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
                     resizeMode="cover"
                   />
                 ) : (
-                  <Text className="text-2xl font-bold text-white">
+                  <Text className="text-2xl font-extrabold text-white">
                     {initials}
                   </Text>
                 )}
               </View>
               <View className="ml-3 flex-1">
-                <Text className="text-lg font-extrabold text-[#1F2937]">
+                <Text numberOfLines={1} className="text-lg font-extrabold text-white">
                   {profile.name || profile.username || 'Admin'}
                 </Text>
-                <Text className="mt-0.5 text-xs text-[#6B7280]">
-                  {roleLabel}
+                <Text numberOfLines={1} className="mt-1 text-xs text-[#DCE8E4]">
+                  {profile.gold_shop_name || 'Manage your workspace and account'}
                 </Text>
-                <View className="mt-2 self-start flex-row items-center rounded-full bg-[#FEF3C7] px-2 py-1">
-                  <ShieldCheck size={12} color="#92400E" />
-                  <Text className="ml-1 text-[10px] font-bold text-[#92400E]">
+                <View className="mt-2 self-start flex-row items-center rounded-full border border-white/15 bg-white/10 px-2.5 py-1">
+                  <ShieldCheck size={12} color="#EAD78A" />
+                  <Text className="ml-1 text-[10px] font-bold text-[#F7E8AD]">
                     {roleLabel}
                   </Text>
                 </View>
               </View>
             </View>
-            <View className="mt-4 gap-2">
-              <View className="flex-row items-center">
-                <Mail size={15} color="#28708A" />
-                <Text className="ml-2 flex-1 text-xs text-[#374151]">
-                  Email: {profile.email || 'Not set'}
-                </Text>
-              </View>
-              <View className="flex-row items-center">
-                <Phone size={15} color="#059669" />
-                <Text className="ml-2 flex-1 text-xs text-[#374151]">
-                  {profile.phone || 'Phone not set'}
-                </Text>
-              </View>
-              <View className="flex-row items-center">
-                <CalendarDays size={15} color="#B8860B" />
-                <Text className="ml-2 flex-1 text-xs text-[#374151]">
-                  Member since {dateLabel(profile.created_at)}
-                </Text>
+              <View className="mt-4 flex-row gap-2">
+                <View className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/10 px-3 py-2.5">
+                  <View className="flex-row items-center">
+                    <Mail size={13} color="#EAD78A" />
+                    <Text className="ml-1.5 text-[9px] font-bold uppercase text-[#DCE8E4]">Email</Text>
+                  </View>
+                  <Text numberOfLines={1} className="mt-1.5 text-[11px] font-semibold text-white">
+                    {profile.email || 'Not set'}
+                  </Text>
+                </View>
+                <View className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/10 px-3 py-2.5">
+                  <View className="flex-row items-center">
+                    <CalendarDays size={13} color="#EAD78A" />
+                    <Text className="ml-1.5 text-[9px] font-bold uppercase text-[#DCE8E4]">Member since</Text>
+                  </View>
+                  <Text numberOfLines={1} className="mt-1.5 text-[11px] font-semibold text-white">
+                    {dateLabel(profile.created_at)}
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            className="mt-4"
+          <Pressable
+            testID="admin-profile-section-menu"
+            accessibilityRole="button"
+            accessibilityLabel={`Open profile sections. Current section: ${activeSectionInfo.label}`}
+            onPress={() => setShowProfileSidebar(true)}
+            className="mt-4 flex-row items-center justify-between rounded-2xl border border-[#E1E9E3] bg-white p-3.5 shadow-sm"
           >
-            {PROFILE_SECTIONS.map(section => {
-              const Icon = section.icon;
-              const isActive = activeSection === section.id;
-              return (
-                <Pressable
-                  key={section.id}
-                  accessibilityRole="button"
-                  testID={`admin-profile-section-${section.id}`}
-                  accessibilityState={{ selected: isActive }}
-                  onPress={() => setActiveSection(section.id)}
-                  className={
-                    isActive
-                      ? 'mr-2 flex-row items-center rounded-xl bg-[#00695C] px-4 py-3'
-                      : 'mr-2 flex-row items-center rounded-xl border border-[#ECE7D8] bg-white px-4 py-3'
-                  }
-                >
-                  <Icon size={15} color={isActive ? '#FFFFFF' : '#6B7280'} />
-                  <Text
-                    className={
-                      isActive
-                        ? 'ml-2 text-xs font-bold text-white'
-                        : 'ml-2 text-xs font-bold text-[#6B7280]'
-                    }
-                  >
-                    {section.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+            <View className="flex-row items-center">
+              <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF3EF]">
+                <activeSectionInfo.icon size={20} color="#07564B" />
+              </View>
+              <View>
+                <Text className="text-[10px] font-extrabold uppercase tracking-wide text-[#82918B]">
+                  Profile section
+                </Text>
+                <Text className="mt-0.5 text-sm font-extrabold text-[#173F35]">
+                  {activeSectionInfo.label}
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row items-center rounded-xl bg-[#07564B] px-3 py-2.5">
+              <Menu size={16} color="#FFFFFF" />
+              <Text className="ml-1.5 text-xs font-bold text-white">Sections</Text>
+            </View>
+          </Pressable>
 
           {activeSection === 'personal' ? (
             <View className="mt-4 rounded-2xl border border-[#ECE7D8] bg-white p-4">
