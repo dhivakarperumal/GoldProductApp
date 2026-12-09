@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,19 +8,25 @@ import {
   View,
 } from 'react-native';
 import {
-  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Pencil,
   Plus,
   Power,
-  Search,
   Tag,
-  X,
+  XCircle,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
+import DashboardMetricGrid from '../Components/DashboardMetricGrid';
+import FilterBottomSheet, {
+  FilterChipGroup,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
 import { inventoryError } from './inventory';
 
 type ProductName = {
@@ -46,6 +49,8 @@ export default function ProductNames({ onBack }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [page, setPage] = useState(1);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | string | null>(null);
@@ -79,13 +84,24 @@ export default function ProductNames({ onBack }: Props) {
 
   const visibleProductNames = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    if (!query) return productNames;
-    return productNames.filter(item =>
-      `${item.name_english} ${item.name_tamil} ${item.status || 'Active'}`
-        .toLocaleLowerCase()
-        .includes(query),
-    );
-  }, [productNames, search]);
+    return productNames.filter(item => {
+      const matchesSearch =
+        !query ||
+        `${item.name_english} ${item.name_tamil} ${item.status || 'Active'}`
+          .toLocaleLowerCase()
+          .includes(query);
+      const matchesStatus =
+        statusFilter === 'all' ||
+        (item.status || 'Active').toLowerCase() === statusFilter.toLowerCase();
+      return matchesSearch && matchesStatus;
+    });
+  }, [productNames, search, statusFilter]);
+  const activeNames = productNames.filter(
+    item => (item.status || 'Active').toLowerCase() === 'active',
+  ).length;
+  const inactiveNames = productNames.filter(
+    item => (item.status || 'Active').toLowerCase() === 'inactive',
+  ).length;
   const totalPages = Math.max(
     1,
     Math.ceil(visibleProductNames.length / PAGE_SIZE),
@@ -240,20 +256,48 @@ export default function ProductNames({ onBack }: Props) {
             </Text>
           </View>
 
-          <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4">
-            <Search size={18} color="#A77B15" />
-            <TextInput
-              accessibilityLabel="Search product names"
-              value={search}
-              onChangeText={value => {
-                setSearch(value);
-                setPage(1);
-              }}
-              placeholder="Search product names"
-              placeholderTextColor="#9AA6A1"
-              className="min-h-12 flex-1 px-3 text-sm text-[#173F35]"
-            />
-          </View>
+          <DashboardMetricGrid
+            metrics={[
+              {
+                id: 'product-names-total',
+                label: 'Total Names',
+                value: productNames.length,
+                icon: Tag,
+                palette: 'total_products',
+                trend: 'Saved product names',
+              },
+              {
+                id: 'product-names-active',
+                label: 'Active Names',
+                value: activeNames,
+                icon: CheckCircle2,
+                palette: 'total_customers',
+                trend: 'Available for billing',
+              },
+              {
+                id: 'product-names-inactive',
+                label: 'Inactive Names',
+                value: inactiveNames,
+                icon: XCircle,
+                palette: 'low_stock_products',
+                trend: 'Hidden from new billing',
+                trendUp: false,
+              },
+            ]}
+          />
+
+          <FilterSearchBar
+            search={search}
+            onSearchChange={value => {
+              setSearch(value);
+              setPage(1);
+            }}
+            searchAccessibilityLabel="Search product names"
+            searchPlaceholder="Search English or Tamil name"
+            activeFilterCount={statusFilter === 'all' ? 0 : 1}
+            onOpenFilters={() => setFilterSheetVisible(true)}
+            testIDPrefix="product-names"
+          />
 
           {error ? (
             <Text
@@ -286,23 +330,23 @@ export default function ProductNames({ onBack }: Props) {
             return (
               <View
                 key={String(item.id)}
-                className="mb-3 flex-row rounded-[22px] border border-[#E8AA2B] bg-[#FFFCF4] px-3 py-2.5 shadow-sm"
+                className="mb-3 flex-row rounded-2xl border border-[#E6E9E3] bg-white p-3 shadow-sm"
               >
                 <View className="min-w-0 flex-1 justify-center pr-2">
                   <Text
                     numberOfLines={2}
-                    className="font-serif text-lg font-bold leading-6 text-[#103A20]"
+                    className="text-[15px] font-extrabold leading-5 text-[#173F35]"
                   >
                     {item.name_english}
                   </Text>
                   <Text
                     numberOfLines={2}
-                    className="mt-0.5 text-sm leading-5 text-[#4D4B47]"
+                    className="mt-1 text-xs leading-4 text-[#6B7E76]"
                   >
                     {item.name_tamil}
                   </Text>
                   <View
-                    className={`mt-1.5 self-start flex-row items-center rounded-full border px-2 py-0.5 ${
+                    className={`mt-2 self-start flex-row items-center rounded-full border px-2 py-1 ${
                       isActive
                         ? 'border-[#7BE57C] bg-[#E5FFE0]'
                         : 'border-[#D9D3C7] bg-[#F0EDE7]'
@@ -322,15 +366,14 @@ export default function ProductNames({ onBack }: Props) {
                     </Text>
                   </View>
                 </View>
-                <View className="my-1 mr-2 w-px bg-[#E8C982]" />
-                <View className="w-[108px] shrink-0 items-center justify-between py-0.5">
+                <View className="ml-2 w-[104px] shrink-0 items-center justify-between py-0.5">
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Edit ${item.name_english}`}
                     onPress={() => editProductName(item)}
-                    className="h-10 w-10 items-center justify-center rounded-[15px] border border-[#E8AA2B] bg-[#FFFCF4]"
+                    className="h-8 w-8 items-center justify-center rounded-lg border border-[#E8D596] bg-white"
                   >
-                    <Pencil size={20} color="#064523" />
+                    <Pencil size={16} color="#07564B" />
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -340,14 +383,14 @@ export default function ProductNames({ onBack }: Props) {
                         : `Activate ${item.name_english}`
                     }
                     onPress={() => toggleProductNameStatus(item)}
-                    className={`mt-2 min-h-9 w-full flex-row items-center justify-center rounded-full px-1.5 ${
+                    className={`mt-2 min-h-8 w-full flex-row items-center justify-center rounded-lg border border-[#E8D596] px-1.5 ${
                       isActive ? 'bg-[#FFE0D9]' : 'bg-[#E3F8E3]'
                     }`}
                   >
-                    <Power size={15} color={isActive ? '#B61918' : '#08782C'} />
+                    <Power size={14} color={isActive ? '#B61918' : '#08782C'} />
                     <Text
                       numberOfLines={1}
-                      className={`ml-1 text-[11px] font-extrabold ${
+                      className={`ml-1 text-[10px] font-extrabold ${
                         isActive ? 'text-[#A61414]' : 'text-[#08702A]'
                       }`}
                     >
@@ -375,17 +418,9 @@ export default function ProductNames({ onBack }: Props) {
                 accessibilityState={{ disabled: currentPage === 1 }}
                 disabled={currentPage === 1}
                 onPress={() => setPage(currentPage - 1)}
-                className={`min-h-10 rounded-xl px-3 justify-center ${
-                  currentPage === 1 ? 'bg-[#F3F4F1]' : 'bg-[#EAF3EF]'
-                }`}
+                className="h-10 w-10 items-center justify-center rounded-full border border-[#E8D596] bg-white disabled:opacity-40"
               >
-                <Text
-                  className={`text-xs font-bold ${
-                    currentPage === 1 ? 'text-[#9AA6A1]' : 'text-[#07564B]'
-                  }`}
-                >
-                  Previous
-                </Text>
+                <ChevronLeft size={18} color="#07564B" />
               </Pressable>
               <Text
                 accessibilityLabel={`Page ${currentPage} of ${totalPages}`}
@@ -399,17 +434,9 @@ export default function ProductNames({ onBack }: Props) {
                 accessibilityState={{ disabled: currentPage === totalPages }}
                 disabled={currentPage === totalPages}
                 onPress={() => setPage(currentPage + 1)}
-                className={`min-h-10 rounded-xl px-3 justify-center ${
-                  currentPage === totalPages ? 'bg-[#F3F4F1]' : 'bg-[#07564B]'
-                }`}
+                className="h-10 w-10 items-center justify-center rounded-full border border-[#E8D596] bg-white disabled:opacity-40"
               >
-                <Text
-                  className={`text-xs font-bold ${
-                    currentPage === totalPages ? 'text-[#9AA6A1]' : 'text-white'
-                  }`}
-                >
-                  Next
-                </Text>
+                <ChevronRight size={18} color="#07564B" />
               </Pressable>
             </View>
           ) : null}
@@ -428,114 +455,79 @@ export default function ProductNames({ onBack }: Props) {
       >
         <Plus size={25} color="white" />
       </Pressable>
-      <Modal
+      <FilterBottomSheet
         visible={formVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={resetForm}
+        testID="product-name-form-sheet"
+        title={editingId !== null ? 'Edit Product Name' : 'Add Product Name'}
+        description="Enter the English and Tamil names for this product."
+        closeAccessibilityLabel="Close product name form"
+        resetLabel="Cancel"
+        applyLabel={saving ? 'Saving...' : 'Save Name'}
+        resetAccessibilityLabel="Cancel product name changes"
+        applyAccessibilityLabel={
+          editingId !== null ? 'Save product name changes' : 'Add product name'
+        }
+        applyDisabled={saving}
+        onClose={resetForm}
+        onReset={resetForm}
+        onApply={saveProductName}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          className="flex-1 justify-end bg-black/45"
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close product name form"
-            onPress={resetForm}
-            className="flex-1"
-          />
-          <View
-            style={{ paddingBottom: Math.max(insets.bottom, 16) }}
-            className="rounded-t-[28px] border-t border-[#E8AA2B] bg-[#FFF8E8] px-5 pt-4"
-          >
-            <View className="mb-5 flex-row items-center justify-between">
-              <View className="flex-row items-center">
-                <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-[#E7F1E5]">
-                  <Tag size={19} color="#075329" />
-                </View>
-                <Text className="font-serif text-lg font-bold text-[#103A20]">
-                  {editingId !== null
-                    ? 'Edit Product Name'
-                    : 'Add Product Name'}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close product name form"
-                onPress={resetForm}
-                className="h-10 w-10 items-center justify-center rounded-full bg-[#F2E8D1]"
-              >
-                <X size={20} color="#173F35" />
-              </Pressable>
-            </View>
-            <Text className="mb-1 text-xs font-semibold text-[#52645F]">
-              Product Name (English)
-            </Text>
-            <TextInput
-              accessibilityLabel="Product name in English"
-              value={form.name_english}
-              onChangeText={value =>
-                setForm(current => ({ ...current, name_english: value }))
-              }
-              placeholder="Example: Gold Necklace"
-              placeholderTextColor="#9AA6A1"
-              maxLength={150}
-              className="mb-3 min-h-12 rounded-xl border border-[#E4D6B8] bg-white px-3 text-sm text-[#173F35]"
-            />
-            <Text className="mb-1 text-xs font-semibold text-[#52645F]">
-              Product Name (Tamil)
-            </Text>
-            <TextInput
-              accessibilityLabel="Product name in Tamil"
-              value={form.name_tamil}
-              onChangeText={value =>
-                setForm(current => ({ ...current, name_tamil: value }))
-              }
-              placeholder="Enter the Tamil product name"
-              placeholderTextColor="#9AA6A1"
-              maxLength={150}
-              className="mb-4 min-h-12 rounded-xl border border-[#E4D6B8] bg-white px-3 text-sm text-[#173F35]"
-            />
-            <View className="mb-4 flex-row gap-2">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  editingId !== null
-                    ? 'Save product name changes'
-                    : 'Add product name'
-                }
-                disabled={saving}
-                onPress={saveProductName}
-                className="min-h-12 flex-1 flex-row items-center justify-center rounded-xl bg-[#075329] px-4"
-              >
-                {editingId !== null ? (
-                  <Check size={18} color="white" />
-                ) : (
-                  <Plus size={18} color="white" />
-                )}
-                <Text className="ml-2 text-sm font-bold text-white">
-                  {saving
-                    ? 'Saving...'
-                    : editingId !== null
-                    ? 'Save Changes'
-                    : 'Add Name'}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cancel editing product name"
-                onPress={resetForm}
-                className="min-h-12 flex-row items-center justify-center rounded-xl border border-[#D7C8A8] px-4"
-              >
-                <X size={17} color="#52645F" />
-                <Text className="ml-1 text-sm font-bold text-[#52645F]">
-                  Cancel
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        <Text className="mb-1 text-xs font-semibold text-[#52645F]">
+          Product Name (English)
+        </Text>
+        <TextInput
+          accessibilityLabel="Product name in English"
+          value={form.name_english}
+          onChangeText={value =>
+            setForm(current => ({ ...current, name_english: value }))
+          }
+          placeholder="Example: Gold Necklace"
+          placeholderTextColor="#9AA6A1"
+          maxLength={150}
+          className="mb-3 min-h-12 rounded-xl border border-[#DDE6E0] bg-white px-3 text-sm text-[#173F35]"
+        />
+        <Text className="mb-1 text-xs font-semibold text-[#52645F]">
+          Product Name (Tamil)
+        </Text>
+        <TextInput
+          accessibilityLabel="Product name in Tamil"
+          value={form.name_tamil}
+          onChangeText={value =>
+            setForm(current => ({ ...current, name_tamil: value }))
+          }
+          placeholder="Enter the Tamil product name"
+          placeholderTextColor="#9AA6A1"
+          maxLength={150}
+          className="mb-4 min-h-12 rounded-xl border border-[#DDE6E0] bg-white px-3 text-sm text-[#173F35]"
+        />
+      </FilterBottomSheet>
+      <FilterBottomSheet
+        visible={filterSheetVisible}
+        testID="product-name-filter-sheet"
+        title="Product Name Filters"
+        description="Choose which saved names to show."
+        closeAccessibilityLabel="Close product name filters"
+        onClose={() => setFilterSheetVisible(false)}
+        onReset={() => {
+          setStatusFilter('all');
+          setPage(1);
+        }}
+        onApply={() => setFilterSheetVisible(false)}
+      >
+        <FilterChipGroup
+          label="Status"
+          value={statusFilter}
+          options={[
+            { value: 'all', label: 'All statuses' },
+            { value: 'Active', label: 'Active' },
+            { value: 'Inactive', label: 'Inactive' },
+          ]}
+          onSelect={value => {
+            setStatusFilter(value);
+            setPage(1);
+          }}
+        />
+      </FilterBottomSheet>
     </View>
   );
 }

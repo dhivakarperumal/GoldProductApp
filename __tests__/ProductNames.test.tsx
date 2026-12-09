@@ -216,3 +216,70 @@ test('shows product names in pages of 20', async () => {
   ).toHaveLength(0);
   act(() => renderer.unmount());
 });
+
+test('shows dashboard-style stats and filters names by status', async () => {
+  mockGet.mockResolvedValue({
+    data: [
+      {
+        id: 1,
+        name_english: 'Active Name',
+        name_tamil: 'செயலில்',
+        status: 'Active',
+      },
+      {
+        id: 2,
+        name_english: 'Inactive Name',
+        name_tamil: 'செயலற்றது',
+        status: 'Inactive',
+      },
+    ],
+  });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <ProductNames onBack={jest.fn()} />
+      </CustomAlertProvider>,
+    );
+  });
+  await act(async () => {});
+
+  expect(
+    renderer.root.findAllByProps({ children: 'Total Names' }).length,
+  ).toBeGreaterThan(0);
+  expect(
+    renderer.root.findAllByProps({ children: 'Active Names' }).length,
+  ).toBeGreaterThan(0);
+  expect(
+    renderer.root.findAllByProps({ children: 'Inactive Names' }).length,
+  ).toBeGreaterThan(0);
+
+  act(() => {
+    renderer.root
+      .findByProps({ testID: 'product-names-filter-button' })
+      .props.onPress();
+  });
+  act(() => {
+    renderer.root
+      .findByProps({ testID: 'filter-chip-Inactive' })
+      .props.onPress();
+  });
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Apply filters' })
+      .props.onPress();
+  });
+
+  expect(
+    renderer.root.findByProps({
+      accessibilityLabel: 'Activate Inactive Name',
+    }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({
+      accessibilityLabel: 'Deactivate Active Name',
+    }),
+  ).toHaveLength(0);
+  act(() => renderer.unmount());
+});

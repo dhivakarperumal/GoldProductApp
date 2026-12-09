@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,7 +45,8 @@ export function FilterSearchBar({
           accessibilityRole="button"
           accessibilityLabel="Clear search"
           onPress={() => onSearchChange('')}
-          hitSlop={8}>
+          hitSlop={8}
+        >
           <X size={18} color="#6B7E76" />
         </Pressable>
       ) : null}
@@ -51,7 +59,8 @@ export function FilterSearchBar({
             : 'Open filters'
         }
         onPress={onOpenFilters}
-        className="ml-1 h-10 w-10 items-center justify-center rounded-xl bg-[#EAF3EF]">
+        className="ml-1 h-10 w-10 items-center justify-center rounded-xl bg-[#EAF3EF]"
+      >
         <SlidersHorizontal size={19} color="#07564B" />
         {activeFilterCount > 0 ? (
           <View className="absolute -right-1 -top-1 min-w-4 items-center rounded-full bg-[#B8860B] px-1">
@@ -95,11 +104,13 @@ export function FilterChipGroup({
                 selected
                   ? 'border-[#07564B] bg-[#07564B]'
                   : 'border-[#DDE6E0] bg-white'
-              }`}>
+              }`}
+            >
               <Text
                 className={`text-xs font-bold ${
                   selected ? 'text-white' : 'text-[#52645F]'
-                }`}>
+                }`}
+              >
                 {option.label}
               </Text>
             </Pressable>
@@ -114,6 +125,13 @@ export default function FilterBottomSheet({
   visible,
   title,
   description = 'Choose options, then apply to your results.',
+  resetLabel = 'Reset',
+  applyLabel = 'Apply filters',
+  closeAccessibilityLabel = 'Close filters',
+  resetAccessibilityLabel = 'Reset filters',
+  applyAccessibilityLabel = 'Apply filters',
+  applyDisabled = false,
+  testID = 'filter-bottom-sheet',
   onClose,
   onReset,
   onApply,
@@ -122,6 +140,13 @@ export default function FilterBottomSheet({
   visible: boolean;
   title: string;
   description?: string;
+  resetLabel?: string;
+  applyLabel?: string;
+  closeAccessibilityLabel?: string;
+  resetAccessibilityLabel?: string;
+  applyAccessibilityLabel?: string;
+  applyDisabled?: boolean;
+  testID?: string;
   onClose: () => void;
   onReset: () => void;
   onApply: () => void;
@@ -134,19 +159,22 @@ export default function FilterBottomSheet({
       visible={visible}
       transparent
       animationType="slide"
-      onRequestClose={onClose}>
+      onRequestClose={onClose}
+    >
       <View className="flex-1 justify-end bg-black/40">
         <Pressable
-          accessibilityLabel="Close filters"
+          accessibilityLabel={closeAccessibilityLabel}
           onPress={onClose}
           className="flex-1"
         />
         <View
-          testID="filter-bottom-sheet"
-          className="max-h-[85%] overflow-hidden rounded-t-3xl bg-[#F8F7F2]">
+          testID={testID}
+          className="max-h-[85%] overflow-hidden rounded-t-3xl bg-[#F8F7F2]"
+        >
           <View
             testID="filter-sheet-header"
-            className="bg-[#07564B] px-4 pb-4 pt-3">
+            className="bg-[#07564B] px-4 pb-4 pt-3"
+          >
             <View className="mb-3 h-1 w-10 self-center rounded-full bg-white/40" />
             <View className="flex-row items-center justify-between">
               <View className="flex-1 pr-3">
@@ -159,9 +187,10 @@ export default function FilterBottomSheet({
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close filters"
+                accessibilityLabel={closeAccessibilityLabel}
                 onPress={onClose}
-                className="h-10 w-10 items-center justify-center rounded-full bg-white">
+                className="h-10 w-10 items-center justify-center rounded-full bg-white"
+              >
                 <X size={18} color="#07564B" />
               </Pressable>
             </View>
@@ -169,27 +198,34 @@ export default function FilterBottomSheet({
           <ScrollView
             className="shrink"
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled">
+            keyboardShouldPersistTaps="handled"
+          >
             <View className="px-4 pt-3">{children}</View>
           </ScrollView>
           <View
             testID="filter-sheet-actions"
             style={{ paddingBottom: Math.max(insets.bottom, 12) }}
-            className="mt-2 flex-row gap-3 border-t border-[#E5E1D6] bg-white px-4 pb-3 pt-3">
+            className="mt-2 flex-row gap-3 border-t border-[#E5E1D6] bg-white px-4 pb-3 pt-3"
+          >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Reset filters"
+              accessibilityLabel={resetAccessibilityLabel}
               onPress={onReset}
-              className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white">
-              <Text className="text-sm font-bold text-[#07564B]">Reset</Text>
+              className="min-h-12 flex-1 items-center justify-center rounded-xl border border-[#07564B] bg-white"
+            >
+              <Text className="text-sm font-bold text-[#07564B]">
+                {resetLabel}
+              </Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Apply filters"
+              accessibilityLabel={applyAccessibilityLabel}
+              disabled={applyDisabled}
               onPress={onApply}
-              className="min-h-12 flex-[2] items-center justify-center rounded-xl border border-[#DDE6E0] bg-white">
+              className="min-h-12 flex-[2] items-center justify-center rounded-xl border border-[#DDE6E0] bg-white disabled:opacity-50"
+            >
               <Text className="text-sm font-extrabold text-[#07564B]">
-                Apply filters
+                {applyLabel}
               </Text>
             </Pressable>
           </View>
