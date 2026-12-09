@@ -223,7 +223,7 @@ export default function ProductNames({ onBack }: Props) {
       />
       {loading ? (
         <ScrollView
-          contentContainerClassName="p-4"
+          contentContainerClassName="px-4 pt-1"
           contentContainerStyle={{
             paddingBottom: Math.max(insets.bottom, 16) + 88,
           }}
@@ -232,7 +232,7 @@ export default function ProductNames({ onBack }: Props) {
         </ScrollView>
       ) : (
         <ScrollView
-          contentContainerClassName="p-4"
+          contentContainerClassName="px-4 pb-8 pt-1"
           contentContainerStyle={{
             paddingBottom: Math.max(insets.bottom, 16) + 88,
           }}
@@ -287,7 +287,7 @@ export default function ProductNames({ onBack }: Props) {
             containerClassName="mb-2"
           />
 
-          <View className="mt-4">
+          <View className="mt-2">
             <FilterSearchBar
               search={search}
               onSearchChange={value => {
