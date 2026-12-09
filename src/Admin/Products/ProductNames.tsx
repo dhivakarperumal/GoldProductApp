@@ -405,6 +405,7 @@ export default function ProductNames({ onBack }: Props) {
         sectionLabel="Product Setup"
         onBack={onBack}
         backAccessibilityLabel="Back to products"
+        bottomSpacing={false}
       />
       {loading ? (
         <ScrollView
