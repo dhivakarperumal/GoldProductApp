@@ -254,6 +254,12 @@ test('shows dashboard-style stats and filters names by status', async () => {
   expect(
     renderer.root.findAllByProps({ children: 'Inactive Names' }).length,
   ).toBeGreaterThan(0);
+  expect(
+    renderer.root.findAllByProps({ children: 'Matching Names' }).length,
+  ).toBeGreaterThan(0);
+  expect(
+    renderer.root.findAllByProps({ children: 'English and Tamil names' }),
+  ).toHaveLength(0);
 
   act(() => {
     renderer.root

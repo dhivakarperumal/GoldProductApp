@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   Power,
+  Search,
   Tag,
   XCircle,
 } from 'lucide-react-native';
@@ -115,6 +116,9 @@ export default function ProductNames({ onBack }: Props) {
       ),
     [currentPage, visibleProductNames],
   );
+  const pageStart =
+    visibleProductNames.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const pageEnd = Math.min(currentPage * PAGE_SIZE, visibleProductNames.length);
 
   const resetForm = () => {
     setForm(EMPTY_FORM);
@@ -244,18 +248,6 @@ export default function ProductNames({ onBack }: Props) {
             />
           }
         >
-          <View className="mb-4 rounded-2xl bg-[#07564B] p-5">
-            <Text className="text-xs font-extrabold uppercase tracking-[2px] text-[#DDE9A4]">
-              Product setup
-            </Text>
-            <Text className="mt-1 text-xl font-extrabold text-white">
-              English and Tamil names
-            </Text>
-            <Text className="mt-2 text-sm leading-5 text-white/80">
-              Saved names are available when creating manual bills.
-            </Text>
-          </View>
-
           <DashboardMetricGrid
             metrics={[
               {
@@ -283,7 +275,16 @@ export default function ProductNames({ onBack }: Props) {
                 trend: 'Hidden from new billing',
                 trendUp: false,
               },
+              {
+                id: 'product-names-matching',
+                label: 'Matching Names',
+                value: visibleProductNames.length,
+                icon: Search,
+                palette: 'gold_stock_value',
+                trend: 'Current search and filters',
+              },
             ]}
+            containerClassName="mb-2"
           />
 
           <FilterSearchBar
@@ -426,7 +427,8 @@ export default function ProductNames({ onBack }: Props) {
                 accessibilityLabel={`Page ${currentPage} of ${totalPages}`}
                 className="mx-2 text-xs font-bold text-[#52645F]"
               >
-                Page {currentPage} of {totalPages}
+                Page {currentPage} of {totalPages} · {pageStart}-{pageEnd} of{' '}
+                {visibleProductNames.length}
               </Text>
               <Pressable
                 accessibilityRole="button"
