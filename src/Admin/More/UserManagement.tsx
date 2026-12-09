@@ -5,24 +5,24 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Eye,
   FileText,
   Gem,
-  RefreshCw,
-  Search,
   ShoppingBag,
   UsersRound,
 } from 'lucide-react-native';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
-import { FilterChipGroup } from '../Components/FilterBottomSheet';
+import FilterBottomSheet, {
+  FilterChipGroup,
+  FilterSearchBar,
+} from '../Components/FilterBottomSheet';
+import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import LoanDateRangeFilter from '../Loans/LoanDateRangeFilter';
 
 type SourceKey = 'users' | 'loans' | 'orders' | 'bills';
@@ -315,6 +315,7 @@ export default function UserManagement({ onBack }: { onBack: () => void }) {
   const [activeCategory, setActiveCategory] = useState<CategoryKey>('all');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -425,105 +426,99 @@ export default function UserManagement({ onBack }: { onBack: () => void }) {
               tintColor="#07564B"
             />
           }>
-          <View className="mb-4 flex-row items-center rounded-2xl bg-[#07564B] p-4">
-            <View className="flex-1">
-              <Text className="text-xs font-bold uppercase tracking-wide text-[#EAD78A]">Customer directory</Text>
-              <Text className="mt-1 text-xl font-extrabold text-white">Users Management</Text>
-              <Text className="mt-2 text-sm leading-5 text-[#DCE8E4]">
-                Registered users and customers from loans, take orders, and billing.
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Refresh users management"
-              disabled={refreshing}
-              onPress={() => {
-                setRefreshing(true);
-                loadCustomers();
+          <DashboardMetricGrid
+            metrics={[
+              ...CATEGORY_OPTIONS.map(({ key, label, icon }) => ({
+                id: `user-management-${key}`,
+                label,
+                value: loading && uniqueCustomers.length === 0 ? '—' : categoryCount(key),
+                icon,
+                palette: ({
+                  all: 'total_customers',
+                  users: 'total_products',
+                  loans: 'active_gold_loans',
+                  orders: 'today_collection',
+                  bills: 'gold_stock_value',
+                } as const)[key],
+                trend: key === 'all' ? 'Customer records' : SOURCE_LABELS[key],
+              })),
+              {
+                id: 'user-management-filtered',
+                label: 'Filtered Results',
+                value: loading && uniqueCustomers.length === 0 ? '—' : filteredCustomers.length,
+                icon: UsersRound,
+                palette: 'completed_loans',
+                trend: 'Current search & filters',
+              },
+            ]}
+          />
+
+          <FilterSearchBar
+            search={search}
+            onSearchChange={value => {
+              setSearch(value);
+              setCurrentPage(1);
+            }}
+            searchAccessibilityLabel={`Search ${CATEGORY_OPTIONS.find(option => option.key === activeCategory)?.label.toLowerCase()}`}
+            searchPlaceholder={`Search ${CATEGORY_OPTIONS.find(option => option.key === activeCategory)?.label.toLowerCase()}`}
+            onOpenFilters={() => setFilterSheetVisible(true)}
+            activeFilterCount={[
+              activeCategory !== 'all',
+              statusFilter !== 'all',
+              datePreset !== 'all',
+            ].filter(Boolean).length}
+            testIDPrefix="admin-user-management"
+          />
+
+          <FilterBottomSheet
+            visible={filterSheetVisible}
+            title="Customer filters"
+            testID="admin-user-management-filter-sheet"
+            onClose={() => setFilterSheetVisible(false)}
+            onReset={() => {
+              setActiveCategory('all');
+              setStatusFilter('all');
+              setDatePreset('all');
+              setDateRange({ startDate: '', endDate: '' });
+              setCurrentPage(1);
+            }}
+            onApply={() => setFilterSheetVisible(false)}>
+            <FilterChipGroup
+              label="Customer Type"
+              value={activeCategory}
+              options={CATEGORY_OPTIONS.map(({ key, label }) => ({
+                value: key,
+                label: key === 'all' ? 'All Sources' : label,
+              }))}
+              onSelect={value => {
+                setActiveCategory(value as CategoryKey);
+                setCurrentPage(1);
               }}
-              className="ml-2 h-10 w-10 items-center justify-center rounded-xl bg-white">
-              {refreshing ? <ActivityIndicator color="#07564B" /> : <RefreshCw size={18} color="#07564B" />}
-            </Pressable>
-          </View>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4 -mx-1">
-            {CATEGORY_OPTIONS.map(({ key, label, icon: Icon }) => {
-              const selected = activeCategory === key;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  testID={`admin-user-management-category-${key}`}
-                  onPress={() => {
-                    setActiveCategory(key);
-                    setCurrentPage(1);
-                  }}
-                  className={`mr-2 w-40 rounded-2xl border p-3 ${selected ? 'border-[#07564B] bg-[#EAF3EF]' : 'border-[#E6E9E3] bg-white'}`}>
-                  <View className="flex-row items-center justify-between">
-                    <Text numberOfLines={2} className="flex-1 text-[11px] font-bold uppercase text-[#52645F]">{label}</Text>
-                    <Icon size={17} color={selected ? '#07564B' : '#71837B'} />
-                  </View>
-                  <Text className="mt-2 text-2xl font-extrabold text-[#173F35]">
-                    {loading && uniqueCustomers.length === 0 ? '—' : categoryCount(key)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          <View className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-3">
-            <View className="flex-row items-center rounded-xl border border-[#E6E9E3] bg-[#F8FAF8] px-3">
-              <Search size={17} color="#6B7E76" />
-              <TextInput
-                accessibilityLabel={`Search ${CATEGORY_OPTIONS.find(option => option.key === activeCategory)?.label.toLowerCase()}`}
-                value={search}
-                onChangeText={value => {
-                  setSearch(value);
-                  setCurrentPage(1);
-                }}
-                placeholder={`Search ${CATEGORY_OPTIONS.find(option => option.key === activeCategory)?.label.toLowerCase()}...`}
-                autoCapitalize="none"
-                className="min-h-11 flex-1 pl-2 text-sm text-[#173F35]"
-              />
-            </View>
-            <View className="mt-3">
-              <FilterChipGroup
-                label="Customer Type"
-                value={activeCategory}
-                options={CATEGORY_OPTIONS.map(({ key, label }) => ({ value: key, label: key === 'all' ? 'All Sources' : label }))}
-                onSelect={value => {
-                  setActiveCategory(value as CategoryKey);
-                  setCurrentPage(1);
-                }}
-              />
-              <FilterChipGroup
-                label="Status"
-                value={statusFilter}
-                options={[
-                  { value: 'all', label: 'All Statuses' },
-                  ...statusOptions.map(status => ({ value: status, label: status })),
-                ]}
-                onSelect={value => {
-                  setStatusFilter(value);
-                  setCurrentPage(1);
-                }}
-              />
-              <View className="mb-1 flex-row items-center">
-                <CalendarDays size={14} color="#07564B" />
-                <Text className="ml-1 text-xs font-bold uppercase tracking-wide text-[#173F35]">Date Range</Text>
-              </View>
-              <LoanDateRangeFilter
-                dateRange={dateRange}
-                appliedPreset={datePreset}
-                onAppliedPresetChange={preset => setDatePreset(preset as DatePreset)}
-                onApply={range => {
-                  setDateRange(range);
-                  setCurrentPage(1);
-                }}
-              />
-            </View>
-          </View>
+            />
+            <FilterChipGroup
+              label="Status"
+              value={statusFilter}
+              options={[
+                { value: 'all', label: 'All Statuses' },
+                ...statusOptions.map(status => ({ value: status, label: status })),
+              ]}
+              onSelect={value => {
+                setStatusFilter(value);
+                setCurrentPage(1);
+              }}
+            />
+            <LoanDateRangeFilter
+              key={datePreset}
+              dateRange={dateRange}
+              appliedPreset={datePreset}
+              onAppliedPresetChange={preset => setDatePreset(preset as DatePreset)}
+              onApply={range => {
+                setDateRange(range);
+                setCurrentPage(1);
+                setFilterSheetVisible(false);
+              }}
+            />
+          </FilterBottomSheet>
 
           {SOURCE_KEYS.filter(key => errors[key]).map(key => (
             <View key={key} className="mb-2 rounded-xl border border-[#F2C8C5] bg-[#FFF1F0] px-3 py-2">
