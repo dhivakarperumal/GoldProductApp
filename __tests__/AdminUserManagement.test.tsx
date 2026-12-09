@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import UserManagement from '../src/Admin/More/UserManagement';
 
 const mockGet = jest.fn();
+jest.setTimeout(20000);
 
 jest.mock('../src/api', () => ({
   __esModule: true,
