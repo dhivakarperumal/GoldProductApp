@@ -7,6 +7,7 @@ import {
   CreditCard,
   FileText,
   Gem,
+  Hash,
   Package,
   Printer,
   ReceiptText,
@@ -24,6 +25,7 @@ export type MoreScreen =
   | 'funds'
   | 'dailyRates'
   | 'receiptSettings'
+  | 'codeSettings'
   | 'dealers'
   | 'dealerPurchases'
   | 'metals'
@@ -120,6 +122,12 @@ const OPTIONS: Array<{
     title: 'Reports',
     description: 'Review loan, billing, and dealer reports.',
     icon: ChartNoAxesColumnIncreasing,
+  },
+  {
+    screen: 'codeSettings',
+    title: 'Code Generation',
+    description: 'Customize prefixes and number lengths for shop records.',
+    icon: Hash,
   },
   {
     screen: 'dealers',

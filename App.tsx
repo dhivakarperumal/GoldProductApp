@@ -46,6 +46,7 @@ import More, { MoreScreen } from './src/Admin/More/More';
 import FundManagement from './src/Admin/More/FundManagement';
 import DailyGoldRate from './src/Admin/More/DailyGoldRate';
 import ReceiptSettings from './src/Admin/More/ReceiptSettings';
+import CodeSettingsScreen from './src/Admin/More/CodeSettings';
 import Dealers from './src/Admin/More/Dealers';
 import DealerPurchases from './src/Admin/More/DealerPurchases';
 import AdminReports from './src/Admin/More/AdminReports';
@@ -1062,6 +1063,13 @@ function AppContent() {
             active={activeAdminScreen === 'More:receiptSettings'}
           >
             <ReceiptSettings onBack={() => navigateAdminMore('home')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-More-codeSettings"
+            visited={visitedAdminScreens.has('More:codeSettings')}
+            active={activeAdminScreen === 'More:codeSettings'}
+          >
+            <CodeSettingsScreen onBack={() => navigateAdminMore('home')} />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-dealers"
