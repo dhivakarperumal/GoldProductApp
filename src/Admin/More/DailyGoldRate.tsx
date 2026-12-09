@@ -31,7 +31,11 @@ import { CustomDropdown, DatePicker, Field } from '../Loans/FormControls';
 import { inventoryError } from '../Products/inventory';
 import { TimePickerField } from './FundManagement';
 
-type Props = { onBack: () => void };
+type Props = {
+  onBack: () => void;
+  onAddMetal?: () => void;
+  active?: boolean;
+};
 const styles = StyleSheet.create({
   floatingActionButtonLayer: {
     position: 'absolute',
@@ -50,6 +54,7 @@ type RateField = {
   metal: string;
   purity: string;
   unit: 'gram' | 'carat';
+  defaultPrice: string;
 };
 type RateValues = Record<string, string>;
 type RateBatch = {
@@ -110,87 +115,55 @@ type RateForm = {
   updated_at?: string | null;
 };
 
-const RATE_FIELDS: RateField[] = [
-  {
-    key: 'gold_999',
-    label: 'Gold 24K (999)',
-    metal: 'Gold',
-    purity: '999',
-    unit: 'gram',
-  },
-  {
-    key: 'gold_916',
-    label: 'Gold 22K (916)',
-    metal: 'Gold',
-    purity: '916',
-    unit: 'gram',
-  },
-  {
-    key: 'gold_833',
-    label: 'Gold 20K (833)',
-    metal: 'Gold',
-    purity: '833',
-    unit: 'gram',
-  },
-  {
-    key: 'gold_750',
-    label: 'Gold 18K (750)',
-    metal: 'Gold',
-    purity: '750',
-    unit: 'gram',
-  },
-  {
-    key: 'gold_585',
-    label: 'Gold 14K (585)',
-    metal: 'Gold',
-    purity: '585',
-    unit: 'gram',
-  },
-  {
-    key: 'silver_999',
-    label: 'Silver 999',
-    metal: 'Silver',
-    purity: '999',
-    unit: 'gram',
-  },
-  {
-    key: 'platinum_950',
-    label: 'Platinum 950',
-    metal: 'Platinum',
-    purity: '950',
-    unit: 'gram',
-  },
-  {
-    key: 'platinum_900',
-    label: 'Platinum 900',
-    metal: 'Platinum',
-    purity: '900',
-    unit: 'gram',
-  },
-  {
-    key: 'diamond_df_vvs',
-    label: 'Diamond D–F / VVS',
-    metal: 'Diamond',
-    purity: 'D-F / VVS',
-    unit: 'carat',
-  },
-  {
-    key: 'diamond_gh_vs',
-    label: 'Diamond G–H / VS',
-    metal: 'Diamond',
-    purity: 'G-H / VS',
-    unit: 'carat',
-  },
-  {
-    key: 'diamond_ij_si',
-    label: 'Diamond I–J / SI',
-    metal: 'Diamond',
-    purity: 'I-J / SI',
-    unit: 'carat',
-  },
-];
-const RATE_METALS = ['Gold', 'Silver', 'Platinum', 'Diamond'];
 const HISTORY_PAGE_SIZE = 10;
+
+function getRateFields(value: unknown): RateField[] {
+  if (!Array.isArray(value)) {
+    throw new Error('The server returned an invalid metal list.');
+  }
+  const fields: RateField[] = [];
+  const seen = new Set<string>();
+  value.forEach(item => {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return;
+    const metal = item as Record<string, unknown>;
+    const metalName = typeof metal.name === 'string' ? metal.name.trim() : '';
+    if (!metalName || (metal.status && metal.status !== 'Active')) return;
+    let options: unknown = metal.purity_options;
+    if (typeof options === 'string') {
+      try {
+        options = JSON.parse(options) as unknown;
+      } catch (error) {
+        throw new Error(`Could not read purity settings for ${metalName}.`, {
+          cause: error,
+        });
+      }
+    }
+    const purityOptions: unknown[] = Array.isArray(options)
+      ? options
+      : typeof metal.purity === 'string' && metal.purity.trim()
+        ? [{ purity: metal.purity }]
+        : [];
+    purityOptions.forEach(option => {
+      if (typeof option !== 'object' || option === null || Array.isArray(option)) return;
+      const purityOption = option as Record<string, unknown>;
+      const purity = purityOption.purity == null
+        ? ''
+        : String(purityOption.purity).trim();
+      const key = `${metalName.toLowerCase()}::${purity.toLowerCase()}`;
+      if (!purity || seen.has(key)) return;
+      seen.add(key);
+      fields.push({
+        key,
+        label: `${metalName} ${purity}`,
+        metal: metalName,
+        purity,
+        unit: metalName.toLowerCase() === 'diamond' ? 'carat' : 'gram',
+        defaultPrice: purityOption.price == null ? '' : String(purityOption.price),
+      });
+    });
+  });
+  return fields;
+}
 
 function localDate(date: Date) {
   const year = date.getFullYear();
@@ -233,7 +206,7 @@ function formatRateDate(value: string) {
       });
 }
 
-function blankForm(): RateForm {
+function blankForm(rateFields: RateField[] = []): RateForm {
   const now = new Date();
   return {
     id: null,
@@ -245,7 +218,9 @@ function blankForm(): RateForm {
     making_charge_value: '',
     wastage_percentage: '',
     reason: '',
-    rates: Object.fromEntries(RATE_FIELDS.map(({ key }) => [key, ''])),
+    rates: Object.fromEntries(
+      rateFields.map(({ key, defaultPrice }) => [key, defaultPrice]),
+    ),
     created_by: undefined,
     created_by_name: '',
     created_at: null,
@@ -255,10 +230,10 @@ function blankForm(): RateForm {
   };
 }
 
-function formFromBatch(batch: RateBatch): RateForm {
+function formFromBatch(batch: RateBatch, rateFields: RateField[]): RateForm {
   const parsedEffective = new Date(batch.effective_from);
   return {
-    ...blankForm(),
+    ...blankForm(rateFields),
     id: batch.id,
     expected_version: batch.version || null,
     status: batch.status,
@@ -276,7 +251,7 @@ function formFromBatch(batch: RateBatch): RateForm {
     updated_by_name: batch.updated_by_name || '',
     updated_at: batch.updated_at || null,
     rates: Object.fromEntries(
-      RATE_FIELDS.map(({ key, metal, purity }) => {
+      rateFields.map(({ key, metal, purity, defaultPrice }) => {
         const rate = batch.rates.find(
           item =>
             item.metal_type.toLowerCase() === metal.toLowerCase() &&
@@ -284,7 +259,7 @@ function formFromBatch(batch: RateBatch): RateForm {
         );
         return [
           key,
-          rate ? String(rate.rate_per_unit ?? rate.rate_per_gram) : '',
+          rate ? String(rate.rate_per_unit ?? rate.rate_per_gram) : defaultPrice,
         ];
       }),
     ),
@@ -303,13 +278,18 @@ function nextAvailableRateDate(batches: RateBatch[]) {
   return localDate(next);
 }
 
-export default function DailyGoldRate({ onBack }: Props) {
+export default function DailyGoldRate({
+  onBack,
+  onAddMetal,
+  active = true,
+}: Props) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
   const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [current, setCurrent] = useState<RateBatch | null>(null);
   const [batches, setBatches] = useState<RateBatch[]>([]);
   const [history, setHistory] = useState<RateHistoryItem[]>([]);
+  const [rateFields, setRateFields] = useState<RateField[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
@@ -346,11 +326,12 @@ export default function DailyGoldRate({ onBack }: Props) {
 
   const loadData = useCallback(async () => {
     setLoadError('');
-    const [currentResult, historyResult] = await Promise.allSettled([
+    const [currentResult, historyResult, metalsResult] = await Promise.allSettled([
       api.get<RateBatch | null>('/gold-rates/current'),
       api.get<{ batches?: RateBatch[]; history?: RateHistoryItem[] }>(
         '/gold-rates/history',
       ),
+      api.get<unknown>('/metals/manage'),
     ]);
     const errors: string[] = [];
     if (currentResult.status === 'fulfilled') {
@@ -379,6 +360,21 @@ export default function DailyGoldRate({ onBack }: Props) {
           historyResult.reason,
         );
     }
+    if (metalsResult.status === 'fulfilled') {
+      try {
+        setRateFields(getRateFields(metalsResult.value.data));
+      } catch (error) {
+        errors.push(inventoryError(error));
+      }
+    } else {
+      errors.push(`Metal purities: ${inventoryError(metalsResult.reason)}`);
+      if (__DEV__) {
+        console.warn(
+          '[DailyGoldRate] Could not load configured metal purities:',
+          metalsResult.reason,
+        );
+      }
+    }
     setLoadError(errors.join('\n'));
     setLoading(false);
     setRefreshing(false);
@@ -386,8 +382,8 @@ export default function DailyGoldRate({ onBack }: Props) {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (active) loadData();
+  }, [active, loadData]);
 
   const setField = <K extends keyof RateForm>(key: K, value: RateForm[K]) => {
     setForm(previous => ({ ...previous, [key]: value }));
@@ -401,13 +397,32 @@ export default function DailyGoldRate({ onBack }: Props) {
   };
 
   const openNewForm = () => {
-    setForm({ ...blankForm(), rate_date: nextAvailableRateDate(batches) });
+    if (!rateFields.length) {
+      showAlert(
+        'No metal purities configured',
+        'Add an active metal with at least one purity before setting daily rates.',
+        { variant: 'warning' },
+      );
+      return;
+    }
+    const draft = batches.find(batch => batch.status === 'Draft');
+    if (draft) {
+      setForm(formFromBatch(draft, rateFields));
+    } else if (current) {
+      editBatch(current);
+      return;
+    } else {
+      setForm({
+        ...blankForm(rateFields),
+        rate_date: nextAvailableRateDate(batches),
+      });
+    }
     setReasonOption('');
     setFormOpen(true);
   };
 
   const editBatch = (batch: RateBatch) => {
-    const batchForm = formFromBatch(batch);
+    const batchForm = formFromBatch(batch, rateFields);
     const isDraft = batch.status === 'Draft';
     setForm({
       ...batchForm,
@@ -443,7 +458,7 @@ export default function DailyGoldRate({ onBack }: Props) {
               try {
                 await api.delete(`/gold-rates/${batch.id}`);
                 if (form.id === batch.id) {
-                  setForm(blankForm());
+                  setForm(blankForm(rateFields));
                   setFormOpen(false);
                 }
                 await loadData();
@@ -481,16 +496,24 @@ export default function DailyGoldRate({ onBack }: Props) {
       );
       return;
     }
-    const missingRate = RATE_FIELDS.find(
-      ({ key }) =>
-        !form.rates[key] ||
-        !Number.isFinite(Number(form.rates[key])) ||
-        Number(form.rates[key]) <= 0,
+    const enteredRates = rateFields
+      .filter(({ key }) => form.rates[key]?.trim())
+      .map(field => ({ field, value: Number(form.rates[field.key]) }));
+    const invalidRate = enteredRates.find(
+      ({ value }) => !Number.isFinite(value) || value <= 0 || value > 1000000000,
     );
-    if (missingRate) {
+    if (!enteredRates.length) {
       showAlert(
         'Rate required',
-        `Enter a positive rate for ${missingRate.label}.`,
+        'Enter at least one positive rate.',
+        { variant: 'warning' },
+      );
+      return;
+    }
+    if (invalidRate) {
+      showAlert(
+        'Invalid rate',
+        `Enter a positive rate up to 1,000,000,000 for ${invalidRate.field.label}.`,
         { variant: 'warning' },
       );
       return;
@@ -498,6 +521,7 @@ export default function DailyGoldRate({ onBack }: Props) {
     const makingCharge = Number(form.making_charge_value);
     const wastage = Number(form.wastage_percentage);
     if (
+      !form.making_charge_value.trim() ||
       !Number.isFinite(makingCharge) ||
       makingCharge < 0 ||
       makingCharge > 10000000
@@ -509,7 +533,12 @@ export default function DailyGoldRate({ onBack }: Props) {
       );
       return;
     }
-    if (!Number.isFinite(wastage) || wastage < 0 || wastage > 100) {
+    if (
+      !form.wastage_percentage.trim() ||
+      !Number.isFinite(wastage) ||
+      wastage < 0 ||
+      wastage > 100
+    ) {
       showAlert(
         'Invalid wastage',
         'Wastage percentage must be between 0 and 100.',
@@ -534,12 +563,12 @@ export default function DailyGoldRate({ onBack }: Props) {
                   ...form,
                   making_charge_value: makingCharge,
                   wastage_percentage: wastage,
-                  rates: Object.fromEntries(
-                    Object.entries(form.rates).map(([key, value]) => [
-                      key,
-                      Number(value),
-                    ]),
-                  ),
+                  rates: enteredRates.map(({ field, value }) => ({
+                    metal_type: field.metal,
+                    purity: field.purity,
+                    rate_unit: field.unit,
+                    rate_per_unit: value,
+                  })),
                 };
                 const draftResponse = form.id
                   ? await api.put<RateBatch>(`/gold-rates/${form.id}`, {
@@ -547,7 +576,10 @@ export default function DailyGoldRate({ onBack }: Props) {
                       expected_version: form.expected_version,
                     })
                   : await api.post<RateBatch>('/gold-rates', payload);
-                setForm({ ...formFromBatch(draftResponse.data), reason });
+                setForm({
+                  ...formFromBatch(draftResponse.data, rateFields),
+                  reason,
+                });
                 const activatedResponse = await api.post<
                   RateBatch & {
                     price_recalculation?: { updated?: number };
@@ -555,7 +587,7 @@ export default function DailyGoldRate({ onBack }: Props) {
                 >(`/gold-rates/${draftResponse.data.id}/activate`, { reason });
                 const updatedCount =
                   activatedResponse.data.price_recalculation?.updated;
-                setForm(blankForm());
+                setForm(blankForm(rateFields));
                 setFormOpen(false);
                 setReasonOption('');
                 await loadData();
@@ -648,7 +680,8 @@ export default function DailyGoldRate({ onBack }: Props) {
           </View>
           {current ? (
             <>
-              {RATE_METALS.map(metal => (
+              {Array.from(new Set(rateFields.map(field => field.metal))).map(
+                metal => (
                 <View
                   key={metal}
                   className="mt-4 border-t border-white/15 pt-3"
@@ -657,7 +690,7 @@ export default function DailyGoldRate({ onBack }: Props) {
                     {metal}
                   </Text>
                   <View className="flex-row flex-wrap gap-2">
-                    {RATE_FIELDS.filter(field => field.metal === metal).map(
+                    {rateFields.filter(field => field.metal === metal).map(
                       field => {
                         const rate = current.rates.find(
                           item =>
@@ -686,7 +719,8 @@ export default function DailyGoldRate({ onBack }: Props) {
                     )}
                   </View>
                 </View>
-              ))}
+                ),
+              )}
               <View className="mt-4 flex-row gap-2 border-t border-white/15 pt-3">
                 <View className="flex-1 rounded-xl bg-white/10 p-3">
                   <Text className="text-[10px] font-semibold text-[#DCE8E4]">
@@ -711,6 +745,17 @@ export default function DailyGoldRate({ onBack }: Props) {
                 </View>
               </View>
             </>
+          ) : null}
+          {current ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => editBatch(current)}
+              className="mt-4 self-start rounded-xl bg-white px-4 py-2.5"
+            >
+              <Text className="text-sm font-bold text-[#07564B]">
+                Edit active rates
+              </Text>
+            </Pressable>
           ) : null}
         </View>
 
@@ -1054,9 +1099,30 @@ export default function DailyGoldRate({ onBack }: Props) {
                 Metal & diamond prices
               </Text>
               <Text className="mb-4 text-xs leading-5 text-[#6B7E76]">
-                Enter a positive price for every listed purity.
+                Leave unused purities blank. Enter at least one positive price.
               </Text>
-              {RATE_METALS.map(metal => (
+              {onAddMetal ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setFormOpen(false);
+                    onAddMetal();
+                  }}
+                  className="mb-4 self-start rounded-xl border border-[#B7D6C8] px-3 py-2"
+                >
+                  <Text className="text-xs font-bold text-[#07564B]">
+                    Add Metal Type
+                  </Text>
+                </Pressable>
+              ) : null}
+              {rateFields.length === 0 ? (
+                <Text className="mb-3 text-sm text-[#B42332]">
+                  No active metal purities are configured. Add a metal and purity
+                  before setting rates.
+                </Text>
+              ) : null}
+              {Array.from(new Set(rateFields.map(field => field.metal))).map(
+                metal => (
                 <View
                   key={metal}
                   className="mb-4 border-t border-[#F1F2EE] pt-4 first:border-t-0 first:pt-0"
@@ -1064,7 +1130,7 @@ export default function DailyGoldRate({ onBack }: Props) {
                   <Text className="mb-3 font-extrabold text-[#07564B]">
                     {metal}
                   </Text>
-                  {RATE_FIELDS.filter(field => field.metal === metal).map(
+                  {rateFields.filter(field => field.metal === metal).map(
                     field => (
                       <Field
                         key={field.key}
@@ -1075,12 +1141,12 @@ export default function DailyGoldRate({ onBack }: Props) {
                         onChangeText={value => setRate(field.key, value)}
                         keyboardType="decimal-pad"
                         placeholder="Enter price"
-                        required
                       />
                     ),
                   )}
                 </View>
-              ))}
+                ),
+              )}
             </View>
 
             <View className="mb-4 rounded-2xl bg-white p-4">
@@ -1154,6 +1220,7 @@ export default function DailyGoldRate({ onBack }: Props) {
             </Pressable>
             <Pressable
               accessibilityRole="button"
+              testID="daily-rate-save-activate"
               disabled={saving}
               onPress={saveAndActivate}
               className="min-h-12 flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-[#07564B] disabled:opacity-50"

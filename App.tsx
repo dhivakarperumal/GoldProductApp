@@ -1056,7 +1056,11 @@ function AppContent() {
             visited={visitedAdminScreens.has('More:dailyRates')}
             active={activeAdminScreen === 'More:dailyRates'}
           >
-            <DailyGoldRate onBack={() => navigateAdminMore('home')} />
+            <DailyGoldRate
+              onBack={() => navigateAdminMore('home')}
+              onAddMetal={() => navigateAdminMore('metals')}
+              active={activeAdminScreen === 'More:dailyRates'}
+            />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-receiptSettings"
