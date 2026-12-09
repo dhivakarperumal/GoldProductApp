@@ -80,6 +80,9 @@ test('loads, adds, edits, and changes the status of product names', async () => 
     renderer.root.findByProps({ accessibilityLabel: 'Deactivate Gold Necklace' }),
   ).toBeDefined();
 
+  act(() => {
+    renderer.root.findByProps({ accessibilityLabel: 'Open add product name form' }).props.onPress();
+  });
   mockPost.mockResolvedValue({
     data: {
       id: 2,

@@ -62,6 +62,7 @@ module.exports = {
   PackageCheck: MockIcon,
   Pencil: MockIcon,
   Plus: MockIcon,
+  Power: MockIcon,
   Printer: MockIcon,
   RefreshCw: MockIcon,
   Receipt: MockIcon,
