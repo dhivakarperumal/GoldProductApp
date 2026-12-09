@@ -1,11 +1,10 @@
 import { fs } from 'react-native-blob-util';
 import { generatePDF } from 'react-native-html-to-pdf';
-import {
-  errorCodes,
-  isErrorWithCode,
-  saveDocuments,
-} from '@react-native-documents/picker';
 import type { LucideIcon } from 'lucide-react-native';
+export {
+  isDocumentSaveCancelled,
+  saveFileToDevice as saveReportFileToDevice,
+} from '../../utils/saveFileToDevice';
 import {
   BadgeCheck,
   Banknote,
@@ -387,28 +386,6 @@ export async function createAdminReportBundleCsvFile(
   const contents = `\uFEFF${createAdminReportBundleCsv(bundle).replace(/\r?\n/g, '\r\n')}`;
   await fs.writeFile(filePath, contents, 'utf8');
   return { filePath, fileName };
-}
-
-export async function saveReportFileToDevice(
-  filePath: string,
-  fileName: string,
-  mimeType: string,
-): Promise<string> {
-  const sourceUri = filePath.startsWith('file://') ? filePath : `file://${filePath}`;
-  const [savedFile] = await saveDocuments({
-    sourceUris: [encodeURI(sourceUri)],
-    mimeType,
-    fileName,
-    copy: true,
-  });
-  if (!savedFile?.uri || savedFile.error) {
-    throw new Error(savedFile?.error || 'The file could not be saved to the selected location.');
-  }
-  return savedFile.name || fileName;
-}
-
-export function isDocumentSaveCancelled(error: unknown): boolean {
-  return isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED;
 }
 
 function escapeHtml(value: unknown): string {

@@ -45,6 +45,10 @@ import {
   parseProductNamesWorkbook,
   type ProductNameSpreadsheetRow,
 } from './productNamesSpreadsheet';
+import {
+  isDocumentSaveCancelled,
+  saveFileToDevice,
+} from '../../utils/saveFileToDevice';
 
 type ProductName = {
   id: number | string;
@@ -245,21 +249,24 @@ export default function ProductNames({ onBack }: Props) {
         : 'product-names-template.xlsx';
       const path = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${fileName}`;
       await ReactNativeBlobUtil.fs.writeFile(path, contents, 'base64');
-      const { default: Share } = await import('react-native-share');
-      await Share.open({
-        title: includeSavedNames ? 'Product Names' : 'Product Names Template',
-        subject: includeSavedNames ? 'Product Names' : 'Product Names Template',
-        url: `file://${path}`,
-        type: EXCEL_CONTENT_TYPE,
-        filename: fileName,
-        failOnCancel: false,
-      });
-    } catch (exportError) {
-      showAlert(
-        'Could not create Excel file',
-        inventoryError(exportError),
-        { variant: 'error' },
+      const savedFileName = await saveFileToDevice(
+        path,
+        fileName,
+        EXCEL_CONTENT_TYPE,
       );
+      showAlert(
+        'Excel file saved',
+        `${savedFileName} was saved to your selected location.`,
+        { variant: 'success' },
+      );
+    } catch (exportError) {
+      if (!isDocumentSaveCancelled(exportError)) {
+        showAlert(
+          'Could not save Excel file',
+          inventoryError(exportError),
+          { variant: 'error' },
+        );
+      }
     } finally {
       setExporting(false);
     }

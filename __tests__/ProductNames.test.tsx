@@ -13,6 +13,7 @@ const mockPick = jest.fn();
 const mockKeepLocalCopy = jest.fn();
 const mockReadFile = jest.fn();
 const mockStat = jest.fn();
+const mockSaveDocuments = jest.fn();
 
 jest.mock('../src/api', () => ({
   __esModule: true,
@@ -32,6 +33,7 @@ jest.mock('@react-native-documents/picker', () => ({
     'code' in error,
   keepLocalCopy: (...args: unknown[]) => mockKeepLocalCopy(...args),
   pick: (...args: unknown[]) => mockPick(...args),
+  saveDocuments: (...args: unknown[]) => mockSaveDocuments(...args),
   types: { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
 }));
 
@@ -74,6 +76,9 @@ beforeEach(() => {
   mockReadFile.mockReset();
   mockStat.mockReset();
   mockStat.mockResolvedValue({ size: '100' });
+  mockSaveDocuments.mockReset().mockResolvedValue([
+    { uri: 'content://saved/product-names.xlsx', name: 'product-names.xlsx', error: null },
+  ]);
 });
 
 test('opens Product Names from the products FAB menu', () => {
@@ -326,6 +331,46 @@ test('reports server duplicates and individual partial-import failures', async (
   expect(alertText).toContain('Import completed with errors');
   expect(alertText).toContain('1 duplicate(s) skipped');
   expect(alertText).toContain('Rejected product (Server rejected this name)');
+  act(() => renderer.unmount());
+});
+
+test('saves both the product names export and template to a device location', async () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <ProductNames onBack={jest.fn()} />
+      </CustomAlertProvider>,
+    );
+  });
+  await act(async () => {});
+
+  await act(async () => {
+    await renderer.root
+      .findByProps({ testID: 'product-names-export' })
+      .props.onPress();
+  });
+  await act(async () => {
+    await renderer.root
+      .findByProps({ testID: 'product-names-template' })
+      .props.onPress();
+  });
+
+  expect(mockSaveDocuments).toHaveBeenNthCalledWith(1, {
+    sourceUris: ['file:///cache/product-names.xlsx'],
+    mimeType:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    fileName: 'product-names.xlsx',
+    copy: true,
+  });
+  expect(mockSaveDocuments).toHaveBeenNthCalledWith(2, {
+    sourceUris: ['file:///cache/product-names-template.xlsx'],
+    mimeType:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    fileName: 'product-names-template.xlsx',
+    copy: true,
+  });
   act(() => renderer.unmount());
 });
 
