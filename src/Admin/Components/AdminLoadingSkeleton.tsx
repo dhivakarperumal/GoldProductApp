@@ -8,6 +8,7 @@ type SkeletonVariant =
   | 'products'
   | 'productNames'
   | 'customerProducts'
+  | 'customerDirectory'
   | 'customerProductDetail'
   | 'customerDetails'
   | 'detail'
@@ -110,6 +111,38 @@ function ProductNameRowCard({ opacity }: { opacity: Animated.Value }) {
       <View className="ml-2 w-[104px] shrink-0 items-end justify-between py-0.5">
         <SkeletonBlock opacity={opacity} className="h-8 w-8 rounded-lg" />
         <SkeletonBlock opacity={opacity} className="mt-2 h-8 w-full rounded-lg" />
+      </View>
+    </View>
+  );
+}
+
+function CustomerDirectoryCardSkeleton({ opacity }: { opacity: Animated.Value }) {
+  return (
+    <View className="mb-3 overflow-hidden rounded-2xl border border-[#DDE8E1] bg-white">
+      <View className="flex-row items-center bg-[#F1F7F3] p-3">
+        <SkeletonBlock opacity={opacity} className="mr-3 h-12 w-12 rounded-full" />
+        <View className="mr-2 flex-1">
+          <SkeletonBlock opacity={opacity} className="h-4 w-3/4" />
+          <SkeletonBlock opacity={opacity} className="mt-2 h-3 w-1/2" />
+        </View>
+        <View className="items-end rounded-xl border border-[#E8D596] bg-white px-2.5 py-1.5">
+          <SkeletonBlock opacity={opacity} className="h-2 w-14" />
+          <SkeletonBlock opacity={opacity} className="mt-1 h-3 w-20" />
+        </View>
+      </View>
+      <View className="p-3">
+        <SkeletonBlock opacity={opacity} className="mb-3 h-3 w-2/3" />
+        <View className="flex-row gap-2">
+          <SkeletonBlock opacity={opacity} className="h-6 w-24 rounded-full" />
+          <SkeletonBlock opacity={opacity} className="h-6 w-20 rounded-full" />
+        </View>
+        <View className="mt-3 flex-row items-center justify-between border-t border-[#E6E9E3] pt-3">
+          <View>
+            <SkeletonBlock opacity={opacity} className="h-3 w-16" />
+            <SkeletonBlock opacity={opacity} className="mt-1 h-2 w-20" />
+          </View>
+          <SkeletonBlock opacity={opacity} className="h-10 w-28 rounded-xl" />
+        </View>
       </View>
     </View>
   );
@@ -278,7 +311,9 @@ export default function AdminLoadingSkeleton({
     <View
       accessible
       accessibilityLabel={
-        variant === 'customerProducts'
+        variant === 'customerDirectory'
+          ? 'Loading customer directory'
+          : variant === 'customerProducts'
           ? 'Loading customer products'
           : variant === 'customerProductDetail'
             ? 'Loading customer product details'
@@ -291,6 +326,8 @@ export default function AdminLoadingSkeleton({
           ? 'products-loading-skeleton'
           : variant === 'productNames'
             ? 'product-names-loading-skeleton'
+          : variant === 'customerDirectory'
+            ? 'user-management-loading-skeleton'
           : variant === 'customerProducts'
             ? 'customer-products-loading-skeleton'
             : variant === 'customerProductDetail'
@@ -322,6 +359,41 @@ export default function AdminLoadingSkeleton({
           </View>
           {placeholders.slice(0, 2).map(index => (
             <ListCard key={index} opacity={opacity} />
+          ))}
+        </>
+      ) : variant === 'customerDirectory' ? (
+        <>
+          <View
+            testID="user-management-loading-metrics"
+            className="mb-4 flex-row flex-wrap gap-3">
+            {[0, 1, 2, 3, 4, 5].map(index => (
+              <View
+                key={index}
+                className="min-h-[104px] flex-1 basis-[45%] justify-between rounded-[20px] border border-[#E8D596] bg-[#F2F0E7] p-3">
+                <View className="flex-row items-center">
+                  <SkeletonBlock opacity={opacity} className="mr-2 h-10 w-10 rounded-full" />
+                  <View className="flex-1">
+                    <SkeletonBlock opacity={opacity} className="h-3 w-3/4" />
+                    <SkeletonBlock opacity={opacity} className="mt-2 h-5 w-1/2" />
+                  </View>
+                </View>
+                <SkeletonBlock opacity={opacity} className="mt-3 h-4 w-3/4 rounded-full" />
+              </View>
+            ))}
+          </View>
+          <View
+            testID="user-management-loading-search"
+            className="mb-4 h-12 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4 shadow-sm">
+            <SkeletonBlock opacity={opacity} className="h-4 w-4 rounded-full" />
+            <SkeletonBlock opacity={opacity} className="ml-3 h-4 flex-1" />
+            <SkeletonBlock opacity={opacity} className="ml-2 h-10 w-10 rounded-xl" />
+          </View>
+          <View className="mb-3 flex-row items-center justify-between">
+            <SkeletonBlock opacity={opacity} className="h-5 w-32" />
+            <SkeletonBlock opacity={opacity} className="h-3 w-20" />
+          </View>
+          {placeholders.slice(0, 3).map(index => (
+            <CustomerDirectoryCardSkeleton key={index} opacity={opacity} />
           ))}
         </>
       ) : variant === 'grid' ? (

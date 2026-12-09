@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react-native';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
+import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import FilterBottomSheet, {
   FilterChipGroup,
   FilterSearchBar,
@@ -433,6 +433,14 @@ export default function UserManagement({ onBack }: { onBack: () => void }) {
               tintColor="#07564B"
             />
           }>
+          {loading && uniqueCustomers.length === 0 ? (
+            <AdminLoadingSkeleton
+              variant="customerDirectory"
+              count={3}
+              className="w-full"
+            />
+          ) : (
+            <>
           <DashboardMetricGrid
             metrics={[
               ...CATEGORY_OPTIONS.map(({ key, label, icon }) => ({
@@ -541,12 +549,7 @@ export default function UserManagement({ onBack }: { onBack: () => void }) {
             </Text>
             <Text className="text-xs text-[#6B7E76]">{filteredCustomers.length} customers</Text>
           </View>
-          {loading && uniqueCustomers.length === 0 ? (
-            <View className="items-center rounded-2xl border border-[#E6E9E3] bg-white py-10">
-              <ActivityIndicator color="#07564B" />
-              <Text className="mt-3 text-sm text-[#6B7E76]">Loading customer directory...</Text>
-            </View>
-          ) : visibleCustomers.length ? (
+          {visibleCustomers.length ? (
             visibleCustomers.map((customer, index) => {
               const customerSources = SOURCE_KEYS.filter(source => customer.sources[source]);
               return (
@@ -648,6 +651,8 @@ export default function UserManagement({ onBack }: { onBack: () => void }) {
               </Pressable>
             </View>
           </View>
+            </>
+          )}
         </ScrollView>
       )}
     </View>

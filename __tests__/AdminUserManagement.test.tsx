@@ -70,3 +70,17 @@ test('aggregates customer records from all sources and opens their details', asy
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Take Order Customers')).toBe(true);
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Billing Customers')).toBe(true);
 });
+
+test('shows a customer-directory skeleton instead of a spinner while loading', () => {
+  mockGet.mockImplementation(() => new Promise(() => {}));
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(<UserManagement onBack={jest.fn()} />);
+  });
+
+  expect(renderer.root.findByProps({ testID: 'user-management-loading-skeleton' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'user-management-loading-metrics' })).toBeDefined();
+  expect(renderer.root.findByProps({ testID: 'user-management-loading-search' })).toBeDefined();
+  act(() => renderer.unmount());
+});
