@@ -98,6 +98,14 @@ test('aggregates customer records from all sources and opens their details', asy
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'LN-012')).toBe(true);
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Pending Amount')).toBe(true);
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === '₹1,000')).toBe(true);
+
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'admin-user-management-detail-tab-overview' }).props.onPress();
+  });
+  act(() => {
+    renderer.root.findByProps({ accessibilityLabel: 'Open Take Order, 1 records' }).props.onPress();
+  });
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Order Summary')).toBe(true);
 });
 
 test('shows a customer-directory skeleton instead of a spinner while loading', () => {

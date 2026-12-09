@@ -13,9 +13,17 @@ import {
   CircleDollarSign,
   CheckCircle2,
   Clock3,
+  ArrowRight,
+  BadgeCheck,
+  CalendarDays,
+  CreditCard,
   Eye,
   FileText,
   Gem,
+  History,
+  Mail,
+  Phone,
+  ReceiptText,
   ShoppingBag,
   UsersRound,
 } from 'lucide-react-native';
@@ -711,6 +719,17 @@ function isLoanOverdue(loan: LoanRecord, today = new Date()): boolean {
     && dueDate < localDateKey(today);
 }
 
+function statusColors(status: string): { background: string; foreground: string } {
+  const normalized = status.toLowerCase();
+  if (['completed', 'paid', 'released', 'delivered'].some(value => normalized.includes(value))) {
+    return { background: '#E8F5EC', foreground: '#247447' };
+  }
+  if (['cancel', 'overdue', 'failed'].some(value => normalized.includes(value))) {
+    return { background: '#FFF0ED', foreground: '#B54A37' };
+  }
+  return { background: '#FFF6E5', foreground: '#A56A00' };
+}
+
 function CustomerDetails({ customer }: { customer: Customer }) {
   const [activeTab, setActiveTab] = useState<DetailTab>('overview');
   const [loanState, setLoanState] = useState<{
@@ -813,31 +832,98 @@ function CustomerDetails({ customer }: { customer: Customer }) {
         { id: 'customer-loan-complete', label: 'Completed Loans', value: loanLoading ? '…' : loanError ? '—' : loanTotals.completed, icon: CheckCircle2, palette: 'completed_loans' as const, trend: 'Loans released or completed' },
       ];
 
-  const renderRecords = (records: RecordEntry[], source: 'orders' | 'bills') => (
-    records.length ? records.map((record, index) => (
-      <View key={`${record.record}-${index}`} className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-        <View className="flex-row items-start justify-between">
-          <View className="mr-3 flex-1">
-            <Text className="text-sm font-extrabold text-[#173F35]">{record.record}</Text>
-            <Text className="mt-1 text-xs text-[#6B7E76]">{formatDate(record.date)}</Text>
+  const renderRecords = (records: RecordEntry[], source: 'orders' | 'bills') => {
+    const Icon = source === 'orders' ? ShoppingBag : ReceiptText;
+    const accent = source === 'orders' ? '#9B2F72' : '#087C82';
+    const softAccent = source === 'orders' ? '#FFF4FA' : '#EFFAFA';
+    const paidLabel = source === 'orders' ? 'Paid so far' : 'Amount paid';
+    return records.length ? records.map((record, index) => {
+      const stateColors = statusColors(record.status);
+      const paidPercent = record.totalAmount > 0
+        ? Math.min(100, Math.max(0, record.paidAmount / record.totalAmount * 100))
+        : 0;
+      return (
+        <View
+          key={`${record.record}-${index}`}
+          className="mb-3 overflow-hidden rounded-[22px] border border-[#E5EAE5] bg-white">
+          <View className="p-4">
+            <View className="flex-row items-center">
+              <View
+                className="mr-3 h-11 w-11 items-center justify-center rounded-2xl"
+                style={{ backgroundColor: softAccent }}>
+                <Icon size={20} color={accent} strokeWidth={2.2} />
+              </View>
+              <View className="mr-2 flex-1">
+                <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">{record.record}</Text>
+                <View className="mt-1 flex-row items-center">
+                  <CalendarDays size={12} color="#82918B" />
+                  <Text className="ml-1 text-xs text-[#718078]">{formatDate(record.date)}</Text>
+                </View>
+              </View>
+              <View className="max-w-[108px] rounded-full px-2.5 py-1" style={{ backgroundColor: stateColors.background }}>
+                <Text numberOfLines={1} className="text-[10px] font-extrabold" style={{ color: stateColors.foreground }}>
+                  {record.status}
+                </Text>
+              </View>
+            </View>
+
+            <View className="mt-4 rounded-2xl px-3.5 py-3" style={{ backgroundColor: softAccent }}>
+              <Text className="text-[10px] font-bold uppercase tracking-wide text-[#718078]">
+                {source === 'orders' ? 'Order total' : 'Invoice total'}
+              </Text>
+              <Text className="mt-1 text-xl font-black text-[#173F35]">{formatAmount(record.totalAmount)}</Text>
+            </View>
+
+            <View className="mt-3 flex-row">
+              <View className="mr-2 flex-1 rounded-xl bg-[#F3F8F4] p-3">
+                <Text className="text-[10px] font-semibold text-[#718078]">{paidLabel}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit className="mt-1 text-sm font-extrabold text-[#247447]">
+                  {formatAmount(record.paidAmount)}
+                </Text>
+              </View>
+              <View className="flex-1 rounded-xl bg-[#FFF7EC] p-3">
+                <Text className="text-[10px] font-semibold text-[#718078]">Balance due</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit className="mt-1 text-sm font-extrabold text-[#A56A00]">
+                  {formatAmount(record.balanceDue)}
+                </Text>
+              </View>
+            </View>
+
+            <View className="mt-3">
+              <View className="mb-1.5 flex-row items-center justify-between">
+                <Text className="text-[10px] font-semibold text-[#718078]">Payment progress</Text>
+                <Text className="text-[10px] font-extrabold" style={{ color: accent }}>{Math.round(paidPercent)}%</Text>
+              </View>
+              <View className="h-1.5 overflow-hidden rounded-full bg-[#E9EEEA]">
+                <View
+                  className="h-full rounded-full"
+                  style={{ width: `${paidPercent}%`, backgroundColor: accent }}
+                />
+              </View>
+            </View>
+            {source === 'bills' && record.paymentType ? (
+              <View className="mt-3 flex-row items-center self-start rounded-full bg-[#F3F6F4] px-2.5 py-1.5">
+                <CreditCard size={12} color="#52645F" />
+                <Text className="ml-1.5 text-[10px] font-semibold text-[#52645F]">{record.paymentType}</Text>
+              </View>
+            ) : null}
           </View>
-          <Text className="rounded-full bg-[#EAF3EF] px-2.5 py-1 text-[10px] font-bold text-[#07564B]">{record.status}</Text>
         </View>
-        <View className="mt-3 flex-row flex-wrap">
-          <Text className="mr-3 text-xs text-[#52645F]">Total {formatAmount(record.totalAmount)}</Text>
-          <Text className="mr-3 text-xs text-[#52645F]">Paid {formatAmount(record.paidAmount)}</Text>
-          <Text className="text-xs text-[#52645F]">Due {formatAmount(record.balanceDue)}</Text>
+      );
+    }) : (
+      <View className="items-center rounded-[22px] border border-dashed border-[#CDD7D0] bg-white px-5 py-7">
+        <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl" style={{ backgroundColor: softAccent }}>
+          <Icon size={21} color={accent} />
         </View>
-        {source === 'bills' && record.paymentType ? (
-          <Text className="mt-2 text-xs text-[#6B7E76]">Payment: {record.paymentType}</Text>
-        ) : null}
+        <Text className="text-center text-sm font-bold text-[#173F35]">
+          No {source === 'orders' ? 'take orders' : 'bills'} yet
+        </Text>
+        <Text className="mt-1 text-center text-xs text-[#718078]">
+          Customer {source === 'orders' ? 'orders' : 'billing'} will appear here.
+        </Text>
       </View>
-    )) : (
-      <View className="rounded-2xl border border-dashed border-[#CDD7D0] bg-white p-5">
-        <Text className="text-center text-sm font-semibold text-[#52645F]">No {source === 'orders' ? 'take orders' : 'bills'} found for this customer.</Text>
-      </View>
-    )
-  );
+    );
+  };
 
   return (
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 pt-3">
@@ -887,34 +973,124 @@ function CustomerDetails({ customer }: { customer: Customer }) {
 
       {activeTab === 'overview' ? (
         <>
-          <View className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-            <Text className="mb-3 text-base font-extrabold text-[#173F35]">Contact Information</Text>
-            <Text className="text-sm text-[#52645F]">Phone: {customer.phone || 'Not available'}</Text>
-            <Text className="mt-1 text-sm text-[#52645F]">Email: {customer.email || 'Not available'}</Text>
-            <Text className="mt-1 text-xs text-[#6B7E76]">Latest activity: {formatDate(customer.date)}</Text>
+          <View className="mb-3 rounded-[22px] border border-[#E3EAE4] bg-white p-4 shadow-sm">
+            <View className="flex-row items-center">
+              <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-[#E8F5EC]">
+                <UsersRound size={20} color="#247447" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-base font-extrabold text-[#173F35]">Contact Information</Text>
+                <Text className="mt-0.5 text-xs text-[#718078]">{customer.name || 'Customer profile'}</Text>
+              </View>
+              <View className="rounded-full bg-[#F0F6F1] px-2.5 py-1">
+                <Text className="text-[9px] font-extrabold uppercase text-[#247447]">Customer</Text>
+              </View>
+            </View>
+            <View className="mt-4">
+              <View className="mb-2 flex-row items-center rounded-2xl bg-[#F7F9F7] p-3">
+                <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-white">
+                  <Phone size={16} color="#08785A" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-[10px] font-semibold uppercase text-[#82918B]">Mobile number</Text>
+                  <Text className="mt-0.5 text-sm font-bold text-[#344C43]">{customer.phone || 'Not available'}</Text>
+                </View>
+              </View>
+              <View className="mb-2 flex-row items-center rounded-2xl bg-[#F7F9F7] p-3">
+                <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-white">
+                  <Mail size={16} color="#18729A" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-[10px] font-semibold uppercase text-[#82918B]">Email address</Text>
+                  <Text numberOfLines={1} className="mt-0.5 text-sm font-bold text-[#344C43]">{customer.email || 'Not available'}</Text>
+                </View>
+              </View>
+              <View className="flex-row items-center rounded-2xl bg-[#F7F9F7] p-3">
+                <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-white">
+                  <CalendarDays size={16} color="#9B2F72" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-[10px] font-semibold uppercase text-[#82918B]">Latest activity</Text>
+                  <Text className="mt-0.5 text-sm font-bold text-[#344C43]">{formatDate(customer.date)}</Text>
+                </View>
+              </View>
+            </View>
           </View>
           {customer.sources.users?.length ? (
-            <View className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-              <Text className="mb-2 text-base font-extrabold text-[#173F35]">Account Activity</Text>
+            <View className="mb-3 rounded-[22px] border border-[#E3EAE4] bg-white p-4 shadow-sm">
+              <View className="mb-4 flex-row items-center">
+                <View className="mr-3 h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF6E5]">
+                  <History size={19} color="#A56A00" />
+                </View>
+                <View>
+                  <Text className="text-base font-extrabold text-[#173F35]">Account Activity</Text>
+                  <Text className="mt-0.5 text-xs text-[#718078]">Registration and profile updates</Text>
+                </View>
+              </View>
               {customer.sources.users.map((record, index) => (
-                <Text key={`${record.record}-${index}`} className="text-xs leading-5 text-[#52645F]">
-                  {record.createdBy ? `Created by ${record.createdBy}` : 'Registered account'}
-                  {record.updatedBy ? ` · Updated by ${record.updatedBy}` : ''}
-                </Text>
+                <View key={`${record.record}-${index}`} className="flex-row">
+                  <View className="mr-3 items-center">
+                    <View className="h-8 w-8 items-center justify-center rounded-full bg-[#E8F5EC]">
+                      <BadgeCheck size={17} color="#247447" />
+                    </View>
+                    {index < customer.sources.users!.length - 1 ? (
+                      <View className="my-1 min-h-5 w-px flex-1 bg-[#DDE9E0]" />
+                    ) : null}
+                  </View>
+                  <View className="flex-1 pb-4">
+                    <Text className="text-sm font-bold text-[#344C43]">
+                      {record.createdBy ? `Created by ${record.createdBy}` : 'Registered account'}
+                    </Text>
+                    {record.updatedBy ? (
+                      <Text className="mt-1 text-xs text-[#718078]">Last updated by {record.updatedBy}</Text>
+                    ) : null}
+                    <Text className="mt-1 text-[10px] font-medium text-[#82918B]">{formatDate(record.date)}</Text>
+                  </View>
+                </View>
               ))}
             </View>
           ) : null}
-          <View className="rounded-2xl border border-[#E6E9E3] bg-white p-4">
-            <Text className="mb-3 text-base font-extrabold text-[#173F35]">Connected Records</Text>
+          <View className="rounded-[22px] border border-[#E3EAE4] bg-white p-4 shadow-sm">
+            <View className="mb-3 flex-row items-center">
+              <View className="mr-3 h-10 w-10 items-center justify-center rounded-2xl bg-[#F0F3FA]">
+                <FileText size={18} color="#53638A" />
+              </View>
+              <View>
+                <Text className="text-base font-extrabold text-[#173F35]">Connected Records</Text>
+                <Text className="mt-0.5 text-xs text-[#718078]">Open a section to see customer activity</Text>
+              </View>
+            </View>
             {DETAIL_TABS.filter(tab => tab.source).map(tab => {
               const count = tab.source === 'loans'
                 ? (customer.sources.loans || []).length
                 : (customer.sources[tab.source!] || []).length;
+              const Icon = tab.icon;
+              const colors = tab.key === 'loans'
+                ? { background: '#FFF8E8', foreground: '#A56A00' }
+                : tab.key === 'orders'
+                  ? { background: '#FFF4FA', foreground: '#9B2F72' }
+                  : { background: '#EFFAFA', foreground: '#087C82' };
               return (
-                <View key={tab.key} className="flex-row items-center justify-between border-t border-[#EEF0EC] py-2.5">
-                  <Text className="text-sm text-[#52645F]">{tab.label}</Text>
-                  <Text className="text-sm font-extrabold text-[#07564B]">{count}</Text>
-                </View>
+                <Pressable
+                  key={tab.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${tab.label}, ${count} records`}
+                  onPress={() => setActiveTab(tab.key)}
+                  className="mb-2 flex-row items-center rounded-2xl border border-[#EEF1ED] bg-[#FBFCFA] p-3">
+                  <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl" style={{ backgroundColor: colors.background }}>
+                    <Icon size={17} color={colors.foreground} />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-sm font-bold text-[#344C43]">{tab.label}</Text>
+                    <Text className="mt-0.5 text-[10px] text-[#82918B]">
+                      {count ? `${count} linked ${count === 1 ? 'record' : 'records'}` : 'No records yet'}
+                    </Text>
+                  </View>
+                  <View className="mr-2 rounded-full bg-white px-2.5 py-1">
+                    <Text className="text-xs font-extrabold text-[#344C43]">{count}</Text>
+                  </View>
+                  <ArrowRight size={16} color="#82918B" />
+                </Pressable>
               );
             })}
           </View>
@@ -923,34 +1099,86 @@ function CustomerDetails({ customer }: { customer: Customer }) {
         loanLoading ? (
           <AdminLoadingSkeleton variant="list" count={3} className="w-full" />
         ) : loanError ? (
-          <View className="rounded-2xl border border-[#F0D0CC] bg-[#FFF6F4] p-4">
-            <Text className="text-sm font-bold text-[#A13D32]">Could not load loan history</Text>
-            <Text className="mt-1 text-xs text-[#7D514B]">{loanError}</Text>
+          <View className="rounded-[22px] border border-[#F0D0CC] bg-[#FFF6F4] p-5">
+            <View className="mb-2 h-10 w-10 items-center justify-center rounded-2xl bg-[#FFE8E3]">
+              <CircleAlert size={20} color="#A13D32" />
+            </View>
+            <Text className="text-sm font-extrabold text-[#A13D32]">Could not load loan history</Text>
+            <Text className="mt-1 text-xs leading-5 text-[#7D514B]">{loanError}</Text>
           </View>
         ) : !loanCustomerIds.length ? (
-          <View className="rounded-2xl border border-dashed border-[#CDD7D0] bg-white p-5">
-            <Text className="text-center text-sm font-semibold text-[#52645F]">No loan customer profile is linked to this customer.</Text>
+          <View className="items-center rounded-[22px] border border-dashed border-[#CDD7D0] bg-white px-5 py-7">
+            <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF8E8]">
+              <Gem size={21} color="#A56A00" />
+            </View>
+            <Text className="text-center text-sm font-bold text-[#173F35]">No loan profile linked</Text>
+            <Text className="mt-1 text-center text-xs leading-5 text-[#718078]">
+              A loan customer profile for this customer will appear here.
+            </Text>
           </View>
-        ) : loans.length ? loans.map((loan, index) => (
-          <View key={String(loan.id ?? index)} className="mb-3 rounded-2xl border border-[#E6E9E3] bg-white p-4">
-            <View className="flex-row items-start justify-between">
-              <View className="mr-3 flex-1">
-                <Text className="text-sm font-extrabold text-[#173F35]">{loan.loan_number || `Loan ${index + 1}`}</Text>
-                <Text className="mt-1 text-xs text-[#6B7E76]">Maturity: {formatDate(loan.maturity_date || '')}</Text>
+        ) : loans.length ? loans.map((loan, index) => {
+          const loanPrincipal = loanAmount(loan.principal_amount);
+          const loanPaid = loanAmount(loan.amount_paid);
+          const loanPending = loanAmount(loan.outstanding_principal ?? loan.principal_amount);
+          const paidPercent = loanPrincipal > 0 ? Math.min(100, loanPaid / loanPrincipal * 100) : 0;
+          const loanStatus = loan.loan_status || loan.release_status || 'Active';
+          const stateColors = statusColors(loanStatus);
+          return (
+            <View key={String(loan.id ?? index)} className="mb-3 overflow-hidden rounded-[22px] border border-[#E5EAE5] bg-white shadow-sm">
+              <View className="p-4">
+                <View className="flex-row items-center">
+                  <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-[#FFF8E8]">
+                    <Gem size={20} color="#A56A00" />
+                  </View>
+                  <View className="mr-2 flex-1">
+                    <Text numberOfLines={1} className="text-sm font-extrabold text-[#173F35]">{loan.loan_number || `Loan ${index + 1}`}</Text>
+                    <View className="mt-1 flex-row items-center">
+                      <CalendarDays size={12} color="#82918B" />
+                      <Text className="ml-1 text-xs text-[#718078]">Maturity {formatDate(loan.maturity_date || '')}</Text>
+                    </View>
+                  </View>
+                  <View className="max-w-[108px] rounded-full px-2.5 py-1" style={{ backgroundColor: stateColors.background }}>
+                    <Text numberOfLines={1} className="text-[10px] font-extrabold" style={{ color: stateColors.foreground }}>
+                      {loanStatus}
+                    </Text>
+                  </View>
+                </View>
+
+                <View className="mt-4 rounded-2xl bg-[#FFF9E9] p-3.5">
+                  <Text className="text-[10px] font-bold uppercase tracking-wide text-[#8C8061]">Principal amount</Text>
+                  <Text className="mt-1 text-xl font-black text-[#5D430A]">{formatAmount(loanPrincipal)}</Text>
+                </View>
+
+                <View className="mt-3">
+                  <View className="mb-1.5 flex-row items-center justify-between">
+                    <Text className="text-[10px] font-semibold text-[#718078]">Repayment progress</Text>
+                    <Text className="text-[10px] font-extrabold text-[#A56A00]">{Math.round(paidPercent)}% paid</Text>
+                  </View>
+                  <View className="h-1.5 overflow-hidden rounded-full bg-[#F1EBD9]">
+                    <View className="h-full rounded-full bg-[#D3A62B]" style={{ width: `${paidPercent}%` }} />
+                  </View>
+                </View>
+
+                <View className="mt-3 flex-row">
+                  <View className="mr-2 flex-1 rounded-xl bg-[#F3F8F4] p-3">
+                    <Text className="text-[10px] font-semibold text-[#718078]">Paid</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit className="mt-1 text-sm font-extrabold text-[#247447]">{formatAmount(loanPaid)}</Text>
+                  </View>
+                  <View className="flex-1 rounded-xl bg-[#FFF7EC] p-3">
+                    <Text className="text-[10px] font-semibold text-[#718078]">Pending</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit className="mt-1 text-sm font-extrabold text-[#A56A00]">{formatAmount(loanPending)}</Text>
+                  </View>
+                </View>
               </View>
-              <Text className="rounded-full bg-[#EAF3EF] px-2.5 py-1 text-[10px] font-bold text-[#07564B]">
-                {loan.loan_status || loan.release_status || 'Active'}
-              </Text>
             </View>
-            <View className="mt-3 flex-row flex-wrap">
-              <Text className="mr-3 text-xs text-[#52645F]">Principal {formatAmount(loanAmount(loan.principal_amount))}</Text>
-              <Text className="mr-3 text-xs text-[#52645F]">Paid {formatAmount(loanAmount(loan.amount_paid))}</Text>
-              <Text className="text-xs text-[#52645F]">Pending {formatAmount(loanAmount(loan.outstanding_principal ?? loan.principal_amount))}</Text>
+          );
+        }) : (
+          <View className="items-center rounded-[22px] border border-dashed border-[#CDD7D0] bg-white px-5 py-7">
+            <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF8E8]">
+              <Gem size={21} color="#A56A00" />
             </View>
-          </View>
-        )) : (
-          <View className="rounded-2xl border border-dashed border-[#CDD7D0] bg-white p-5">
-            <Text className="text-center text-sm font-semibold text-[#52645F]">No loan history found for this customer.</Text>
+            <Text className="text-center text-sm font-bold text-[#173F35]">No loan history yet</Text>
+            <Text className="mt-1 text-center text-xs text-[#718078]">Loan records will appear here.</Text>
           </View>
         )
       ) : renderRecords(activeTabDetails.source === 'bills' ? bills : orders, activeTabDetails.source === 'bills' ? 'bills' : 'orders')}
