@@ -36,17 +36,18 @@ test('aggregates customer records from all sources and opens their details', asy
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = ReactTestRenderer.create(<UserManagement onBack={jest.fn()} />);
-    await new Promise<void>(resolve => {
-      setImmediate(() => resolve());
-    });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
   });
 
   expect(mockGet).toHaveBeenCalledTimes(4);
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Asha Kumar')).toBe(true);
 
-  const viewButton = renderer.root.findByProps({
-    testID: 'admin-user-management-view-phone:9876543210',
-  });
+  const viewButton = renderer.root.findAllByProps({
+    accessibilityLabel: 'View details for Asha Kumar',
+  })[0];
+  expect(viewButton).toBeDefined();
   act(() => {
     viewButton?.props.onPress();
   });

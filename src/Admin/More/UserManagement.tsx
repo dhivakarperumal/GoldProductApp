@@ -285,9 +285,8 @@ function mergeCustomers(lists: Lists): Customer[] {
 }
 
 function belongsToCategory(customer: Customer, category: SourceKey): boolean {
-  return Boolean(customer.sources[category]) &&
-    !(category === 'orders' || category === 'bills') ? true :
-    Boolean(customer.sources[category]) && !Boolean(customer.sources.loans);
+  if (!customer.sources[category]) return false;
+  return category !== 'orders' && category !== 'bills' || !customer.sources.loans;
 }
 
 function formatDate(value: string): string {
