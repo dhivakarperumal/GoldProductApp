@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,10 +7,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Check, ChevronLeft, Pencil, Plus, Power, Search, Tag, X } from 'lucide-react-native';
-import Svg, { Path } from 'react-native-svg';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Check, Pencil, Plus, Power, Search, Tag, X } from 'lucide-react-native';
 import api from '../../api';
+import InnerHeader from '../../Components/InnerHeader';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import AdminLoadingSkeleton from '../Components/AdminLoadingSkeleton';
 import { inventoryError } from './inventory';
@@ -31,7 +27,6 @@ const EMPTY_FORM = { name_english: '', name_tamil: '' };
 
 export default function ProductNames({ onBack }: Props) {
   const { showAlert } = useCustomAlert();
-  const insets = useSafeAreaInsets();
   const [productNames, setProductNames] = useState<ProductName[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -39,7 +34,6 @@ export default function ProductNames({ onBack }: Props) {
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | string | null>(null);
-  const [formVisible, setFormVisible] = useState(false);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -76,7 +70,6 @@ export default function ProductNames({ onBack }: Props) {
   const resetForm = () => {
     setForm(EMPTY_FORM);
     setEditingId(null);
-    setFormVisible(false);
   };
 
   const saveProductName = async () => {
@@ -135,7 +128,6 @@ export default function ProductNames({ onBack }: Props) {
       name_english: item.name_english,
       name_tamil: item.name_tamil,
     });
-    setFormVisible(true);
   };
 
   const toggleProductNameStatus = async (item: ProductName) => {
@@ -160,56 +152,20 @@ export default function ProductNames({ onBack }: Props) {
   };
 
   return (
-    <View className="flex-1 bg-[#FFF5DE]">
-      <View
-        style={{ height: insets.top + 156, paddingTop: insets.top + 10 }}
-        className="relative justify-center bg-[#043D1C] px-5">
-        <View className="absolute -right-10 -top-20 h-52 w-52 rounded-full bg-[#075329]" />
-        <View className="absolute right-24 top-0 h-32 w-32 rounded-full bg-[#064821]" />
-        <View className="z-10 flex-row items-center">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to products"
-            onPress={onBack}
-            className="mr-4 h-14 w-14 items-center justify-center rounded-full border border-[#E6B52C] bg-[#06451F]">
-            <ChevronLeft size={29} color="#F1C232" />
-          </Pressable>
-          <View className="flex-1">
-            <Text className="text-xs font-extrabold uppercase tracking-[1.5px] text-[#F2C21B]">
-              Product Setup
-            </Text>
-            <Text className="mt-1 font-serif text-[25px] font-bold text-white">
-              Product Names
-            </Text>
-          </View>
-          <View className="rounded-full border border-[#E9BB38] bg-[#F5DB8C] px-4 py-2.5">
-            <Text className="text-base font-extrabold text-[#173F20]">
-              {productNames.length} Total
-            </Text>
-          </View>
-        </View>
-        <Svg
-          width="100%"
-          height={43}
-          viewBox="0 0 400 43"
-          preserveAspectRatio="none"
-          pointerEvents="none"
-          className="absolute bottom-0 left-0">
-          <Path
-            d="M0 26 C52 5 93 11 143 22 C202 35 257 1 312 8 C353 13 374 34 400 20 L400 43 L0 43 Z"
-            fill="#FFF5DE"
-            stroke="#E8B529"
-            strokeWidth={3}
-          />
-        </Svg>
-      </View>
+    <View className="flex-1 bg-[#F8F7F2]">
+      <InnerHeader
+        title="Product Names"
+        sectionLabel="Product Setup"
+        onBack={onBack}
+        backAccessibilityLabel="Back to products"
+      />
       {loading ? (
         <ScrollView contentContainerClassName="p-4">
           <AdminLoadingSkeleton variant="list" />
         </ScrollView>
       ) : (
         <ScrollView
-          contentContainerClassName="px-4 pb-8 pt-2"
+          contentContainerClassName="p-4 pb-8"
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
@@ -218,9 +174,105 @@ export default function ProductNames({ onBack }: Props) {
                 setRefreshing(true);
                 load();
               }}
-              tintColor="#075329"
+              tintColor="#07564B"
             />
           }>
+          <View className="mb-4 rounded-2xl bg-[#07564B] p-5">
+            <Text className="text-xs font-extrabold uppercase tracking-[2px] text-[#DDE9A4]">
+              Product setup
+            </Text>
+            <Text className="mt-1 text-xl font-extrabold text-white">
+              English and Tamil names
+            </Text>
+            <Text className="mt-2 text-sm leading-5 text-white/80">
+              Saved names are available when creating manual bills.
+            </Text>
+          </View>
+
+          <View className="mb-4 rounded-2xl border border-[#ECE7D8] bg-white p-4">
+            <View className="mb-4 flex-row items-center">
+              <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-[#EAF3EF]">
+                <Tag size={19} color="#07564B" />
+              </View>
+              <Text className="flex-1 text-base font-extrabold text-[#173F35]">
+                {editingId !== null ? 'Edit Product Name' : 'Add Product Name'}
+              </Text>
+            </View>
+            <Text className="mb-1 text-xs font-semibold text-[#52645F]">
+              Product Name (English)
+            </Text>
+            <TextInput
+              accessibilityLabel="Product name in English"
+              value={form.name_english}
+              onChangeText={value =>
+                setForm(current => ({ ...current, name_english: value }))
+              }
+              placeholder="Example: Gold Necklace"
+              placeholderTextColor="#9AA6A1"
+              maxLength={150}
+              className="mb-3 min-h-12 rounded-xl border border-[#DDE6E0] bg-white px-3 text-sm text-[#173F35]"
+            />
+            <Text className="mb-1 text-xs font-semibold text-[#52645F]">
+              Product Name (Tamil)
+            </Text>
+            <TextInput
+              accessibilityLabel="Product name in Tamil"
+              value={form.name_tamil}
+              onChangeText={value =>
+                setForm(current => ({ ...current, name_tamil: value }))
+              }
+              placeholder="Enter the Tamil product name"
+              placeholderTextColor="#9AA6A1"
+              maxLength={150}
+              className="mb-4 min-h-12 rounded-xl border border-[#DDE6E0] bg-white px-3 text-sm text-[#173F35]"
+            />
+            <View className="flex-row gap-2">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  editingId !== null ? 'Save product name changes' : 'Add product name'
+                }
+                disabled={saving}
+                onPress={saveProductName}
+                className="min-h-12 flex-1 flex-row items-center justify-center rounded-xl bg-[#07564B] px-4">
+                {editingId !== null ? (
+                  <Check size={18} color="white" />
+                ) : (
+                  <Plus size={18} color="white" />
+                )}
+                <Text className="ml-2 text-sm font-bold text-white">
+                  {saving
+                    ? 'Saving...'
+                    : editingId !== null
+                      ? 'Save Changes'
+                      : 'Add Name'}
+                </Text>
+              </Pressable>
+              {editingId !== null ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel editing product name"
+                  onPress={resetForm}
+                  className="min-h-12 flex-row items-center justify-center rounded-xl border border-[#DDE6E0] px-4">
+                  <X size={17} color="#52645F" />
+                  <Text className="ml-1 text-sm font-bold text-[#52645F]">Cancel</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+
+          <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D596] bg-white px-4">
+            <Search size={18} color="#A77B15" />
+            <TextInput
+              accessibilityLabel="Search product names"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search product names"
+              placeholderTextColor="#9AA6A1"
+              className="min-h-12 flex-1 px-3 text-sm text-[#173F35]"
+            />
+          </View>
+
           {error ? (
             <Text accessibilityRole="alert" className="mb-3 rounded-xl bg-[#FFF1F0] p-3 text-sm text-[#B42332]">
               {error}
@@ -232,23 +284,15 @@ export default function ProductNames({ onBack }: Props) {
               <View className="mr-3 h-12 w-1.5 rounded-full bg-[#075329]" />
               <View className="flex-1">
                 <Text className="font-serif text-[20px] font-bold text-[#123B20]">
-                Saved Product Names
+                  Saved Product Names
                 </Text>
                 <Text className="mt-0.5 text-sm text-[#4E4C45]">
                   Inactive names remain on existing bills.
                 </Text>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Open add product name form"
-                onPress={() => {
-                  setEditingId(null);
-                  setForm(EMPTY_FORM);
-                  setFormVisible(true);
-                }}
-                className="h-11 w-11 items-center justify-center rounded-full border border-[#E8B529] bg-[#FFF4D8]">
-                <Plus size={22} color="#075329" />
-              </Pressable>
+              <Text className="rounded-full bg-[#F5DB8C] px-3 py-2 text-xs font-bold text-[#173F20]">
+                {productNames.length} Total
+              </Text>
             </View>
 
             <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D7B5] bg-white/80 px-3">
@@ -347,97 +391,6 @@ export default function ProductNames({ onBack }: Props) {
           </View>
         </ScrollView>
       )}
-      <Modal
-        visible={formVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={resetForm}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          className="flex-1 justify-end bg-black/45">
-          <Pressable
-            accessibilityLabel="Close product name form"
-            onPress={resetForm}
-            className="flex-1"
-          />
-          <View className="rounded-t-[28px] border-t border-[#E8AA2B] bg-[#FFF8E8] px-5 pb-8 pt-4">
-            <View className="mb-5 flex-row items-center justify-between">
-              <View className="flex-row items-center">
-                <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-[#E7F1E5]">
-                  <Tag size={19} color="#075329" />
-                </View>
-                <Text className="font-serif text-lg font-bold text-[#103A20]">
-                  {editingId !== null ? 'Edit Product Name' : 'Add Product Name'}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close product name form"
-                onPress={resetForm}
-                className="h-10 w-10 items-center justify-center rounded-full bg-[#F2E8D1]">
-                <X size={20} color="#173F35" />
-              </Pressable>
-            </View>
-            <Text className="mb-1 text-xs font-semibold text-[#52645F]">
-              Product Name (English)
-            </Text>
-            <TextInput
-              accessibilityLabel="Product name in English"
-              value={form.name_english}
-              onChangeText={value =>
-                setForm(current => ({ ...current, name_english: value }))
-              }
-              placeholder="Example: Gold Necklace"
-              placeholderTextColor="#9AA6A1"
-              maxLength={150}
-              className="mb-3 min-h-12 rounded-xl border border-[#E4D6B8] bg-white px-3 text-sm text-[#173F35]"
-            />
-            <Text className="mb-1 text-xs font-semibold text-[#52645F]">
-              Product Name (Tamil)
-            </Text>
-            <TextInput
-              accessibilityLabel="Product name in Tamil"
-              value={form.name_tamil}
-              onChangeText={value =>
-                setForm(current => ({ ...current, name_tamil: value }))
-              }
-              placeholder="Enter the Tamil product name"
-              placeholderTextColor="#9AA6A1"
-              maxLength={150}
-              className="mb-4 min-h-12 rounded-xl border border-[#E4D6B8] bg-white px-3 text-sm text-[#173F35]"
-            />
-            <View className="flex-row gap-2">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={editingId !== null ? 'Save product name changes' : 'Add product name'}
-                disabled={saving}
-                onPress={saveProductName}
-                className="min-h-12 flex-1 flex-row items-center justify-center rounded-xl bg-[#075329] px-4">
-                {editingId !== null ? (
-                  <Check size={18} color="white" />
-                ) : (
-                  <Plus size={18} color="white" />
-                )}
-                <Text className="ml-2 text-sm font-bold text-white">
-                  {saving
-                    ? 'Saving...'
-                    : editingId !== null
-                      ? 'Save Changes'
-                      : 'Add Name'}
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cancel editing product name"
-                onPress={resetForm}
-                className="min-h-12 flex-row items-center justify-center rounded-xl border border-[#D7C8A8] px-4">
-                <X size={17} color="#52645F" />
-                <Text className="ml-1 text-sm font-bold text-[#52645F]">Cancel</Text>
-              </Pressable>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
     </View>
   );
 }
