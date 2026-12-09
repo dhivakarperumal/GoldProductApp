@@ -169,6 +169,9 @@ type ExchangeItem = {
   weight: string;
   wastage_weight: string;
   rate_per_unit: string;
+  net_weight?: number | string;
+  rate_unit?: string;
+  credit_amount?: number | string;
 };
 type Bill = {
   id: number | string;
@@ -177,6 +180,7 @@ type Bill = {
   products: BillProduct[];
   exchanges: ExchangeItem[];
   payment_type: PaymentType;
+  payment_method?: string;
   sub_total: number | string;
   discount_amount: number | string;
   gst_amount: number | string;
@@ -472,6 +476,9 @@ function parseBill(value: unknown): Bill {
       weight: String(item.weight ?? ''),
       wastage_weight: String(item.wastage_weight ?? '0'),
       rate_per_unit: String(item.rate_per_unit ?? ''),
+      net_weight: optionalNumberOrString(item.net_weight),
+      rate_unit: typeof item.rate_unit === 'string' ? item.rate_unit : undefined,
+      credit_amount: optionalNumberOrString(item.credit_amount),
     };
   });
   return {
@@ -481,6 +488,7 @@ function parseBill(value: unknown): Bill {
     products,
     exchanges,
     payment_type: value.payment_type === 'EXCHANGE_GOLD' ? 'EXCHANGE_GOLD' : 'FULL_PAYMENT',
+    payment_method: typeof value.payment_method === 'string' ? value.payment_method : undefined,
     sub_total: Number(value.sub_total) || 0,
     discount_amount: Number(value.discount_amount) || 0,
     gst_amount: Number(value.gst_amount) || 0,

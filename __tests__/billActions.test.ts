@@ -37,8 +37,16 @@ const bill = {
   }],
   products: [{
     product_name: 'Gold Necklace',
+    product_name_tamil: 'Gold necklace local name',
     category: 'Necklace',
     purity: '22K / 916',
+    gross_weight: 5,
+    net_gold_weight: 4.5,
+    making_charge_type: 'Percentage',
+    making_charge: 10,
+    wastage_amount: 1000,
+    rate_per_gram: 12500,
+    rate_unit: 'gram',
     quantity: 2,
     price: 25000,
     total_price: 50000,
@@ -53,6 +61,7 @@ const bill = {
     rate_per_unit: 9000,
   }],
   payment_type: 'EXCHANGE_GOLD',
+  payment_method: 'Cash',
   sub_total: 50000,
   discount_amount: 1000,
   gst_amount: 765,
@@ -134,12 +143,19 @@ test('creates a receipt PDF with invoice, exchange, totals, and shop settings', 
   expect(generated.html).toContain('src="https://images.example.test/logo.png"');
   expect(generated.html).toContain('Tirupattur');
   expect(generated.html).toContain('GSTIN: GST-123');
-  expect(generated.html).toContain('04179-12345 · shop@example.test');
+  expect(generated.html).toContain('Cell:</strong> 04179-12345');
   expect(generated.html).toContain('Thank you for shopping with us.');
   expect(generated.html).toContain('A &amp; B Jewellers');
-  expect(generated.html).toContain('Gold Jewellery · Gold · 916');
+  expect(generated.html).toContain('Gold Jewellery · Gold 916');
+  expect(generated.html).toContain('class="invoice"');
+  expect(generated.html).toContain('class="watermark"');
+  expect(generated.html).toContain('INVOICE</div>');
+  expect(generated.html).toContain('PARTY DETAILS');
+  expect(generated.html).toContain('S.No.');
+  expect(generated.html).toContain('Payment Method</span><strong>Cash</strong>');
   expect(generated.html).toContain('−₹40,500.00');
-  expect(generated.html).toContain('Balance due');
+  expect(generated.html).toContain('Balance Due');
+  expect(generated.html).toContain('BALANCE DUE');
   expect(mockPrint).toHaveBeenCalledWith({
     filePath: '/documents/bill-INV-008.pdf',
     jobName: 'INV-008',
