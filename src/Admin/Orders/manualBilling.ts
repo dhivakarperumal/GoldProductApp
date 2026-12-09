@@ -67,8 +67,6 @@ export function emptyManualBillingProduct(
   rates: ManualBillingRate[],
 ): ManualBillingProductDraft {
   const firstGoldRate = rates.find(rate => rate.metal_type === 'Gold');
-  const firstRateValue =
-    firstGoldRate?.rate_per_unit ?? firstGoldRate?.rate_per_gram;
   return {
     product_name: '',
     product_name_tamil: '',
@@ -82,7 +80,7 @@ export function emptyManualBillingProduct(
     making_charge: '0',
     wastage_type: 'Percentage',
     wastage: '0',
-    rate_per_gram: firstRateValue == null ? '' : String(firstRateValue),
+    rate_per_gram: '',
     quantity: 1,
   };
 }

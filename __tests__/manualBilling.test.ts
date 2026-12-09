@@ -20,7 +20,7 @@ const baseDraft: ManualBillingProductDraft = {
   quantity: 1,
 };
 
-test('defaults the manual entry rate and translates gold purity labels', () => {
+test('defaults the manual purity but leaves the rate for manual entry', () => {
   expect(
     emptyManualBillingProduct([
       {
@@ -32,7 +32,7 @@ test('defaults the manual entry rate and translates gold purity labels', () => {
   ).toMatchObject({
     metal_type: 'Gold',
     purity: '22K',
-    rate_per_gram: '6200',
+    rate_per_gram: '',
     stone_weight: '0',
   });
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import OrdersManagement from '../src/Admin/Orders/OrdersManagement';
+import { CustomDropdown } from '../src/Admin/Loans/FormControls';
 import { CustomAlertProvider } from '../src/Components/CustomAlert';
 
 const mockGet = jest.fn();
@@ -418,6 +419,28 @@ test('adds and saves a manual billing product with calculated charges and saved 
     await new Promise<void>(resolve => setImmediate(resolve));
   });
 
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Rate per gram (₹)' })
+      .props.value,
+  ).toBe('');
+  const manualDropdowns = renderer.root.findAllByType(CustomDropdown);
+  const metalDropdown = manualDropdowns.find(
+    dropdown => dropdown.props.label === 'Metal',
+  );
+  const purityDropdown = manualDropdowns.find(
+    dropdown => dropdown.props.label === 'Purity',
+  );
+  expect(metalDropdown).toBeDefined();
+  expect(purityDropdown).toBeDefined();
+  await act(async () => {
+    metalDropdown?.props.onSelect('Gold');
+    purityDropdown?.props.onSelect('22K');
+  });
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Rate per gram (₹)' })
+      .props.value,
+  ).toBe('');
+
   await act(async () => {
     renderer.root
       .findByProps({ accessibilityLabel: 'Product name' })
@@ -434,6 +457,9 @@ test('adds and saves a manual billing product with calculated charges and saved 
     renderer.root
       .findByProps({ accessibilityLabel: 'Wastage (%)' })
       .props.onChangeText('2');
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Rate per gram (₹)' })
+      .props.onChangeText('6200');
   });
 
   await act(async () => {

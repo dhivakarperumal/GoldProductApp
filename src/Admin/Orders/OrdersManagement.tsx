@@ -1325,8 +1325,6 @@ export default function OrdersManagement({
 
   const selectManualMetal = (metalType: string) => {
     const firstRate = goldRates.find(rate => rate.metal_type === metalType);
-    const firstRateValue =
-      firstRate?.rate_per_unit ?? firstRate?.rate_per_gram;
     setManualProductToAdd(current => ({
       ...current,
       metal_type: metalType,
@@ -1335,18 +1333,13 @@ export default function OrdersManagement({
           ? GOLD_PURITY_LABELS[firstRate.purity] || firstRate.purity
           : firstRate.purity
         : '',
-      rate_per_gram:
-        firstRateValue == null ? '' : String(firstRateValue),
     }));
   };
 
   const selectManualPurity = (purity: string) => {
-    const rate = findRate(manualProductToAdd.metal_type, purity);
-    const rateValue = rate?.rate_per_unit ?? rate?.rate_per_gram;
     setManualProductToAdd(current => ({
       ...current,
       purity,
-      rate_per_gram: rateValue == null ? '' : String(rateValue),
     }));
   };
 
