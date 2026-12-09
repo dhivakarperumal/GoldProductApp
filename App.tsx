@@ -39,6 +39,7 @@ import ProductDetails from './src/Admin/Products/ProductDetails';
 import StockDetails from './src/Admin/Products/StockDetails';
 import Categories from './src/Admin/Products/Categories';
 import Metals from './src/Admin/Products/Metals';
+import ProductNames from './src/Admin/Products/ProductNames';
 import type { InventoryScreen } from './src/Admin/Products/inventory';
 import AdminProfile from './src/Admin/Profile/Profile';
 import More, { MoreScreen } from './src/Admin/More/More';
@@ -1013,6 +1014,13 @@ function AppContent() {
             active={activeAdminScreen === 'Products:metals'}
           >
             <Metals onBack={() => navigateAdminProduct('all')} />
+          </CachedScreen>
+          <CachedScreen
+            cacheKey="admin-Products-productNames"
+            visited={visitedAdminScreens.has('Products:productNames')}
+            active={activeAdminScreen === 'Products:productNames'}
+          >
+            <ProductNames onBack={() => navigateAdminProduct('all')} />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-home"

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Boxes, Plus, Tags, Wrench, X } from 'lucide-react-native';
+import { Boxes, Plus, Tag, Tags, Wrench, X } from 'lucide-react-native';
 import AllProducts from './AllProducts';
 import type { InventoryScreen } from './inventory';
 
@@ -17,6 +17,7 @@ const ACTIONS: Array<{
   { label: 'Add Metal', screen: 'metals', icon: Wrench },
   { label: 'Add Category', screen: 'categories', icon: Tags },
   { label: 'Stock Details', screen: 'stock', icon: Boxes },
+  { label: 'Product Names', screen: 'productNames', icon: Tag },
 ];
 
 export default function Products({ onNavigate }: Props) {
@@ -37,6 +38,7 @@ export default function Products({ onNavigate }: Props) {
           {ACTIONS.map(({ label, screen, icon: Icon }) => (
             <Pressable
               key={screen}
+              testID={`products-action-${screen}`}
               accessibilityRole="button"
               onPress={() => {
                 setMenuOpen(false);
@@ -54,6 +56,7 @@ export default function Products({ onNavigate }: Props) {
         </View>
       ) : null}
       <Pressable
+        testID="products-actions-fab"
         accessibilityRole="button"
         accessibilityLabel={menuOpen ? 'Close product actions' : 'Open product actions'}
         onPress={() => setMenuOpen(open => !open)}

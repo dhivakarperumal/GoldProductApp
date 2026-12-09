@@ -1,0 +1,149 @@
+import React from 'react';
+import ReactTestRenderer, { act } from 'react-test-renderer';
+import { Text } from 'react-native';
+import { CustomAlertProvider } from '../src/Components/CustomAlert';
+import Products from '../src/Admin/Products/Products';
+import ProductNames from '../src/Admin/Products/ProductNames';
+
+const mockGet = jest.fn();
+const mockPost = jest.fn();
+const mockPut = jest.fn();
+
+jest.mock('../src/api', () => ({
+  __esModule: true,
+  default: {
+    get: (...args: unknown[]) => mockGet(...args),
+    post: (...args: unknown[]) => mockPost(...args),
+    put: (...args: unknown[]) => mockPut(...args),
+  },
+  API_BASE_URL: 'https://example.test/api',
+}));
+
+jest.mock('../src/Admin/Products/AllProducts', () => ({
+  __esModule: true,
+  default: () => require('react').createElement(require('react-native').View),
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
+beforeEach(() => {
+  mockGet.mockReset().mockResolvedValue({
+    data: [
+      {
+        id: 1,
+        name_english: 'Gold Necklace',
+        name_tamil: 'தங்க நெக்லஸ்',
+        status: 'Active',
+      },
+    ],
+  });
+  mockPost.mockReset();
+  mockPut.mockReset();
+});
+
+test('opens Product Names from the products FAB menu', () => {
+  const onNavigate = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(<Products onNavigate={onNavigate} />);
+  });
+
+  act(() => renderer.root.findByProps({ testID: 'products-actions-fab' }).props.onPress());
+  const productNamesAction = renderer.root.findByProps({
+    testID: 'products-action-productNames',
+  });
+  expect(productNamesAction.findAllByType(Text)[0].props.children).toBe(
+    'Product Names',
+  );
+  act(() => productNamesAction.props.onPress());
+  expect(onNavigate).toHaveBeenCalledWith('productNames');
+});
+
+test('loads, adds, edits, and changes the status of product names', async () => {
+  const onBack = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <ProductNames onBack={onBack} />
+      </CustomAlertProvider>,
+    );
+  });
+  await act(async () => {});
+
+  expect(mockGet).toHaveBeenCalledWith('/product-names');
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Deactivate Gold Necklace' }),
+  ).toBeDefined();
+
+  mockPost.mockResolvedValue({
+    data: {
+      id: 2,
+      name_english: 'Gold Ring',
+      name_tamil: 'தங்க மோதிரம்',
+      status: 'Active',
+    },
+  });
+  act(() => {
+    renderer.root.findByProps({ accessibilityLabel: 'Product name in English' })
+      .props.onChangeText('Gold Ring');
+    renderer.root.findByProps({ accessibilityLabel: 'Product name in Tamil' })
+      .props.onChangeText('தங்க மோதிரம்');
+  });
+  await act(async () => {
+    renderer.root.findByProps({ accessibilityLabel: 'Add product name' }).props.onPress();
+  });
+  expect(mockPost).toHaveBeenCalledWith('/product-names', {
+    name_english: 'Gold Ring',
+    name_tamil: 'தங்க மோதிரம்',
+  });
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Deactivate Gold Ring' }),
+  ).toBeDefined();
+
+  mockPut.mockResolvedValue({
+    data: {
+      id: 1,
+      name_english: 'Gold Chain',
+      name_tamil: 'தங்க நெக்லஸ்',
+      status: 'Active',
+    },
+  });
+  act(() => {
+    renderer.root.findByProps({ accessibilityLabel: 'Edit Gold Necklace' }).props.onPress();
+  });
+  act(() => {
+    renderer.root.findByProps({ accessibilityLabel: 'Product name in English' })
+      .props.onChangeText('Gold Chain');
+  });
+  await act(async () => {
+    renderer.root.findByProps({ accessibilityLabel: 'Save product name changes' }).props.onPress();
+  });
+  expect(mockPut).toHaveBeenCalledWith('/product-names/1', {
+    name_english: 'Gold Chain',
+    name_tamil: 'தங்க நெக்லஸ்',
+    status: 'Active',
+  });
+
+  mockPut.mockResolvedValue({
+    data: {
+      id: 1,
+      name_english: 'Gold Chain',
+      name_tamil: 'தங்க நெக்லஸ்',
+      status: 'Inactive',
+    },
+  });
+  await act(async () => {
+    renderer.root.findByProps({ accessibilityLabel: 'Deactivate Gold Chain' }).props.onPress();
+  });
+  expect(mockPut).toHaveBeenLastCalledWith('/product-names/1', {
+    name_english: 'Gold Chain',
+    name_tamil: 'தங்க நெக்லஸ்',
+    status: 'Inactive',
+  });
+  act(() => renderer.unmount());
+});
