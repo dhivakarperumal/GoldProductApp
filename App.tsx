@@ -232,6 +232,7 @@ function AppContent() {
     null,
   );
   const [adminMoreScreen, setAdminMoreScreen] = useState<MoreScreen>('home');
+  const [openMoreMetalAddForm, setOpenMoreMetalAddForm] = useState(false);
   const [adminBillingMoreRefreshKey, setAdminBillingMoreRefreshKey] =
     useState(0);
   const [adminReportBillingId, setAdminReportBillingId] = useState<
@@ -1058,7 +1059,10 @@ function AppContent() {
           >
             <DailyGoldRate
               onBack={() => navigateAdminMore('home')}
-              onAddMetal={() => navigateAdminMore('metals')}
+              onAddMetal={() => {
+                setOpenMoreMetalAddForm(true);
+                navigateAdminMore('metals');
+              }}
               active={activeAdminScreen === 'More:dailyRates'}
             />
           </CachedScreen>
@@ -1102,7 +1106,11 @@ function AppContent() {
             visited={visitedAdminScreens.has('More:metals')}
             active={activeAdminScreen === 'More:metals'}
           >
-            <Metals onBack={() => navigateAdminMore('home')} />
+            <Metals
+              onBack={() => navigateAdminMore('home')}
+              openAddMetal={openMoreMetalAddForm}
+              onAddMetalRequestHandled={() => setOpenMoreMetalAddForm(false)}
+            />
           </CachedScreen>
           <CachedScreen
             cacheKey="admin-More-categories"

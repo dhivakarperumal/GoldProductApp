@@ -28,7 +28,11 @@ import MetalForm from './MetalForm';
 import DashboardMetricGrid from '../Components/DashboardMetricGrid';
 import { inventoryError, mediaUrl, type Metal } from './inventory';
 
-type Props = { onBack: () => void };
+type Props = {
+  onBack: () => void;
+  openAddMetal?: boolean;
+  onAddMetalRequestHandled?: () => void;
+};
 
 function getPurityOptions(
   metal: Metal,
@@ -57,7 +61,11 @@ function getPuritySummary(metal: Metal): string {
     .join(', ');
 }
 
-export default function Metals({ onBack }: Props) {
+export default function Metals({
+  onBack,
+  openAddMetal = false,
+  onAddMetalRequestHandled,
+}: Props) {
   const { showAlert } = useCustomAlert();
   const [metals, setMetals] = useState<Metal[]>([]);
   const [search, setSearch] = useState('');
@@ -87,6 +95,13 @@ export default function Metals({ onBack }: Props) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (!openAddMetal) return;
+    setSelected(null);
+    setFormVisible(true);
+    onAddMetalRequestHandled?.();
+  }, [openAddMetal, onAddMetalRequestHandled]);
 
   const visible = metals.filter(metal => {
     const matchesText = `${metal.name} ${metal.purity || ''}`.toLowerCase().includes(search.trim().toLowerCase());
