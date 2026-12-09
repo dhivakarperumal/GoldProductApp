@@ -51,7 +51,11 @@ test('opens Product Names from the products FAB menu', () => {
     renderer = ReactTestRenderer.create(<Products onNavigate={onNavigate} />);
   });
 
-  act(() => renderer.root.findByProps({ testID: 'products-actions-fab' }).props.onPress());
+  act(() =>
+    renderer.root
+      .findByProps({ testID: 'products-actions-fab' })
+      .props.onPress(),
+  );
   const productNamesAction = renderer.root.findByProps({
     testID: 'products-action-productNames',
   });
@@ -77,9 +81,16 @@ test('loads, adds, edits, and changes the status of product names', async () => 
 
   expect(mockGet).toHaveBeenCalledWith('/product-names');
   expect(
-    renderer.root.findByProps({ accessibilityLabel: 'Deactivate Gold Necklace' }),
+    renderer.root.findByProps({
+      accessibilityLabel: 'Deactivate Gold Necklace',
+    }),
   ).toBeDefined();
 
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Open add product name form' })
+      .props.onPress();
+  });
   mockPost.mockResolvedValue({
     data: {
       id: 2,
@@ -89,13 +100,17 @@ test('loads, adds, edits, and changes the status of product names', async () => 
     },
   });
   act(() => {
-    renderer.root.findByProps({ accessibilityLabel: 'Product name in English' })
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Product name in English' })
       .props.onChangeText('Gold Ring');
-    renderer.root.findByProps({ accessibilityLabel: 'Product name in Tamil' })
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Product name in Tamil' })
       .props.onChangeText('தங்க மோதிரம்');
   });
   await act(async () => {
-    renderer.root.findByProps({ accessibilityLabel: 'Add product name' }).props.onPress();
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Add product name' })
+      .props.onPress();
   });
   expect(mockPost).toHaveBeenCalledWith('/product-names', {
     name_english: 'Gold Ring',
@@ -114,14 +129,19 @@ test('loads, adds, edits, and changes the status of product names', async () => 
     },
   });
   act(() => {
-    renderer.root.findByProps({ accessibilityLabel: 'Edit Gold Necklace' }).props.onPress();
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Edit Gold Necklace' })
+      .props.onPress();
   });
   act(() => {
-    renderer.root.findByProps({ accessibilityLabel: 'Product name in English' })
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Product name in English' })
       .props.onChangeText('Gold Chain');
   });
   await act(async () => {
-    renderer.root.findByProps({ accessibilityLabel: 'Save product name changes' }).props.onPress();
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Save product name changes' })
+      .props.onPress();
   });
   expect(mockPut).toHaveBeenCalledWith('/product-names/1', {
     name_english: 'Gold Chain',
@@ -138,12 +158,61 @@ test('loads, adds, edits, and changes the status of product names', async () => 
     },
   });
   await act(async () => {
-    renderer.root.findByProps({ accessibilityLabel: 'Deactivate Gold Chain' }).props.onPress();
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Deactivate Gold Chain' })
+      .props.onPress();
   });
   expect(mockPut).toHaveBeenLastCalledWith('/product-names/1', {
     name_english: 'Gold Chain',
     name_tamil: 'தங்க நெக்லஸ்',
     status: 'Inactive',
   });
+  act(() => renderer.unmount());
+});
+
+test('shows product names in pages of 20', async () => {
+  mockGet.mockResolvedValue({
+    data: Array.from({ length: 21 }, (_, index) => ({
+      id: index + 1,
+      name_english: `Product ${String(index + 1).padStart(2, '0')}`,
+      name_tamil: `Name ${index + 1}`,
+      status: 'Active',
+    })),
+  });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+
+  act(() => {
+    renderer = ReactTestRenderer.create(
+      <CustomAlertProvider>
+        <ProductNames onBack={jest.fn()} />
+      </CustomAlertProvider>,
+    );
+  });
+  await act(async () => {});
+
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Page 1 of 2' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Edit Product 20' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 21' }),
+  ).toHaveLength(0);
+
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Next product names page' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Page 2 of 2' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Edit Product 21' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 20' }),
+  ).toHaveLength(0);
   act(() => renderer.unmount());
 });
