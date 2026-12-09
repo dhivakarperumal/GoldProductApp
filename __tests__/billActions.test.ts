@@ -42,7 +42,7 @@ const bill = {
     purity: '22K / 916',
     gross_weight: 5,
     net_gold_weight: 4.5,
-    making_charge_type: 'Percentage',
+    making_charge_type: 'Percentage' as const,
     making_charge: 10,
     wastage_amount: 1000,
     rate_per_gram: 12500,
@@ -142,7 +142,7 @@ test('creates a receipt PDF with invoice, exchange, totals, and shop settings', 
   expect(generated.html).toContain('Sri Golds');
   expect(generated.html).toContain('src="https://images.example.test/logo.png"');
   expect(generated.html).toContain('Tirupattur');
-  expect(generated.html).toContain('GSTIN: GST-123');
+  expect(generated.html).toContain('<strong>GSTIN:</strong> GST-123');
   expect(generated.html).toContain('Cell:</strong> 04179-12345');
   expect(generated.html).toContain('Thank you for shopping with us.');
   expect(generated.html).toContain('A &amp; B Jewellers');
@@ -169,6 +169,15 @@ test('reports when the generated receipt PDF is missing', async () => {
     'The bill PDF could not be generated.',
   );
   expect(mockPrint).not.toHaveBeenCalled();
+});
+
+test('marks a fully paid invoice with the web receipt paid stamp', async () => {
+  await printBillReceipt({ ...bill, balance_due: 0 });
+
+  const generated = mockGeneratePDF.mock.calls[0][0] as { html: string };
+  expect(generated.html).toContain('<div class="stamp paid">');
+  expect(generated.html).toContain('PAID IN FULL');
+  expect(generated.html).not.toContain('BALANCE DUE');
 });
 
 test('uses an uploaded data URI logo from receipt settings', async () => {
