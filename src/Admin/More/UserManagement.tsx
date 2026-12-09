@@ -841,15 +841,6 @@ function CustomerDetails({ customer }: { customer: Customer }) {
 
   return (
     <ScrollView className="flex-1" contentContainerClassName="px-4 pb-8 pt-3">
-      <View className="mb-4 rounded-2xl bg-[#07564B] p-4">
-        <Text className="text-xs font-bold uppercase tracking-wide text-[#EAD78A]">Customer profile</Text>
-        <Text className="mt-1 text-xl font-extrabold text-white">{customer.name || 'Customer'}</Text>
-        <Text className="mt-2 text-sm text-[#DCE8E4]">
-          {customer.phone || 'Phone not available'}{customer.email ? ` · ${customer.email}` : ''}
-        </Text>
-        <Text className="mt-1 text-xs text-[#DCE8E4]">Latest activity: {formatDate(customer.date)}</Text>
-      </View>
-
       <View className="mb-2 flex-row items-center justify-between">
         <View>
           <Text className="text-base font-extrabold text-[#173F35]">{summaryTitle}</Text>
