@@ -287,18 +287,20 @@ export default function ProductNames({ onBack }: Props) {
             containerClassName="mb-2"
           />
 
-          <FilterSearchBar
-            search={search}
-            onSearchChange={value => {
-              setSearch(value);
-              setPage(1);
-            }}
-            searchAccessibilityLabel="Search product names"
-            searchPlaceholder="Search English or Tamil name"
-            activeFilterCount={statusFilter === 'all' ? 0 : 1}
-            onOpenFilters={() => setFilterSheetVisible(true)}
-            testIDPrefix="product-names"
-          />
+          <View className="mt-4">
+            <FilterSearchBar
+              search={search}
+              onSearchChange={value => {
+                setSearch(value);
+                setPage(1);
+              }}
+              searchAccessibilityLabel="Search product names"
+              searchPlaceholder="Search English or Tamil name"
+              activeFilterCount={statusFilter === 'all' ? 0 : 1}
+              onOpenFilters={() => setFilterSheetVisible(true)}
+              testIDPrefix="product-names"
+            />
+          </View>
 
           {error ? (
             <Text
@@ -314,14 +316,18 @@ export default function ProductNames({ onBack }: Props) {
               <View className="mr-3 h-12 w-1.5 rounded-full bg-[#075329]" />
               <View className="flex-1">
                 <Text className="font-serif text-[20px] font-bold text-[#123B20]">
-                  Saved Product Names
+                  Product Names
                 </Text>
                 <Text className="mt-0.5 text-sm text-[#4E4C45]">
                   Inactive names remain on existing bills.
                 </Text>
               </View>
-              <Text className="rounded-full bg-[#F5DB8C] px-3 py-2 text-xs font-bold text-[#173F20]">
-                {productNames.length} Total
+              <Text
+                accessibilityLabel={`${paginatedProductNames.length} product names showing out of ${visibleProductNames.length}`}
+                numberOfLines={1}
+                className="ml-2 rounded-full bg-[#F5DB8C] px-2.5 py-2 text-[10px] font-bold text-[#173F20]"
+              >
+                Showing {paginatedProductNames.length} of {visibleProductNames.length}
               </Text>
             </View>
           </View>
@@ -367,7 +373,7 @@ export default function ProductNames({ onBack }: Props) {
                     </Text>
                   </View>
                 </View>
-                <View className="ml-2 w-[104px] shrink-0 items-center justify-between py-0.5">
+                <View className="ml-2 w-[104px] shrink-0 items-end justify-between py-0.5">
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Edit ${item.name_english}`}

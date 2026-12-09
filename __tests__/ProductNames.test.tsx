@@ -197,6 +197,11 @@ test('shows product names in pages of 20', async () => {
     renderer.root.findByProps({ accessibilityLabel: 'Edit Product 20' }),
   ).toBeDefined();
   expect(
+    renderer.root.findByProps({
+      accessibilityLabel: '20 product names showing out of 21',
+    }),
+  ).toBeDefined();
+  expect(
     renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 21' }),
   ).toHaveLength(0);
 
@@ -210,6 +215,11 @@ test('shows product names in pages of 20', async () => {
   ).toBeDefined();
   expect(
     renderer.root.findByProps({ accessibilityLabel: 'Edit Product 21' }),
+  ).toBeDefined();
+  expect(
+    renderer.root.findByProps({
+      accessibilityLabel: '1 product names showing out of 21',
+    }),
   ).toBeDefined();
   expect(
     renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 20' }),
