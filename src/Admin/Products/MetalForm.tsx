@@ -8,9 +8,10 @@ import {
   Platform,
   ScrollView,
   Text,
+  TextInput,
   View,
 } from 'react-native';
-import { ImagePlus, X } from 'lucide-react-native';
+import { ImagePlus, Plus, Trash2, X } from 'lucide-react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
@@ -27,13 +28,40 @@ type Props = {
 };
 
 type LocalImage = { uri: string; name: string; type: string; size?: number };
+type PurityOption = { purity: string; price: string };
+
+function getPurityOptions(metal?: Metal | null): PurityOption[] {
+  if (metal?.purity_options) {
+    try {
+      const options = typeof metal.purity_options === 'string'
+        ? JSON.parse(metal.purity_options) as unknown
+        : metal.purity_options;
+      if (Array.isArray(options)) {
+        const parsed = options
+          .filter((option): option is Record<string, unknown> =>
+            typeof option === 'object' && option !== null && !Array.isArray(option),
+          )
+          .map(option => ({
+            purity: typeof option.purity === 'string' ? option.purity : '',
+            price: option.price == null ? '' : String(option.price),
+          }));
+        return parsed.length ? parsed : [{ purity: '', price: '' }];
+      }
+    } catch (error) {
+      if (__DEV__) console.warn('[Metals] Could not read purity options:', error);
+    }
+  }
+  return [{ purity: metal?.purity || '', price: '' }];
+}
 
 export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
   const { showAlert } = useCustomAlert();
   const insets = useSafeAreaInsets();
   const { scrollViewRef, onScroll, isKeyboardVisible } = useKeyboardScroll();
   const [name, setName] = useState('');
-  const [purity, setPurity] = useState('');
+  const [purityOptions, setPurityOptions] = useState<PurityOption[]>([
+    { purity: '', price: '' },
+  ]);
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('Active');
   const [image, setImage] = useState('');
@@ -43,12 +71,24 @@ export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!visible) return;
     setName(metal?.name || '');
-    setPurity(metal?.purity || '');
+    setPurityOptions(getPurityOptions(metal));
     setDescription(metal?.description || '');
     setStatus(metal?.status || 'Active');
     setImage(metal?.image || '');
     setNewImage(null);
   }, [metal, visible]);
+
+  const updatePurityOption = (
+    index: number,
+    field: keyof PurityOption,
+    value: string,
+  ) => {
+    setPurityOptions(current =>
+      current.map((option, optionIndex) =>
+        optionIndex === index ? { ...option, [field]: value } : option,
+      ),
+    );
+  };
 
   const chooseImage = async () => {
     const response = await launchImageLibrary({ mediaType: 'photo', selectionLimit: 1, quality: 0.8 });
@@ -80,6 +120,19 @@ export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
       showAlert('Metal name required', 'Enter a name before saving.', { variant: 'warning' });
       return;
     }
+    const normalizedPurities = purityOptions
+      .map(option => ({ purity: option.purity.trim(), price: option.price.trim() }))
+      .filter(option => option.purity || option.price);
+    if (normalizedPurities.some(option => !option.purity)) {
+      showAlert('Purity required', 'Enter a purity for each price, or clear the price.', { variant: 'warning' });
+      return;
+    }
+    if (normalizedPurities.some(option =>
+      option.price !== '' && (!Number.isFinite(Number(option.price)) || Number(option.price) < 0),
+    )) {
+      showAlert('Invalid purity price', 'Enter a non-negative price for each purity.', { variant: 'warning' });
+      return;
+    }
     setSaving(true);
     try {
       let imagePath = image;
@@ -98,7 +151,10 @@ export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
       }
       const payload = {
         name: name.trim(),
-        purity: purity.trim(),
+        purityOptions: normalizedPurities.map(option => ({
+          purity: option.purity,
+          price: option.price,
+        })),
         description: description.trim(),
         image: imagePath,
         status,
@@ -147,7 +203,71 @@ export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
           <View className="mb-4 rounded-2xl bg-white p-4">
             <Text className="mb-3 text-base font-extrabold text-[#173F35]">Metal information</Text>
             <Field label="Metal name" value={name} onChangeText={setName} required />
-            <Field label="Purity" value={purity} onChangeText={setPurity} placeholder="e.g. 22K or 925" />
+            <View className="mb-4">
+              <View className="mb-3 flex-row items-center justify-between">
+                <View className="mr-2 flex-1">
+                  <Text className="text-xs font-bold uppercase tracking-wide text-[#52645F]">Purity & price</Text>
+                  <Text className="mt-1 text-[11px] leading-4 text-[#718078]">Add each available purity and its price per gram.</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add purity"
+                  testID="metal-add-purity"
+                  disabled={purityOptions.length >= 50 || saving}
+                  onPress={() => setPurityOptions(current => [...current, { purity: '', price: '' }])}
+                  className="min-h-10 flex-row items-center justify-center rounded-xl border border-[#B7D6C8] px-3 disabled:opacity-40">
+                  <Plus size={15} color="#07564B" />
+                  <Text className="ml-1 text-xs font-bold text-[#07564B]">Add purity</Text>
+                </Pressable>
+              </View>
+              {purityOptions.map((option, index) => (
+                <View
+                  key={index}
+                  className="mb-2 rounded-xl border border-[#E6E9E3] bg-[#FCFCFA] p-3">
+                  <View className="mb-2 flex-row items-center justify-between">
+                    <Text className="text-xs font-bold text-[#52645F]">Purity {index + 1}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove purity ${index + 1}`}
+                      testID={`metal-remove-purity-${index}`}
+                      disabled={purityOptions.length === 1 || saving}
+                      onPress={() => setPurityOptions(current =>
+                        current.filter((_, optionIndex) => optionIndex !== index),
+                      )}
+                      className="h-8 w-8 items-center justify-center rounded-lg disabled:opacity-30">
+                      <Trash2 size={16} color="#B42332" />
+                    </Pressable>
+                  </View>
+                  <View className="flex-row gap-2">
+                    <View className="flex-1">
+                      <Text className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#718078]">Purity</Text>
+                      <TextInput
+                        accessibilityLabel={`Purity ${index + 1}`}
+                        testID={`metal-purity-${index}`}
+                        value={option.purity}
+                        onChangeText={value => updatePurityOption(index, 'purity', value)}
+                        maxLength={50}
+                        placeholder="e.g. 22K"
+                        autoCapitalize="characters"
+                        className="min-h-11 rounded-xl border border-[#E8D596] bg-white px-3 text-sm text-[#173F35]"
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#718078]">Price / gram</Text>
+                      <TextInput
+                        accessibilityLabel={`Purity price ${index + 1}`}
+                        testID={`metal-purity-price-${index}`}
+                        value={option.price}
+                        onChangeText={value => updatePurityOption(index, 'price', value)}
+                        keyboardType="decimal-pad"
+                        placeholder="e.g. 6500"
+                        className="min-h-11 rounded-xl border border-[#E8D596] bg-white px-3 text-sm text-[#173F35]"
+                      />
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </View>
             <Field label="Description" value={description} onChangeText={setDescription} multiline />
             <CustomDropdown
               label="Status"
@@ -182,6 +302,7 @@ export default function MetalForm({ visible, metal, onClose, onSaved }: Props) {
           className="border-t border-[#E6E9E3] bg-[#F8F7F2] px-4 pt-3">
           <Pressable
             accessibilityRole="button"
+            testID="metal-save"
             disabled={saving}
             onPress={save}
             className="min-h-12 items-center justify-center rounded-xl bg-[#07564B] disabled:opacity-60">

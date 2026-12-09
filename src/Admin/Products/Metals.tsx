@@ -30,6 +30,33 @@ import { inventoryError, mediaUrl, type Metal } from './inventory';
 
 type Props = { onBack: () => void };
 
+function getPurityOptions(
+  metal: Metal,
+): Array<{ purity?: string; price?: string | number | null }> {
+  if (metal.purity_options) {
+    try {
+      const options = typeof metal.purity_options === 'string'
+        ? JSON.parse(metal.purity_options) as unknown
+        : metal.purity_options;
+      if (Array.isArray(options)) return options;
+    } catch (parseError) {
+      if (__DEV__) console.warn('[Metals] Could not read metal purity options:', parseError);
+    }
+  }
+  return metal.purity ? [{ purity: metal.purity }] : [];
+}
+
+function getPuritySummary(metal: Metal): string {
+  return getPurityOptions(metal)
+    .map(option => {
+      const purity = typeof option.purity === 'string' ? option.purity.trim() : '';
+      const price = option.price == null ? '' : String(option.price);
+      return purity && price ? `${purity} · ${price}/g` : purity;
+    })
+    .filter(Boolean)
+    .join(', ');
+}
+
 export default function Metals({ onBack }: Props) {
   const { showAlert } = useCustomAlert();
   const [metals, setMetals] = useState<Metal[]>([]);
@@ -74,7 +101,9 @@ export default function Metals({ onBack }: Props) {
   ).length;
   const purityGrades = new Set(
     metals
-      .map(metal => metal.purity?.trim())
+      .flatMap(metal => getPurityOptions(metal).map(option =>
+        typeof option.purity === 'string' ? option.purity.trim() : '',
+      ))
       .filter((purity): purity is string => Boolean(purity)),
   ).size;
 
@@ -190,7 +219,7 @@ export default function Metals({ onBack }: Props) {
               )}
               <View className="ml-3 flex-1">
                 <Text className="font-extrabold text-[#173F35]">{metal.name}</Text>
-                <Text className="mt-1 text-xs text-[#6B7E76]">{metal.purity || 'Purity not set'}</Text>
+                <Text className="mt-1 text-xs text-[#6B7E76]">{getPuritySummary(metal) || 'Purity not set'}</Text>
                 <Text className="mt-1 text-xs font-semibold text-[#07564B]">{metal.status || 'Active'}</Text>
               </View>
               <Pressable

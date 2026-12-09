@@ -42,6 +42,7 @@ export type Metal = {
   id: number | string;
   name: string;
   purity?: string;
+  purity_options?: string | Array<{ purity?: string; price?: string | number | null }>;
   description?: string;
   image?: string;
   status?: string;
