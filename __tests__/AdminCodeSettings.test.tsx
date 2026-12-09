@@ -50,7 +50,35 @@ test('loads code settings, previews generated values, and saves normalized setti
   });
 
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'SR-PR-001')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'MS-YYYYMMDD-001')).toBe(false);
+  expect(renderer.root.findAllByType(TextInput)
+    .some(input => input.props.accessibilityLabel === 'Product type code')).toBe(true);
+
+  act(() => {
+    renderer.root.findByProps({ testID: 'admin-code-settings-toggle-billing' }).props.onPress();
+  });
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'MS-YYYYMMDD-001')).toBe(true);
+  expect(renderer.root.findAllByType(TextInput)
+    .some(input => input.props.accessibilityLabel === 'Product type code')).toBe(false);
+
+  act(() => {
+    renderer.root.findByProps({ testID: 'admin-code-settings-toggle-customer' }).props.onPress();
+  });
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'MS-YYYYMMDD-001')).toBe(false);
+  expect(renderer.root.findAllByType(TextInput)
+    .some(input => input.props.accessibilityLabel === 'Customer type code')).toBe(true);
+
+  act(() => {
+    renderer.root.findByProps({ testID: 'admin-code-settings-toggle-product' }).props.onPress();
+  });
+  act(() => {
+    renderer.root.findByProps({ testID: 'admin-code-settings-toggle-product' }).props.onPress();
+  });
+  expect(renderer.root.findAllByType(TextInput)
+    .some(input => input.props.accessibilityLabel === 'Product type code')).toBe(false);
+  act(() => {
+    renderer.root.findByProps({ testID: 'admin-code-settings-toggle-product' }).props.onPress();
+  });
 
   act(() => {
     renderer.root.findAllByType(TextInput)

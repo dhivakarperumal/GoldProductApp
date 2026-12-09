@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Hash, Save } from 'lucide-react-native';
+import { ChevronDown, Hash, Save } from 'lucide-react-native';
 import api from '../../api';
 import { useCustomAlert } from '../../Components/CustomAlert';
 import InnerHeader from '../../Components/InnerHeader';
@@ -107,6 +107,7 @@ export default function CodeSettingsScreen({ onBack }: { onBack: () => void }) {
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [expandedCode, setExpandedCode] = useState<CodeType | null>('product');
 
   const loadSettings = useCallback(async () => {
     setLoadError('');
@@ -184,14 +185,6 @@ export default function CodeSettingsScreen({ onBack }: { onBack: () => void }) {
             tintColor="#07564B"
           />
         }>
-        <View className="mb-4 rounded-2xl bg-[#07564B] p-4">
-          <Text className="text-xs font-bold uppercase tracking-wide text-[#EAD78A]">Admin preferences</Text>
-          <Text className="mt-1 text-xl font-extrabold text-white">Code Generation</Text>
-          <Text className="mt-2 text-sm leading-5 text-[#DCE8E4]">
-            Choose code settings for products, orders, loans, customers, categories, and metals. Billing invoices use the fixed shop-name, date, and continuous sequence format.
-          </Text>
-        </View>
-
         {loading ? (
           <View className="items-center py-10">
             <ActivityIndicator color="#07564B" />
@@ -243,6 +236,7 @@ export default function CodeSettingsScreen({ onBack }: { onBack: () => void }) {
               <Text className="mb-3 text-xs leading-5 text-[#6B7E76]">Set a type code and sequence length. The preview updates as you edit.</Text>
               {CODE_TYPES.map(({ key, label }) => {
                 const config = settings.codes[key];
+                const isExpanded = expandedCode === key;
                 const example = key === 'billing'
                   ? 'MS-YYYYMMDD-001'
                   : [
@@ -251,48 +245,64 @@ export default function CodeSettingsScreen({ onBack }: { onBack: () => void }) {
                     '1'.padStart(Number(config.digits) || 3, '0'),
                   ].join(settings.separator);
                 return (
-                  <View key={key} className="mb-3 rounded-xl border border-[#E6E9E3] bg-[#FCFCFA] p-3">
-                    <Text className="mb-2 text-sm font-extrabold text-[#173F35]">{label}</Text>
-                    {key === 'billing' ? (
-                      <>
-                        <Text className="mb-2 text-xs leading-4 text-[#6B7E76]">Fixed: shop prefix + YYYYMMDD + continuous sequence</Text>
-                        <View className="flex-row items-center rounded-lg bg-[#EAF3EF] px-3 py-2">
-                          <Hash size={15} color="#07564B" />
-                          <Text className="ml-2 font-mono text-sm font-bold text-[#07564B]">{example}</Text>
-                        </View>
-                      </>
-                    ) : (
-                      <>
-                        <View className="flex-row gap-2">
-                          <View className="flex-[1.2]">
-                            <Text className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#6B7E76]">Type code</Text>
-                            <TextInput
-                              accessibilityLabel={`${label} type code`}
-                              value={config.prefix}
-                              onChangeText={value => updateCode(key, 'prefix', value.toUpperCase())}
-                              maxLength={12}
-                              autoCapitalize="characters"
-                              className="rounded-lg border border-[#E6E9E3] bg-white px-3 py-2.5 text-sm uppercase text-[#173F35]"
-                            />
-                          </View>
-                          <View className="flex-1">
-                            <Text className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#6B7E76]">Number length</Text>
-                            <TextInput
-                              accessibilityLabel={`${label} number length`}
-                              value={String(config.digits)}
-                              onChangeText={value => updateCode(key, 'digits', value)}
-                              keyboardType="number-pad"
-                              maxLength={1}
-                              className="rounded-lg border border-[#E6E9E3] bg-white px-3 py-2.5 text-sm text-[#173F35]"
-                            />
-                          </View>
-                        </View>
+                  <View key={key} className="mb-3 overflow-hidden rounded-xl border border-[#E6E9E3] bg-[#FCFCFA]">
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: isExpanded }}
+                      testID={`admin-code-settings-toggle-${key}`}
+                      onPress={() => setExpandedCode(current => current === key ? null : key)}
+                      className="min-h-12 flex-row items-center justify-between px-3 py-3">
+                      <Text className="text-sm font-extrabold text-[#173F35]">{label}</Text>
+                      <ChevronDown
+                        size={18}
+                        color="#07564B"
+                        style={{ transform: [{ rotate: isExpanded ? '180deg' : '0deg' }] }}
+                      />
+                    </Pressable>
+                    {isExpanded ? (
+                      <View className="px-3 pb-3">
+                        {key === 'billing' ? (
+                          <>
+                            <Text className="mb-2 text-xs leading-4 text-[#6B7E76]">Fixed: shop prefix + YYYYMMDD + continuous sequence</Text>
+                            <View className="flex-row items-center rounded-lg bg-[#EAF3EF] px-3 py-2">
+                              <Hash size={15} color="#07564B" />
+                              <Text className="ml-2 font-mono text-sm font-bold text-[#07564B]">{example}</Text>
+                            </View>
+                          </>
+                        ) : (
+                          <>
+                            <View className="flex-row gap-2">
+                              <View className="flex-[1.2]">
+                                <Text className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#6B7E76]">Type code</Text>
+                                <TextInput
+                                  accessibilityLabel={`${label} type code`}
+                                  value={config.prefix}
+                                  onChangeText={value => updateCode(key, 'prefix', value.toUpperCase())}
+                                  maxLength={12}
+                                  autoCapitalize="characters"
+                                  className="rounded-lg border border-[#E6E9E3] bg-white px-3 py-2.5 text-sm uppercase text-[#173F35]"
+                                />
+                              </View>
+                              <View className="flex-1">
+                                <Text className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#6B7E76]">Number length</Text>
+                                <TextInput
+                                  accessibilityLabel={`${label} number length`}
+                                  value={String(config.digits)}
+                                  onChangeText={value => updateCode(key, 'digits', value)}
+                                  keyboardType="number-pad"
+                                  maxLength={1}
+                                  className="rounded-lg border border-[#E6E9E3] bg-white px-3 py-2.5 text-sm text-[#173F35]"
+                                />
+                              </View>
+                            </View>
                         <View className="mt-2 flex-row items-center rounded-lg bg-[#EAF3EF] px-3 py-2">
                           <Hash size={15} color="#07564B" />
                           <Text className="ml-2 font-mono text-sm font-bold text-[#07564B]">{example}</Text>
                         </View>
-                      </>
-                    )}
+                          </>
+                        )}
+                      </View>
+                    ) : null}
                   </View>
                 );
               })}
