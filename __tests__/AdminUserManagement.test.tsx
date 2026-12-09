@@ -46,6 +46,7 @@ test('aggregates customer records from all sources and opens their details', asy
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Asha Kumar')).toBe(true);
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Customer directory')).toBe(false);
   expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'All Customers')).toBe(true);
+  expect(renderer.root.findAllByType(Text).some(text => text.props.children === 'Filtered Results')).toBe(true);
 
   act(() => {
     renderer.root.findByProps({ testID: 'admin-user-management-filter-button' }).props.onPress();
