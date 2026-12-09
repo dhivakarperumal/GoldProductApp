@@ -7,7 +7,15 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Check, Pencil, Plus, Power, Search, Tag, X } from 'lucide-react-native';
+import {
+  Check,
+  Pencil,
+  Plus,
+  Power,
+  Search,
+  Tag,
+  X,
+} from 'lucide-react-native';
 import api from '../../api';
 import InnerHeader from '../../Components/InnerHeader';
 import { useCustomAlert } from '../../Components/CustomAlert';
@@ -46,7 +54,11 @@ export default function ProductNames({ onBack }: Props) {
       setProductNames(response.data);
     } catch (requestError) {
       setError(inventoryError(requestError));
-      if (__DEV__) console.warn('[ProductNames] Could not load product names:', requestError);
+      if (__DEV__)
+        console.warn(
+          '[ProductNames] Could not load product names:',
+          requestError,
+        );
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -78,9 +90,13 @@ export default function ProductNames({ onBack }: Props) {
       name_tamil: form.name_tamil.trim(),
     };
     if (!payload.name_english || !payload.name_tamil) {
-      showAlert('Names required', 'Enter both the English and Tamil product names.', {
-        variant: 'warning',
-      });
+      showAlert(
+        'Names required',
+        'Enter both the English and Tamil product names.',
+        {
+          variant: 'warning',
+        },
+      );
       return;
     }
 
@@ -92,7 +108,8 @@ export default function ProductNames({ onBack }: Props) {
           {
             ...payload,
             status:
-              productNames.find(item => item.id === editingId)?.status || 'Active',
+              productNames.find(item => item.id === editingId)?.status ||
+              'Active',
           },
         );
         setProductNames(items =>
@@ -106,7 +123,9 @@ export default function ProductNames({ onBack }: Props) {
       } else {
         const { data } = await api.post<ProductName>('/product-names', payload);
         setProductNames(items =>
-          [...items, data].sort((a, b) => a.name_english.localeCompare(b.name_english)),
+          [...items, data].sort((a, b) =>
+            a.name_english.localeCompare(b.name_english),
+          ),
         );
         showAlert('Product name added', `${data.name_english} was saved.`, {
           variant: 'success',
@@ -176,7 +195,8 @@ export default function ProductNames({ onBack }: Props) {
               }}
               tintColor="#07564B"
             />
-          }>
+          }
+        >
           <View className="mb-4 rounded-2xl bg-[#07564B] p-5">
             <Text className="text-xs font-extrabold uppercase tracking-[2px] text-[#DDE9A4]">
               Product setup
@@ -230,11 +250,14 @@ export default function ProductNames({ onBack }: Props) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  editingId !== null ? 'Save product name changes' : 'Add product name'
+                  editingId !== null
+                    ? 'Save product name changes'
+                    : 'Add product name'
                 }
                 disabled={saving}
                 onPress={saveProductName}
-                className="min-h-12 flex-1 flex-row items-center justify-center rounded-xl bg-[#07564B] px-4">
+                className="min-h-12 flex-1 flex-row items-center justify-center rounded-xl bg-[#07564B] px-4"
+              >
                 {editingId !== null ? (
                   <Check size={18} color="white" />
                 ) : (
@@ -244,8 +267,8 @@ export default function ProductNames({ onBack }: Props) {
                   {saving
                     ? 'Saving...'
                     : editingId !== null
-                      ? 'Save Changes'
-                      : 'Add Name'}
+                    ? 'Save Changes'
+                    : 'Add Name'}
                 </Text>
               </Pressable>
               {editingId !== null ? (
@@ -253,9 +276,12 @@ export default function ProductNames({ onBack }: Props) {
                   accessibilityRole="button"
                   accessibilityLabel="Cancel editing product name"
                   onPress={resetForm}
-                  className="min-h-12 flex-row items-center justify-center rounded-xl border border-[#DDE6E0] px-4">
+                  className="min-h-12 flex-row items-center justify-center rounded-xl border border-[#DDE6E0] px-4"
+                >
                   <X size={17} color="#52645F" />
-                  <Text className="ml-1 text-sm font-bold text-[#52645F]">Cancel</Text>
+                  <Text className="ml-1 text-sm font-bold text-[#52645F]">
+                    Cancel
+                  </Text>
                 </Pressable>
               ) : null}
             </View>
@@ -274,7 +300,10 @@ export default function ProductNames({ onBack }: Props) {
           </View>
 
           {error ? (
-            <Text accessibilityRole="alert" className="mb-3 rounded-xl bg-[#FFF1F0] p-3 text-sm text-[#B42332]">
+            <Text
+              accessibilityRole="alert"
+              className="mb-3 rounded-xl bg-[#FFF1F0] p-3 text-sm text-[#B42332]"
+            >
               {error}
             </Text>
           ) : null}
@@ -294,101 +323,94 @@ export default function ProductNames({ onBack }: Props) {
                 {productNames.length} Total
               </Text>
             </View>
+          </View>
 
-            <View className="mb-3 flex-row items-center rounded-2xl border border-[#E8D7B5] bg-white/80 px-3">
-              <Search size={17} color="#A77B15" />
-              <TextInput
-                accessibilityLabel="Search product names"
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search product names"
-                placeholderTextColor="#8B887F"
-                className="min-h-11 flex-1 px-3 text-sm text-[#173F35]"
-              />
-            </View>
-
-            {visibleProductNames.map(item => {
-              const isActive = (item.status || 'Active') === 'Active';
-              return (
-                <View
-                  key={String(item.id)}
-                  className="mb-3 flex-row rounded-[24px] border border-[#E8AA2B] bg-[#FFFCF4] px-4 py-3 shadow-sm">
-                  <View className="min-w-0 flex-1 justify-center pr-3">
-                    <Text
-                      numberOfLines={2}
-                      className="font-serif text-[21px] font-bold leading-7 text-[#103A20]">
-                      {item.name_english}
-                    </Text>
-                    <Text
-                      numberOfLines={2}
-                      className="mt-1 text-[17px] leading-6 text-[#4D4B47]">
-                      {item.name_tamil}
-                    </Text>
+          {visibleProductNames.map(item => {
+            const isActive = (item.status || 'Active') === 'Active';
+            return (
+              <View
+                key={String(item.id)}
+                className="mb-3 flex-row rounded-[22px] border border-[#E8AA2B] bg-[#FFFCF4] px-3 py-2.5 shadow-sm"
+              >
+                <View className="min-w-0 flex-1 justify-center pr-2">
+                  <Text
+                    numberOfLines={2}
+                    className="font-serif text-lg font-bold leading-6 text-[#103A20]"
+                  >
+                    {item.name_english}
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    className="mt-0.5 text-sm leading-5 text-[#4D4B47]"
+                  >
+                    {item.name_tamil}
+                  </Text>
+                  <View
+                    className={`mt-1.5 self-start flex-row items-center rounded-full border px-2 py-0.5 ${
+                      isActive
+                        ? 'border-[#7BE57C] bg-[#E5FFE0]'
+                        : 'border-[#D9D3C7] bg-[#F0EDE7]'
+                    }`}
+                  >
                     <View
-                      className={`mt-2 self-start flex-row items-center rounded-full border px-2.5 py-1 ${
-                        isActive
-                          ? 'border-[#7BE57C] bg-[#E5FFE0]'
-                          : 'border-[#D9D3C7] bg-[#F0EDE7]'
-                      }`}>
-                      <View
-                        className={`mr-1.5 h-2.5 w-2.5 rounded-full ${
-                          isActive ? 'bg-[#09A33A]' : 'bg-[#88857D]'
-                        }`}
-                      />
-                      <Text
-                        className={`text-xs font-bold ${
-                          isActive ? 'text-[#075D24]' : 'text-[#666259]'
-                        }`}>
-                        {item.status || 'Active'}
-                      </Text>
-                    </View>
-                  </View>
-                  <View className="my-1 mr-3 w-px bg-[#E8C982]" />
-                  <View className="w-[116px] shrink-0 items-center justify-between py-0.5">
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit ${item.name_english}`}
-                      onPress={() => editProductName(item)}
-                      className="h-12 w-12 items-center justify-center rounded-[17px] border border-[#E8AA2B] bg-[#FFFCF4]">
-                      <Pencil size={23} color="#064523" />
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        isActive
-                          ? `Deactivate ${item.name_english}`
-                          : `Activate ${item.name_english}`
-                      }
-                      onPress={() => toggleProductNameStatus(item)}
-                      className={`mt-2 min-h-11 w-full flex-row items-center justify-center rounded-full px-2 ${
-                        isActive ? 'bg-[#FFE0D9]' : 'bg-[#E3F8E3]'
-                      }`}>
-                      <Power
-                        size={17}
-                        color={isActive ? '#B61918' : '#08782C'}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        className={`ml-1 text-xs font-extrabold ${
-                          isActive ? 'text-[#A61414]' : 'text-[#08702A]'
-                        }`}>
-                        {isActive ? 'Deactivate' : 'Activate'}
-                      </Text>
-                    </Pressable>
+                      className={`mr-1 h-2 w-2 rounded-full ${
+                        isActive ? 'bg-[#09A33A]' : 'bg-[#88857D]'
+                      }`}
+                    />
+                    <Text
+                      className={`text-xs font-bold ${
+                        isActive ? 'text-[#075D24]' : 'text-[#666259]'
+                      }`}
+                    >
+                      {item.status || 'Active'}
+                    </Text>
                   </View>
                 </View>
-              );
-            })}
-            {!error && visibleProductNames.length === 0 ? (
-              <View className="items-center rounded-2xl bg-white/80 p-8">
-                <Text className="font-bold text-[#173F35]">
-                  {productNames.length
-                    ? 'No product names match your search'
-                    : 'No product names saved yet'}
-                </Text>
+                <View className="my-1 mr-2 w-px bg-[#E8C982]" />
+                <View className="w-[108px] shrink-0 items-center justify-between py-0.5">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${item.name_english}`}
+                    onPress={() => editProductName(item)}
+                    className="h-10 w-10 items-center justify-center rounded-[15px] border border-[#E8AA2B] bg-[#FFFCF4]"
+                  >
+                    <Pencil size={20} color="#064523" />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isActive
+                        ? `Deactivate ${item.name_english}`
+                        : `Activate ${item.name_english}`
+                    }
+                    onPress={() => toggleProductNameStatus(item)}
+                    className={`mt-2 min-h-9 w-full flex-row items-center justify-center rounded-full px-1.5 ${
+                      isActive ? 'bg-[#FFE0D9]' : 'bg-[#E3F8E3]'
+                    }`}
+                  >
+                    <Power size={15} color={isActive ? '#B61918' : '#08782C'} />
+                    <Text
+                      numberOfLines={1}
+                      className={`ml-1 text-[11px] font-extrabold ${
+                        isActive ? 'text-[#A61414]' : 'text-[#08702A]'
+                      }`}
+                    >
+                      {isActive ? 'Deactivate' : 'Activate'}
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
-            ) : null}
-          </View>
+            );
+          })}
+          {!error && visibleProductNames.length === 0 ? (
+            <View className="items-center rounded-2xl bg-white/80 p-8">
+              <Text className="font-bold text-[#173F35]">
+                {productNames.length
+                  ? 'No product names match your search'
+                  : 'No product names saved yet'}
+              </Text>
+            </View>
+          ) : null}
         </ScrollView>
       )}
     </View>
